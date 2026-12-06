@@ -1,558 +1,720 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import StudentSidebar from "../../components/student/StudentSidebar";
 import "./NewComplaint.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const menuItems = [
-  { label: "Dashboard", icon: "📊", path: "/student/dashboard" },
-  { label: "My Profile", icon: "👤", path: "/student/profile" },
-  { label: "My Room", icon: "🛏️", path: "/student/room" },
-  { label: "My Leave", icon: "📄", path: "/student/leave" },
-  { label: "Apply Leave", icon: "➕", path: "/student/leave/apply" },
-  { label: "Gate Pass", icon: "🎫", path: "/student/gatepass" },
-  { label: "Complaints", icon: "🛠️", path: "/student/complaints" },
-  { label: "My Fees", icon: "💰", path: "/student/fees" },
-  { label: "Notifications", icon: "🔔", path: "/student/notifications" },
-  { label: "Cricket Box", icon: "🏏", path: "/student/cricketbox" },
+const VALID_CATEGORIES = [
+    "Electrical",
+    "Plumbing",
+    "Carpenter",
+    "Cleaning",
+    "IT",
+    "Maintenance"
 ];
 
-const categories = [
-  "Electrical",
-  "Plumbing",
-  "Carpenter",
-  "Cleaning",
-  "IT",
-  "Maintenance",
-];
-
-const getPhotoUrl = (photo) => {
-  if (!photo) return "";
-  const value = String(photo).trim();
-  if (
-    value.startsWith("data:") ||
-    value.startsWith("blob:") ||
-    value.startsWith("http")
-  )
-    return value;
-  const normalized = value.replace(/^\/+/, "");
-  if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
-  return `${API_URL}/uploads/students/${normalized}`;
-};
-
-const NewComplaint = () => {
-  const navigate = useNavigate();
-  const sidebarRef = useRef(null);
-  const menuButtonRef = useRef(null);
-  const [student, setStudent] = useState(null);
-  const [backupStudents, setBackupStudents] = useState([]);
-  const [selectedBackup, setSelectedBackup] = useState(null);
-  const [form, setForm] = useState({
-    backup_student_id: "",
-    category: "",
-    subject: "",
-    description: "",
-  });
-  const [attachment, setAttachment] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const getToken = () =>
-    localStorage.getItem("studentToken") || localStorage.getItem("token");
-
-  useEffect(() => {
-    const saved = localStorage.getItem("student");
-    if (saved) {
-      try {
-        setStudent(JSON.parse(saved));
-      } catch {
-        setStudent(null);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const id = student?.id || student?.student_id;
-    const token = getToken();
-    if (!id || !token) {
-      setLoading(false);
-      return;
-    }
-
-    fetch(`${API_URL}/api/student/complaints/backup-students/${id}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (response) => {
-        const data = await response.json();
-        if (response.status === 401) {
-          localStorage.removeItem("studentToken");
-          localStorage.removeItem("token");
-          localStorage.removeItem("student");
-          navigate("/student/login", { replace: true });
-          return;
-        }
-        if (!response.ok || !data.success)
-          throw new Error(data.message || "Failed to load backup students.");
-        setBackupStudents(Array.isArray(data.students) ? data.students : []);
-      })
-      .catch((err) =>
-        setError(err.message || "Unable to load backup students."),
-      )
-      .finally(() => setLoading(false));
-  }, [student]);
-
-  useEffect(() => {
-    const outside = (event) => {
-      if (
-        mobileMenuOpen &&
-        sidebarRef.current &&
-        !sidebarRef.current.contains(event.target) &&
-        menuButtonRef.current &&
-        !menuButtonRef.current.contains(event.target)
-      ) {
-        setMobileMenuOpen(false);
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [mobileMenuOpen]);
-
-  const navigateTo = (path) => {
-    setMobileMenuOpen(false);
-    navigate(path);
-  };
-
-  const logout = () => {
-    localStorage.removeItem("studentToken");
-    localStorage.removeItem("token");
-    localStorage.removeItem("student");
-    navigate("/student/login", { replace: true });
-  };
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((prev) => ({ ...prev, [name]: value }));
-    if (name === "backup_student_id") {
-      setSelectedBackup(
-        backupStudents.find((item) => String(item.id) === String(value)) ||
-          null,
-      );
-    }
-    setError("");
-  };
-
-  const handleAttachment = (e) => {
-    const file = e.target.files?.[0] || null;
-    if (!file) {
-      setAttachment(null);
-      return;
-    }
-
-    const allowed = [
-      "image/jpeg",
-      "image/jpg",
-      "image/png",
-      "image/webp",
-      "application/pdf",
-    ];
-    if (!allowed.includes(file.type)) {
-      e.target.value = "";
-      setAttachment(null);
-      setError("Only JPG, JPEG, PNG, WEBP and PDF files are allowed.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      e.target.value = "";
-      setAttachment(null);
-      setError("Attachment must be 5 MB or smaller.");
-      return;
-    }
-
-    setAttachment(file);
-    setError("");
-  };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setError("");
-
+function resolveUploadUrl(value, defaultFolder) {
+    if (!value) return "";
+    const trimmed = String(value).trim();
     if (
-      !form.backup_student_id ||
-      !form.category ||
-      !form.subject.trim() ||
-      !form.description.trim()
+        trimmed.startsWith("data:") ||
+        trimmed.startsWith("blob:") ||
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("https://")
     ) {
-      setError(
-        "Backup student, category, subject and description are required.",
-      );
-      return;
+        return trimmed;
     }
-
-    const token = getToken();
-    if (!token) {
-      navigate("/student/login", { replace: true });
-      return;
+    const normalized = trimmed.replace(/^\/+/, "");
+    if (normalized.startsWith("uploads/")) {
+        return `${API_URL}/${normalized}`;
     }
+    if (normalized.startsWith(`${defaultFolder}/`)) {
+        return `${API_URL}/uploads/${normalized}`;
+    }
+    return `${API_URL}/uploads/${defaultFolder}/${normalized}`;
+}
 
-    const body = new FormData();
-    body.append("backup_student_id", form.backup_student_id);
-    body.append("category", form.category);
-    body.append("subject", form.subject.trim());
-    body.append("description", form.description.trim());
-    if (attachment) body.append("attachment", attachment);
+function getInitials(name, fallback = "S") {
+    if (!name) return fallback;
+    const parts = String(name).trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0] || ""}${parts[1][0] || ""}`.toUpperCase();
+}
 
-    try {
-      setSubmitting(true);
-      const response = await fetch(`${API_URL}/api/student/complaints`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body,
-      });
-      const data = await response.json();
+function PersonAvatar({ photo, folder, name, fallback = "S", className = "" }) {
+    const [imgFailed, setImgFailed] = useState(false);
+    const src = !imgFailed && photo ? resolveUploadUrl(photo, folder) : "";
 
-      if (response.status === 401) {
+    return (
+        <div className={`newcomplaint-avatar ${className}`}>
+            {src ? (
+                <img src={src} alt={name || "Avatar"} onError={() => setImgFailed(true)} />
+            ) : (
+                <span>{getInitials(name, fallback)}</span>
+            )}
+        </div>
+    );
+}
+
+function NewComplaint() {
+    const navigate = useNavigate();
+
+    const [student, setStudent] = useState(() => {
+        try {
+            const saved = localStorage.getItem("student");
+            return saved ? JSON.parse(saved) : null;
+        } catch {
+            return null;
+        }
+    });
+    const [headerPhotoError, setHeaderPhotoError] = useState(false);
+
+    const [backupStudents, setBackupStudents] = useState([]);
+    const [backupSearch, setBackupSearch] = useState("");
+    const [form, setForm] = useState({
+        backup_student_id: "",
+        category: "",
+        subject: "",
+        description: ""
+    });
+    const [attachment, setAttachment] = useState(null);
+    const [attachmentPreview, setAttachmentPreview] = useState("");
+    const fileInputRef = useRef(null);
+
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState("");
+    const [createdResult, setCreatedResult] = useState(null);
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+    const getToken = () => localStorage.getItem("studentToken") || localStorage.getItem("token");
+
+    const logout = useCallback(() => {
+        setMobileMenuOpen(false);
         localStorage.removeItem("studentToken");
         localStorage.removeItem("token");
         localStorage.removeItem("student");
         navigate("/student/login", { replace: true });
-        return;
-      }
+    }, [navigate]);
 
-      if (!response.ok || !data.success)
-        throw new Error(data.message || "Failed to submit complaint.");
+    const parseJsonSafe = useCallback(async (response) => {
+        const contentType = response.headers.get("content-type") || "";
+        if (!contentType.includes("application/json")) {
+            throw new Error(`Unexpected server response (HTTP ${response.status}).`);
+        }
+        return response.json();
+    }, []);
 
-      alert(
-        `Complaint ${data.complaint?.complaint_code || ""} submitted successfully.`,
-      );
-      navigate("/student/complaints", { replace: true });
-    } catch (err) {
-      setError(err.message || "Unable to submit complaint.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    const loadFormData = useCallback(async () => {
+        const token = getToken();
+        if (!token) {
+            navigate("/student/login", { replace: true });
+            return;
+        }
 
-  const photo = getPhotoUrl(student?.photo);
-  const initials = String(student?.name || "Student")
-    .split(" ")
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+        try {
+            setLoading(true);
+            setError("");
 
-  return (
-    <div className="newcomplaint-page">
-      {/* MOBILE HEADER */}
-      <header className="newcomplaint-mobile-header">
-        <div className="newcomplaint-mobile-left">
-          <button
-            ref={menuButtonRef}
-            type="button"
-            className="newcomplaint-mobile-menu"
-            onClick={() => setMobileMenuOpen((open) => !open)}
-            aria-label={mobileMenuOpen ? "Close student menu" : "Open student menu"}
-          >
-            ☰
-          </button>
-          <div className="newcomplaint-mobile-brand">
-            <div className="newcomplaint-mobile-brand-icon">🏠</div>
-            <div>
-              <strong>Hostel</strong>
-              <span>Student Portal</span>
-            </div>
-          </div>
-        </div>
+            const [profRes, backupRes] = await Promise.all([
+                fetch(`${API_URL}/api/student/complaints/profile`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                }),
+                fetch(`${API_URL}/api/student/complaints/backup-students`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                })
+            ]);
 
-        <button
-          type="button"
-          className="newcomplaint-mobile-photo"
-          onClick={() => navigateTo("/student/profile")}
-          aria-label="Open student profile"
-        >
-          {photo ? (
-            <img
-              src={photo}
-              alt="Student profile"
-              onError={(e) => { e.currentTarget.style.display = "none"; }}
+            if (profRes.status === 401 || backupRes.status === 401) {
+                logout();
+                return;
+            }
+
+            const profData = await parseJsonSafe(profRes);
+            const backupData = await parseJsonSafe(backupRes);
+
+            if (!profRes.ok || !profData.success) {
+                throw new Error(profData.message || "Unable to load student information.");
+            }
+            if (!backupRes.ok || !backupData.success) {
+                throw new Error(backupData.message || "Unable to load eligible backup students.");
+            }
+
+            setStudent(profData.student);
+            localStorage.setItem("student", JSON.stringify(profData.student));
+            setBackupStudents(Array.isArray(backupData.students) ? backupData.students : []);
+        } catch (err) {
+            console.error("Load Complaint Form Error:", err);
+            setError(err.message || "Unable to load complaint submission form.");
+        } finally {
+            setLoading(false);
+        }
+    }, [logout, navigate, parseJsonSafe]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            loadFormData();
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [loadFormData]);
+
+    useEffect(() => {
+        return () => {
+            if (attachmentPreview) {
+                URL.revokeObjectURL(attachmentPreview);
+            }
+        };
+    }, [attachmentPreview]);
+
+    const filteredBackupStudents = useMemo(() => {
+        const q = backupSearch.trim().toLowerCase();
+        if (!q) return backupStudents;
+        return backupStudents.filter((item) => {
+            const nameMatch = String(item.name || "").toLowerCase().includes(q);
+            const idMatch = String(item.id || "").includes(q);
+            const roomMatch = String(item.room_no || "").toLowerCase().includes(q);
+            return nameMatch || idMatch || roomMatch;
+        });
+    }, [backupSearch, backupStudents]);
+
+    const selectedBackup = useMemo(() => {
+        if (!form.backup_student_id) return null;
+        return backupStudents.find((s) => String(s.id) === String(form.backup_student_id)) || null;
+    }, [backupStudents, form.backup_student_id]);
+
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setForm((prev) => ({ ...prev, [name]: value }));
+        setError("");
+    };
+
+    const handleAttachment = (e) => {
+        const file = e.target.files?.[0] || null;
+        if (attachmentPreview) {
+            URL.revokeObjectURL(attachmentPreview);
+            setAttachmentPreview("");
+        }
+
+        if (!file) {
+            setAttachment(null);
+            return;
+        }
+
+        const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp", "application/pdf"];
+        if (!allowed.includes(file.type)) {
+            e.target.value = "";
+            setAttachment(null);
+            setError("Only JPG, JPEG, PNG, WEBP and PDF files are allowed.");
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            e.target.value = "";
+            setAttachment(null);
+            setError("Attachment must be 5 MB or smaller.");
+            return;
+        }
+
+        setAttachment(file);
+        if (file.type.startsWith("image/")) {
+            setAttachmentPreview(URL.createObjectURL(file));
+        }
+        setError("");
+    };
+
+    const clearAttachment = () => {
+        if (attachmentPreview) {
+            URL.revokeObjectURL(attachmentPreview);
+            setAttachmentPreview("");
+        }
+        setAttachment(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (submitting) return;
+
+        setError("");
+
+        const trimmedSubject = form.subject.trim();
+        const trimmedDescription = form.description.trim();
+
+        if (!form.backup_student_id) {
+            setError("Selecting an eligible backup student is mandatory.");
+            return;
+        }
+        if (student?.id && Number(form.backup_student_id) === Number(student.id)) {
+            setError("You cannot select yourself as the backup student.");
+            return;
+        }
+        if (!form.category || !VALID_CATEGORIES.includes(form.category)) {
+            setError("Please select a valid complaint category.");
+            return;
+        }
+        if (!trimmedSubject) {
+            setError("Subject is required and cannot be blank.");
+            return;
+        }
+        if (trimmedSubject.length > 200) {
+            setError("Subject cannot exceed 200 characters.");
+            return;
+        }
+        if (trimmedDescription.length < 5) {
+            setError("Description is required (minimum 5 characters).");
+            return;
+        }
+
+        const token = getToken();
+        if (!token) {
+            navigate("/student/login", { replace: true });
+            return;
+        }
+
+        const body = new FormData();
+        body.append("backup_student_id", form.backup_student_id);
+        body.append("category", form.category);
+        body.append("subject", trimmedSubject);
+        body.append("description", trimmedDescription);
+        if (attachment) body.append("attachment", attachment);
+
+        try {
+            setSubmitting(true);
+            const response = await fetch(`${API_URL}/api/student/complaints`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+                body
+            });
+
+            if (response.status === 401) {
+                logout();
+                return;
+            }
+
+            const data = await parseJsonSafe(response);
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Failed to submit complaint.");
+            }
+
+            setCreatedResult(data.complaint || { status: "Submitted" });
+        } catch (err) {
+            setError(err.message || "Unable to submit complaint.");
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const studentPhoto = !headerPhotoError && student?.photo ? resolveUploadUrl(student.photo, "students") : "";
+    const initials = getInitials(student?.name, "ST");
+
+    return (
+        <div className="newcomplaint-page">
+            <StudentSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={() => setMobileMenuOpen(false)}
+                onLogout={logout}
             />
-          ) : initials}
-        </button>
-      </header>
 
-      {/* SIDEBAR */}
-      <aside
-        ref={sidebarRef}
-        className={`newcomplaint-sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}
-      >
-        <div className="newcomplaint-sidebar-brand">
-          <div className="newcomplaint-brand-icon">🏠</div>
-          <div>
-            <strong>Hostel</strong>
-            <span>Student Portal</span>
-          </div>
+            <main className="newcomplaint-main">
+                {/* MOBILE HEADER */}
+                <header className="newcomplaint-mobile-header">
+                    <div className="newcomplaint-mobile-left">
+                        <button
+                            type="button"
+                            className="newcomplaint-mobile-menu"
+                            onClick={() => setMobileMenuOpen(true)}
+                            aria-label="Open student menu"
+                        >
+                            ☰
+                        </button>
+                        <div className="newcomplaint-mobile-brand">
+                            <div className="newcomplaint-mobile-brand-icon">🏠</div>
+                            <div>
+                                <strong>Hostel</strong>
+                                <span>Student Portal</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="newcomplaint-mobile-photo"
+                        onClick={() => navigate("/student/profile")}
+                        aria-label="Open student profile"
+                    >
+                        {studentPhoto ? (
+                            <img src={studentPhoto} alt="Student profile" onError={() => setHeaderPhotoError(true)} />
+                        ) : (
+                            <span>{initials}</span>
+                        )}
+                    </button>
+                </header>
+
+                {/* TOPBAR */}
+                <header className="newcomplaint-topbar">
+                    <div className="newcomplaint-heading">
+                        <span className="newcomplaint-eyebrow">HOSTEL SERVICES</span>
+                        <h1>Raise New Complaint</h1>
+                        <p>
+                            Select a backup student, describe your issue and submit. Eligible staff are assigned
+                            automatically by category.
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="newcomplaint-desktop-photo-btn"
+                        onClick={() => navigate("/student/profile")}
+                        aria-label="Open student profile"
+                    >
+                        {studentPhoto ? (
+                            <img src={studentPhoto} alt="Student profile" onError={() => setHeaderPhotoError(true)} />
+                        ) : (
+                            <span>{initials}</span>
+                        )}
+                    </button>
+                </header>
+
+                {error && (
+                    <div className="newcomplaint-error-banner" role="alert">
+                        <span>⚠️ {error}</span>
+                        {loading && (
+                            <button type="button" onClick={loadFormData}>
+                                Try Again
+                            </button>
+                        )}
+                    </div>
+                )}
+
+                {loading ? (
+                    <section className="newcomplaint-loading-card">
+                        <div className="newcomplaint-loader" />
+                        <h2>Loading Complaint Form...</h2>
+                        <p>Fetching your verified student details and eligible backup students.</p>
+                    </section>
+                ) : createdResult ? (
+                    <section className="newcomplaint-success-card">
+                        <div className="newcomplaint-success-icon">✅</div>
+                        <h2>Complaint Submitted Successfully</h2>
+                        <p>
+                            Generated Complaint Code:{" "}
+                            <strong className="newcomplaint-code-highlight">
+                                {createdResult.complaint_code}
+                            </strong>
+                        </p>
+
+                        <div className="newcomplaint-success-assignment">
+                            {createdResult.assigned_staff_id ? (
+                                <>
+                                    <span className="newcomplaint-badge assigned">Staff Assigned Automatically</span>
+                                    <div className="newcomplaint-person-box">
+                                        <PersonAvatar
+                                            photo={createdResult.assigned_staff_photo}
+                                            folder="staff"
+                                            name={createdResult.assigned_staff_name}
+                                            fallback="ST"
+                                        />
+                                        <div>
+                                            <strong>{createdResult.assigned_staff_name}</strong>
+                                            <span>
+                                                Role: {createdResult.assigned_staff_role || "Hostel Staff"} · ID:{" "}
+                                                {createdResult.assigned_staff_code || `#${createdResult.assigned_staff_id}`}
+                                            </span>
+                                            <span>Mobile: {createdResult.assigned_staff_mobile || "—"}</span>
+                                        </div>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <span className="newcomplaint-badge submitted">Status: Awaiting Assignment</span>
+                                    <p className="newcomplaint-awaiting-msg">
+                                        Your complaint has been saved and is awaiting active staff assignment.
+                                    </p>
+                                </>
+                            )}
+                        </div>
+
+                        <div className="newcomplaint-success-actions">
+                            <button
+                                type="button"
+                                className="newcomplaint-secondary-btn"
+                                onClick={() => navigate("/student/complaints")}
+                            >
+                                Back to My Complaints
+                            </button>
+                            {createdResult.id && (
+                                <button
+                                    type="button"
+                                    className="newcomplaint-primary-btn"
+                                    onClick={() => navigate(`/student/complaints/view/${createdResult.id}`)}
+                                >
+                                    View Complaint Details →
+                                </button>
+                            )}
+                        </div>
+                    </section>
+                ) : (
+                    <form className="newcomplaint-form" onSubmit={handleSubmit} noValidate>
+                        {/* SECTION A: AUTHENTICATED STUDENT INFORMATION */}
+                        <section className="newcomplaint-card">
+                            <div className="newcomplaint-card-heading">
+                                <span>A</span>
+                                <div>
+                                    <h2>Student Information</h2>
+                                    <p>Verified details from your active student session (read-only).</p>
+                                </div>
+                            </div>
+
+                            {student ? (
+                                <div className="newcomplaint-student-readonly">
+                                    <PersonAvatar
+                                        photo={student.photo}
+                                        folder="students"
+                                        name={student.name}
+                                        fallback="S"
+                                        className="large"
+                                    />
+                                    <div className="newcomplaint-readonly-grid">
+                                        <div>
+                                            <small>Full Name</small>
+                                            <strong>{student.name || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Student ID</small>
+                                            <strong>#{student.id || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Mobile Number</small>
+                                            <strong>{student.mobile || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Email Address</small>
+                                            <strong>{student.email || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Hostel Block</small>
+                                            <strong>{student.block ? `Block ${student.block}` : student.hostel || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Room Number</small>
+                                            <strong>{student.room_no ? `Room ${student.room_no}` : "Unassigned"}</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <p className="newcomplaint-muted">Student information unavailable.</p>
+                            )}
+                        </section>
+
+                        {/* SECTION B: COMPLAINT INFORMATION */}
+                        <section className="newcomplaint-card">
+                            <div className="newcomplaint-card-heading">
+                                <span>B</span>
+                                <div>
+                                    <h2>Complaint Information</h2>
+                                    <p>
+                                        Active staff matching your category with the lowest open workload is assigned
+                                        automatically.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="newcomplaint-field-group">
+                                <label htmlFor="category">
+                                    Complaint Category <span className="req">*</span>
+                                </label>
+                                <select
+                                    id="category"
+                                    name="category"
+                                    value={form.category}
+                                    onChange={handleChange}
+                                    required
+                                >
+                                    <option value="">Select complaint category</option>
+                                    {VALID_CATEGORIES.map((cat) => (
+                                        <option key={cat} value={cat}>{cat}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="newcomplaint-field-group">
+                                <label htmlFor="subject">
+                                    Subject <span className="req">*</span>
+                                </label>
+                                <input
+                                    id="subject"
+                                    type="text"
+                                    name="subject"
+                                    value={form.subject}
+                                    onChange={handleChange}
+                                    maxLength={200}
+                                    placeholder="Brief summary of the issue"
+                                    required
+                                />
+                            </div>
+
+                            <div className="newcomplaint-field-group">
+                                <label htmlFor="description">
+                                    Description <span className="req">*</span>
+                                </label>
+                                <textarea
+                                    id="description"
+                                    name="description"
+                                    value={form.description}
+                                    onChange={handleChange}
+                                    rows={6}
+                                    placeholder="Explain the issue, location, and relevant details clearly..."
+                                    required
+                                />
+                            </div>
+
+                            <div className="newcomplaint-field-group">
+                                <label htmlFor="attachment">Attachment (Optional · JPG, PNG, WEBP, PDF up to 5 MB)</label>
+                                <input
+                                    ref={fileInputRef}
+                                    id="attachment"
+                                    type="file"
+                                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                    onChange={handleAttachment}
+                                />
+                                {attachment && (
+                                    <div className="newcomplaint-attachment-preview">
+                                        {attachmentPreview && (
+                                            <img src={attachmentPreview} alt="Attachment preview" />
+                                        )}
+                                        <div>
+                                            <strong>{attachment.name}</strong>
+                                            <span>{(attachment.size / 1024).toFixed(1)} KB</span>
+                                        </div>
+                                        <button type="button" onClick={clearAttachment}>
+                                            Remove
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </section>
+
+                        {/* SECTION C: MANDATORY BACKUP STUDENT */}
+                        <section className="newcomplaint-card">
+                            <div className="newcomplaint-card-heading">
+                                <span>C</span>
+                                <div>
+                                    <h2>Mandatory Backup Student</h2>
+                                    <p>
+                                        Choose a fellow hostel student with a verified email who can confirm OTP if you
+                                        are unavailable.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="newcomplaint-field-group">
+                                <label htmlFor="backup-search">Search Eligible Students</label>
+                                <input
+                                    id="backup-search"
+                                    type="text"
+                                    value={backupSearch}
+                                    onChange={(e) => setBackupSearch(e.target.value)}
+                                    placeholder="Filter by student name, ID or room number..."
+                                />
+                            </div>
+
+                            <div className="newcomplaint-field-group">
+                                <label htmlFor="backup_student_id">
+                                    Select Backup Student <span className="req">*</span>
+                                </label>
+                                <select
+                                    id="backup_student_id"
+                                    name="backup_student_id"
+                                    value={form.backup_student_id}
+                                    onChange={handleChange}
+                                    required
+                                >
+                                    <option value="">Select backup student</option>
+                                    {filteredBackupStudents.map((item) => (
+                                        <option key={item.id} value={item.id}>
+                                            {item.name} — ID #{item.id}
+                                            {item.room_no ? ` (Room ${item.room_no})` : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {selectedBackup && (
+                                <div className="newcomplaint-person-box backup">
+                                    <PersonAvatar
+                                        photo={selectedBackup.photo}
+                                        folder="students"
+                                        name={selectedBackup.name}
+                                        fallback="BS"
+                                        className="large"
+                                    />
+                                    <div className="newcomplaint-readonly-grid">
+                                        <div>
+                                            <small>Backup Student</small>
+                                            <strong>{selectedBackup.name}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Student ID</small>
+                                            <strong>#{selectedBackup.id}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Mobile Number (Masked)</small>
+                                            <strong>{selectedBackup.mobile_masked || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Email Address (Masked)</small>
+                                            <strong>{selectedBackup.email_masked || "—"}</strong>
+                                        </div>
+                                        <div>
+                                            <small>Hostel Block</small>
+                                            <strong>
+                                                {selectedBackup.block
+                                                    ? `Block ${selectedBackup.block}`
+                                                    : selectedBackup.hostel || "—"}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <small>Room Number</small>
+                                            <strong>
+                                                {selectedBackup.room_no ? `Room ${selectedBackup.room_no}` : "Unassigned"}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {backupStudents.length === 0 && (
+                                <div className="newcomplaint-warning-box">
+                                    ⚠️ No other eligible student with a verified email is available as backup. Complaint
+                                    submission is disabled until an eligible backup student exists.
+                                </div>
+                            )}
+                        </section>
+
+                        {/* SECTION D: ACTIONS */}
+                        <div className="newcomplaint-actions">
+                            <button
+                                type="button"
+                                className="newcomplaint-secondary-btn"
+                                onClick={() => navigate("/student/complaints")}
+                                disabled={submitting}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="newcomplaint-primary-btn"
+                                disabled={submitting || backupStudents.length === 0}
+                            >
+                                {submitting ? "Submitting Complaint..." : "Submit Complaint"}
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </main>
         </div>
-
-        <nav className="newcomplaint-sidebar-nav">
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/dashboard")}>
-            <span>📊</span>
-            <span>Dashboard</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/profile")}>
-            <span>👤</span>
-            <span>My Profile</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/room")}>
-            <span>🛏️</span>
-            <span>My Room</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/leave")}>
-            <span>📄</span>
-            <span>My Leave</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/leave/apply")}>
-            <span>➕</span>
-            <span>Apply Leave</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/gatepass")}>
-            <span>🎫</span>
-            <span>Gate Pass</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item active" onClick={() => navigateTo("/student/complaints")}>
-            <span>🛠️</span>
-            <span>Complaints</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/fees")}>
-            <span>💰</span>
-            <span>My Fees</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/notifications")}>
-            <span>🔔</span>
-            <span>Notifications</span>
-          </button>
-          <button type="button" className="newcomplaint-nav-item" onClick={() => navigateTo("/student/cricketbox")}>
-            <span>🏏</span>
-            <span>Cricket Box</span>
-          </button>
-        </nav>
-
-        <button
-          type="button"
-          className="newcomplaint-logout"
-          onClick={logout}
-        >
-          <span>🚪</span>
-          <span>Logout</span>
-        </button>
-      </aside>
-
-      {/* OVERLAY */}
-      {mobileMenuOpen && (
-        <div
-          className="newcomplaint-mobile-overlay"
-          onPointerDown={() => setMobileMenuOpen(false)}
-          onClick={() => setMobileMenuOpen(false)}
-        />
-      )}
-
-      {/* MAIN */}
-      <main className="newcomplaint-main">
-        <header className="newcomplaint-topbar">
-          <div className="newcomplaint-heading">
-            <span className="newcomplaint-eyebrow">HOSTEL SERVICES</span>
-            <h1>New Complaint</h1>
-            <p>
-              Backup student is mandatory and staff is assigned automatically by
-              complaint category.
-            </p>
-          </div>
-
-          <div className="newcomplaint-desktop-photo">
-            <button
-              type="button"
-              onClick={() => navigateTo("/student/profile")}
-              aria-label="Open student profile"
-            >
-              {photo ? (
-                <img
-                  src={photo}
-                  alt="Student profile"
-                  onError={(e) => { e.currentTarget.style.display = "none"; }}
-                />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </button>
-          </div>
-        </header>
-
-        <section className="student-complaint-content">
-          {error && <div className="student-complaint-error">⚠️ {error}</div>}
-
-          {loading ? (
-            <div className="student-complaint-loading">
-              Loading backup students...
-            </div>
-          ) : (
-            <form className="student-complaint-form" onSubmit={submit}>
-              <section className="student-complaint-card">
-                <div className="student-complaint-card-heading">
-                  <span>1</span>
-                  <div>
-                    <h2>Backup Student</h2>
-                    <p>
-                      Select one backup student. Their details are loaded
-                      automatically.
-                    </p>
-                  </div>
-                </div>
-
-                <label className="student-complaint-label">
-                  Backup Student <span>*</span>
-                </label>
-                <select
-                  name="backup_student_id"
-                  value={form.backup_student_id}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">Select backup student</option>
-                  {backupStudents.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} — ID {item.student_id ?? item.id}
-                    </option>
-                  ))}
-                </select>
-
-                {selectedBackup && (
-                  <div className="backup-student-preview">
-                    <div className="backup-student-photo">
-                      {getPhotoUrl(selectedBackup.photo) ? (
-                        <img
-                          src={getPhotoUrl(selectedBackup.photo)}
-                          alt={selectedBackup.name}
-                        />
-                      ) : (
-                        selectedBackup.name?.charAt(0)?.toUpperCase()
-                      )}
-                    </div>
-                    <div className="backup-student-details">
-                      <strong>{selectedBackup.name}</strong>
-                      <span>
-                        ID: {selectedBackup.student_id ?? selectedBackup.id}
-                      </span>
-                      <span>📱 {selectedBackup.mobile || "-"}</span>
-                      <span>✉️ {selectedBackup.email || "-"}</span>
-                      <span>
-                        🏠{" "}
-                        {selectedBackup.room_no
-                          ? `${selectedBackup.block || ""}${selectedBackup.room_no}`
-                          : selectedBackup.hostel ||
-                            "Hostel details unavailable"}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {backupStudents.length === 0 && (
-                  <div className="student-complaint-warning">
-                    No other student is available as a backup student.
-                  </div>
-                )}
-              </section>
-
-              <section className="student-complaint-card">
-                <div className="student-complaint-card-heading">
-                  <span>2</span>
-                  <div>
-                    <h2>Complaint Details</h2>
-                    <p>
-                      Choose the field/category. The system will automatically
-                      select an active staff member with the lowest open
-                      complaint load.
-                    </p>
-                  </div>
-                </div>
-
-                <label className="student-complaint-label">
-                  Category <span>*</span>
-                </label>
-                <select
-                  name="category"
-                  value={form.category}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">Select category</option>
-                  {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-
-                <label className="student-complaint-label">
-                  Subject <span>*</span>
-                </label>
-                <input
-                  type="text"
-                  name="subject"
-                  value={form.subject}
-                  onChange={handleChange}
-                  maxLength={200}
-                  placeholder="Short complaint subject"
-                  required
-                />
-
-                <label className="student-complaint-label">
-                  Description <span>*</span>
-                </label>
-                <textarea
-                  name="description"
-                  value={form.description}
-                  onChange={handleChange}
-                  rows={7}
-                  placeholder="Explain the issue clearly..."
-                  required
-                />
-
-                <label className="student-complaint-label">Attachment</label>
-                <input
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp,.pdf"
-                  onChange={handleAttachment}
-                />
-                {attachment && (
-                  <div className="student-complaint-file">
-                    Selected: {attachment.name}
-                  </div>
-                )}
-              </section>
-
-              <div className="student-complaint-form-actions">
-                <button
-                  type="button"
-                  className="student-complaint-secondary-btn"
-                  onClick={() => navigateTo("/student/complaints")}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="student-complaint-submit-btn"
-                  disabled={submitting || backupStudents.length === 0}
-                >
-                  {submitting ? "Submitting..." : "Submit Complaint"}
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      </main>
-    </div>
-  );
-};
+    );
+}
 
 export default NewComplaint;
