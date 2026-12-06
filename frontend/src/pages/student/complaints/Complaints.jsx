@@ -65,6 +65,22 @@ function getStatusClass(status) {
         .replace(/\s+/g, "-");
 }
 
+function buildShortComplaintNumberMap(list) {
+    const sortedAsc = [...list].sort((a, b) => {
+        const timeA = a.created_at ? new Date(a.created_at).getTime() : 0;
+        const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
+        if (timeA !== timeB) return timeA - timeB;
+        return Number(a.id) - Number(b.id);
+    });
+
+    const map = new Map();
+    sortedAsc.forEach((item, index) => {
+        const seq = String(index + 1).padStart(3, "0");
+        map.set(item.id, `CMP-${seq}`);
+    });
+    return map;
+}
+
 function PersonAvatar({ photo, folder, name, fallback = "S" }) {
     const [imgFailed, setImgFailed] = useState(false);
     const src = !imgFailed && photo ? resolveUploadUrl(photo, folder) : "";
@@ -245,6 +261,8 @@ function Complaints() {
         };
     }, [fetchComplaintData]);
 
+    const shortNumberMap = useMemo(() => buildShortComplaintNumberMap(complaints), [complaints]);
+
     const totalPages = Math.max(1, Math.ceil(complaints.length / PAGE_SIZE));
     const safePage = Math.min(currentPage, totalPages);
     const paginatedComplaints = useMemo(() => {
@@ -375,14 +393,12 @@ function Complaints() {
                             </div>
                         ) : (
                             <>
-                                {/* DESKTOP TABLE */}
                                 <div className="complaints-table-wrap">
                                     <table className="complaints-table">
                                         <thead>
                                             <tr>
-                                                <th>Complaint</th>
+                                                <th>Complaint No.</th>
                                                 <th>Category</th>
-                                                <th>Room</th>
                                                 <th>Assigned Staff</th>
                                                 <th>Submitted</th>
                                                 <th>Expected Resolution</th>
@@ -392,154 +408,76 @@ function Complaints() {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {paginatedComplaints.map((c) => (
-                                                <tr key={c.id}>
-                                                    <td>
-                                                        <strong className="complaints-code">{c.complaint_code}</strong>
-                                                        <div className="complaints-subject-title">{c.subject}</div>
-                                                        <p className="complaints-short-desc">
-                                                            {c.description && c.description.length > 65
-                                                                ? `${c.description.slice(0, 65)}...`
-                                                                : c.description || "—"}
-                                                        </p>
-                                                    </td>
+                                            {paginatedComplaints.map((c) => {
+                                                const shortNo = shortNumberMap.get(c.id) || c.complaint_code;
+                                                return (
+                                                    <tr key={c.id}>
+                                                        <td>
+                                                            <strong className="complaints-code">{shortNo}</strong>
+                                                        </td>
 
-                                                    <td>
-                                                        <span className="complaints-category-pill">{c.category}</span>
-                                                    </td>
+                                                        <td>
+                                                            <span className="complaints-category-pill">{c.category}</span>
+                                                        </td>
 
-                                                    <td>
-                                                        {c.room_no ? `Room ${c.room_no}` : "—"}
-                                                    </td>
-
-                                                    <td>
-                                                        {c.assigned_staff_name ? (
-                                                            <div className="complaints-staff-cell">
-                                                                <PersonAvatar
-                                                                    photo={c.assigned_staff_photo}
-                                                                    folder="staff"
-                                                                    name={c.assigned_staff_name}
-                                                                    fallback="ST"
-                                                                />
-                                                                <div>
-                                                                    <strong>{c.assigned_staff_name}</strong>
-                                                                    <span>{c.assigned_staff_mobile || "—"}</span>
+                                                        <td>
+                                                            {c.assigned_staff_name ? (
+                                                                <div className="complaints-staff-cell">
+                                                                    <PersonAvatar
+                                                                        photo={c.assigned_staff_photo}
+                                                                        folder="staff"
+                                                                        name={c.assigned_staff_name}
+                                                                        fallback="ST"
+                                                                    />
+                                                                    <div>
+                                                                        <strong>{c.assigned_staff_name}</strong>
+                                                                        <span>{c.assigned_staff_mobile || "—"}</span>
+                                                                    </div>
                                                                 </div>
+                                                            ) : (
+                                                                <span className="complaints-muted">Awaiting Assignment</span>
+                                                            )}
+                                                        </td>
+
+                                                        <td className="complaints-nowrap">{formatDate(c.created_at)}</td>
+
+                                                        <td>
+                                                            <div className="complaints-expected-cell">
+                                                                <span>{formatDateTime(c.expected_resolution_at, "Pending")}</span>
+                                                                {c.is_overdue && <span className="complaints-overdue-badge">Overdue</span>}
                                                             </div>
-                                                        ) : (
-                                                            <span className="complaints-muted">Awaiting Assignment</span>
-                                                        )}
-                                                    </td>
+                                                        </td>
 
-                                                    <td>{formatDate(c.created_at)}</td>
+                                                        <td>
+                                                            <span className={`complaints-status status-${getStatusClass(c.status)}`}>
+                                                                {c.status}
+                                                            </span>
+                                                        </td>
 
-                                                    <td>
-                                                        <div>
-                                                            <div>{formatDateTime(c.expected_resolution_at, "Pending")}</div>
-                                                            {c.is_overdue && <span className="complaints-overdue-badge">Overdue</span>}
-                                                        </div>
-                                                    </td>
+                                                        <td>
+                                                            {c.rating !== null && c.rating !== undefined ? (
+                                                                <span className="complaints-rating-pill">★ {c.rating}/5</span>
+                                                            ) : c.can_rate ? (
+                                                                <span className="complaints-muted">Rate via email link</span>
+                                                            ) : (
+                                                                <span className="complaints-muted">Pending closure</span>
+                                                            )}
+                                                        </td>
 
-                                                    <td>
-                                                        <span className={`complaints-status status-${getStatusClass(c.status)}`}>
-                                                            {c.status}
-                                                        </span>
-                                                    </td>
-
-                                                    <td>
-                                                        {c.rating !== null && c.rating !== undefined ? (
-                                                            <span className="complaints-rating-pill">★ {c.rating}/5</span>
-                                                        ) : c.can_rate ? (
+                                                        <td>
                                                             <button
                                                                 type="button"
-                                                                className="complaints-rate-btn"
-                                                                onClick={() => navigate(`/student/complaints/view/${c.id}?rate=1`)}
+                                                                className="complaints-view-btn"
+                                                                onClick={() => navigate(`/student/complaints/view/${c.id}`)}
                                                             >
-                                                                ★ Rate Complaint
+                                                                View Details
                                                             </button>
-                                                        ) : (
-                                                            <span className="complaints-muted">Pending closure</span>
-                                                        )}
-                                                    </td>
-
-                                                    <td>
-                                                        <button
-                                                            type="button"
-                                                            className="complaints-view-btn"
-                                                            onClick={() => navigate(`/student/complaints/view/${c.id}`)}
-                                                        >
-                                                            View Details
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                            ))}
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
-                                </div>
-
-                                {/* MOBILE CARDS (<= 768px) */}
-                                <div className="complaints-mobile-list">
-                                    {paginatedComplaints.map((c) => (
-                                        <article key={c.id} className="complaints-mobile-card">
-                                            <div className="complaints-mobile-card-top">
-                                                <div>
-                                                    <span className="complaints-code">{c.complaint_code}</span>
-                                                    <span className="complaints-category-pill">{c.category}</span>
-                                                </div>
-                                                <div className="complaints-status-stack">
-                                                    <span className={`complaints-status status-${getStatusClass(c.status)}`}>
-                                                        {c.status}
-                                                    </span>
-                                                    {c.is_overdue && <span className="complaints-overdue-badge">Overdue</span>}
-                                                </div>
-                                            </div>
-
-                                            <h3 className="complaints-mobile-subject">{c.subject}</h3>
-                                            <p className="complaints-short-desc">
-                                                {c.description && c.description.length > 90
-                                                    ? `${c.description.slice(0, 90)}...`
-                                                    : c.description || "—"}
-                                            </p>
-
-                                            <div className="complaints-mobile-meta-grid">
-                                                <div>
-                                                    <small>Current Room</small>
-                                                    <strong>{c.room_no ? `Room ${c.room_no}` : "Unassigned"}</strong>
-                                                </div>
-                                                <div>
-                                                    <small>Submitted</small>
-                                                    <strong>{formatDate(c.created_at)}</strong>
-                                                </div>
-                                                <div>
-                                                    <small>Assigned Staff</small>
-                                                    <strong>{c.assigned_staff_name || "Awaiting Assignment"}</strong>
-                                                </div>
-                                                <div>
-                                                    <small>Expected Resolution</small>
-                                                    <strong>{formatDateTime(c.expected_resolution_at, "Pending")}</strong>
-                                                </div>
-                                            </div>
-
-                                            <div className="complaints-mobile-card-actions">
-                                                {c.can_rate && (
-                                                    <button
-                                                        type="button"
-                                                        className="complaints-rate-btn"
-                                                        onClick={() => navigate(`/student/complaints/view/${c.id}?rate=1`)}
-                                                    >
-                                                        ★ Rate Complaint
-                                                    </button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    className="complaints-view-btn"
-                                                    onClick={() => navigate(`/student/complaints/view/${c.id}`)}
-                                                >
-                                                    View Details
-                                                </button>
-                                            </div>
-                                        </article>
-                                    ))}
                                 </div>
 
                                 {totalPages > 1 && (

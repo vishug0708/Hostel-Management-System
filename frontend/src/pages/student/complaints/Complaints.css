@@ -5,6 +5,7 @@
     background: #f1f5f9;
     color: #0f172a;
     font-family: Arial, Helvetica, sans-serif;
+    overflow-x: hidden;
 }
 
 .complaints-page .student-sidebar-nav {
@@ -198,6 +199,9 @@
 }
 
 .complaints-list-card {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     overflow: hidden;
     border: 1px solid #e2e8f0;
     border-radius: 16px;
@@ -239,17 +243,19 @@
 
 .complaints-table-wrap {
     width: 100%;
+    max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .complaints-table {
     width: 100%;
-    min-width: 1040px;
+    min-width: 920px;
     border-collapse: collapse;
 }
 
 .complaints-table th {
-    padding: 13px 14px;
+    padding: 13px 16px;
     background: #f8fafc;
     color: #64748b;
     font-size: 11px;
@@ -261,7 +267,7 @@
 }
 
 .complaints-table td {
-    padding: 13px 14px;
+    padding: 14px 16px;
     border-top: 1px solid #f1f5f9;
     color: #334155;
     font-size: 12.5px;
@@ -273,30 +279,16 @@
 }
 
 .complaints-code {
-    display: block;
+    display: inline-block;
     color: #0f172a;
-    font-size: 12.5px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 800;
     white-space: nowrap;
-}
-
-.complaints-subject-title {
-    margin-top: 3px;
-    color: #1e293b;
-    font-size: 12.5px;
-    font-weight: 600;
-}
-
-.complaints-short-desc {
-    margin: 3px 0 0;
-    color: #64748b;
-    font-size: 11.5px;
-    line-height: 1.4;
 }
 
 .complaints-category-pill {
     display: inline-block;
-    padding: 3px 9px;
+    padding: 4px 10px;
     border-radius: 999px;
     background: #f1f5f9;
     color: #334155;
@@ -309,7 +301,8 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    min-width: 140px;
+    min-width: 150px;
+    white-space: nowrap;
 }
 
 .complaints-avatar {
@@ -346,27 +339,33 @@
     font-size: 11px;
 }
 
+.complaints-nowrap {
+    white-space: nowrap;
+}
+
+.complaints-expected-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    white-space: nowrap;
+}
+
 .complaints-muted {
     color: #64748b;
     font-size: 11.5px;
+    white-space: nowrap;
 }
 
 .complaints-overdue-badge {
     display: inline-block;
-    margin-top: 4px;
     padding: 2px 7px;
     border-radius: 6px;
     background: #fee2e2;
     color: #b91c1c;
     font-size: 10.5px;
     font-weight: 700;
-}
-
-.complaints-status-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 4px;
+    white-space: nowrap;
 }
 
 .complaints-status {
@@ -421,22 +420,6 @@
     white-space: nowrap;
 }
 
-.complaints-rate-btn {
-    padding: 6px 11px;
-    border: 1px solid #f59e0b;
-    border-radius: 8px;
-    background: #fffbeb;
-    color: #b45309;
-    font-size: 11.5px;
-    font-weight: 700;
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.complaints-rate-btn:hover {
-    background: #fef3c7;
-}
-
 .complaints-view-btn {
     padding: 7px 12px;
     border: 1px solid #0f766e;
@@ -452,68 +435,6 @@
 .complaints-view-btn:hover {
     background: #0f766e;
     color: #ffffff;
-}
-
-.complaints-mobile-list {
-    display: none;
-}
-
-.complaints-mobile-card {
-    padding: 15px;
-    border-top: 1px solid #e2e8f0;
-}
-
-.complaints-mobile-card-top {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.complaints-mobile-card-top > div:first-child {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 5px;
-}
-
-.complaints-mobile-subject {
-    margin: 10px 0 4px;
-    font-size: 14px;
-    color: #0f172a;
-}
-
-.complaints-mobile-meta-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 12px;
-    padding: 12px;
-    border-radius: 10px;
-    background: #f8fafc;
-}
-
-.complaints-mobile-meta-grid small {
-    display: block;
-    color: #64748b;
-    font-size: 10.5px;
-}
-
-.complaints-mobile-meta-grid strong {
-    display: block;
-    margin-top: 2px;
-    color: #0f172a;
-    font-size: 12px;
-}
-
-.complaints-mobile-card-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.complaints-mobile-card-actions button {
-    flex: 1;
 }
 
 .complaints-pagination {
@@ -692,13 +613,14 @@
         width: 100%;
     }
 
-    .complaints-table-wrap {
-        display: none;
+    .complaints-card-head {
+        padding: 15px 16px;
     }
 
-    .complaints-mobile-list {
-        display: flex;
-        flex-direction: column;
+    .complaints-table th,
+    .complaints-table td {
+        padding: 12px;
+        font-size: 12px;
     }
 
     .complaints-footer {
@@ -709,15 +631,7 @@
 }
 
 @media (max-width: 520px) {
-    .complaints-mobile-meta-grid {
-        grid-template-columns: 1fr;
-    }
-
     .complaints-heading h1 {
         font-size: 23px;
-    }
-
-    .complaints-mobile-card-actions {
-        flex-direction: column;
     }
 }
