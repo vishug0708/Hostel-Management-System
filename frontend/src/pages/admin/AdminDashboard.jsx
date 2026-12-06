@@ -7,6 +7,8 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 const POLL_INTERVAL_MS = 5000;
 
 const ACTIVITY_ICONS = {
+    student_registered: { icon: "🎓", tone: "teal" },
+    staff_added: { icon: "👨‍💼", tone: "navy" },
     fee_payment: { icon: "💳", tone: "emerald" },
     fee_invoice: { icon: "📄", tone: "navy" },
     room_created: { icon: "🛏️", tone: "teal" },
