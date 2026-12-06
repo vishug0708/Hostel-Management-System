@@ -472,29 +472,40 @@ function ViewComplaint() {
 
             <main className="viewcomplaint-main">
                 <header className="viewcomplaint-mobile-header">
+                    <div className="viewcomplaint-mobile-left">
+                        <button
+                            type="button"
+                            className="viewcomplaint-mobile-menu"
+                            onClick={() => setMobileMenuOpen(true)}
+                            aria-label="Open student menu"
+                        >
+                            ☰
+                        </button>
+                        <div className="viewcomplaint-mobile-brand">
+                            <div className="viewcomplaint-mobile-brand-icon">🏠</div>
+                            <div>
+                                <strong>Hostel</strong>
+                                <span>Student Portal</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <button
                         type="button"
-                        className="viewcomplaint-mobile-menu-btn"
-                        onClick={() => setMobileMenuOpen(true)}
-                        aria-label="Open menu"
+                        className="viewcomplaint-mobile-photo"
+                        onClick={() => navigate("/student/profile")}
+                        aria-label="Open student profile"
                     >
-                        ☰
-                    </button>
-                    <div className="viewcomplaint-mobile-title">
-                        <strong>Complaint Details</strong>
-                        <span>{complaint?.complaint_code || `#${id}`}</span>
-                    </div>
-                    <div className="viewcomplaint-header-avatar">
                         {studentPhotoUrl ? (
                             <img
                                 src={studentPhotoUrl}
-                                alt={student?.name || "Student"}
+                                alt="Student profile"
                                 onError={() => setStudentPhotoError(true)}
                             />
                         ) : (
                             <span>{getInitials(student?.name, "S")}</span>
                         )}
-                    </div>
+                    </button>
                 </header>
 
                 <div className="viewcomplaint-topbar">
