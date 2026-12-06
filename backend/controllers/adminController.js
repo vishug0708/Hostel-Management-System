@@ -126,6 +126,15 @@ const getAdminDashboard = async (req, res) => {
             });
         }
 
+        const [studentCols] = await db.query(`SHOW COLUMNS FROM students`);
+        const studentColSet = new Set(studentCols.map((col) => col.Field));
+        const hasStudentCreatedAt = studentColSet.has("created_at");
+        const studentRegCol = studentColSet.has("registration_number")
+            ? "registration_number"
+            : studentColSet.has("reg_no")
+                ? "reg_no"
+                : null;
+
         const [
             [studentRows],
             [roomRows],
@@ -137,12 +146,29 @@ const getAdminDashboard = async (req, res) => {
             [recentAnnouncements],
             [recentInvoices],
             [recentComplaints],
-            [recentGatePasses]
+            [recentGatePasses],
+            [recentStaff],
+            [recentStudents]
         ] = await Promise.all([
-            db.query(`
-                SELECT COUNT(*) AS totalStudents
-                FROM students
-            `),
+            db.query(
+                hasStudentCreatedAt
+                    ? `
+                        SELECT
+                            COUNT(*) AS totalStudents,
+                            COALESCE(SUM(
+                                CASE
+                                    WHEN YEAR(created_at) = YEAR(CURDATE())
+                                     AND MONTH(created_at) = MONTH(CURDATE())
+                                    THEN 1 ELSE 0
+                                END
+                            ), 0) AS newStudentsThisMonth
+                        FROM students
+                    `
+                    : `
+                        SELECT COUNT(*) AS totalStudents
+                        FROM students
+                    `
+            ),
             db.query(`
                 SELECT
                     COUNT(r.id) AS totalRooms,
@@ -227,7 +253,7 @@ const getAdminDashboard = async (req, res) => {
                 LEFT JOIN fee_invoices fi ON fi.id = fp.invoice_id
                 WHERE fp.status = 'Success'
                 ORDER BY fp.payment_date DESC, fp.id DESC
-                LIMIT 10
+                LIMIT 25
             `),
             db.query(`
                 SELECT
@@ -239,7 +265,7 @@ const getAdminDashboard = async (req, res) => {
                     created_at AS timestamp
                 FROM rooms
                 ORDER BY created_at DESC, id DESC
-                LIMIT 10
+                LIMIT 25
             `),
             db.query(`
                 SELECT
@@ -256,7 +282,7 @@ const getAdminDashboard = async (req, res) => {
                 INNER JOIN students s ON s.id = ra.student_id
                 WHERE ra.status = 'Allocated'
                 ORDER BY ra.created_at DESC, ra.id DESC
-                LIMIT 10
+                LIMIT 25
             `),
             db.query(`
                 SELECT
@@ -265,7 +291,7 @@ const getAdminDashboard = async (req, res) => {
                     announcement_date AS timestamp
                 FROM announcements
                 ORDER BY announcement_date DESC, id DESC
-                LIMIT 10
+                LIMIT 25
             `),
             db.query(`
                 SELECT
@@ -280,7 +306,7 @@ const getAdminDashboard = async (req, res) => {
                 LEFT JOIN students s ON s.id = fi.student_id
                 WHERE fi.status != 'Cancelled'
                 ORDER BY fi.created_at DESC, fi.id DESC
-                LIMIT 10
+                LIMIT 25
             `),
             db.query(`
                 SELECT
@@ -293,7 +319,7 @@ const getAdminDashboard = async (req, res) => {
                 FROM complaints c
                 LEFT JOIN students s ON s.id = c.student_id
                 ORDER BY c.created_at DESC, c.id DESC
-                LIMIT 5
+                LIMIT 25
             `),
             db.query(`
                 SELECT
@@ -305,11 +331,39 @@ const getAdminDashboard = async (req, res) => {
                 FROM gate_pass gp
                 LEFT JOIN students s ON s.id = gp.student_id
                 ORDER BY gp.created_at DESC, gp.id DESC
-                LIMIT 5
-            `)
+                LIMIT 25
+            `),
+            db.query(`
+                SELECT
+                    id,
+                    staff_id,
+                    name,
+                    role,
+                    created_at AS timestamp
+                FROM staff
+                WHERE created_at IS NOT NULL
+                ORDER BY created_at DESC, id DESC
+                LIMIT 25
+            `),
+            hasStudentCreatedAt
+                ? db.query(`
+                    SELECT
+                        id,
+                        name,
+                        ${studentRegCol ? `\`${studentRegCol}\` AS registration_number,` : "NULL AS registration_number,"}
+                        created_at AS timestamp
+                    FROM students
+                    WHERE created_at IS NOT NULL
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 25
+                `)
+                : Promise.resolve([[]])
         ]);
 
         const totalStudents = Number(studentRows[0]?.totalStudents || 0);
+        const newStudentsThisMonth = hasStudentCreatedAt
+            ? Number(studentRows[0]?.newStudentsThisMonth || 0)
+            : null;
         const totalRooms = Number(roomRows[0]?.totalRooms || 0);
         const occupiedRooms = Number(roomRows[0]?.occupiedRooms || 0);
         const vacantRooms = Number(roomRows[0]?.vacantRooms || 0);
@@ -337,92 +391,123 @@ const getAdminDashboard = async (req, res) => {
 
         // Build unified activity stream solely from verified database timestamps
         const activities = [];
+        const seenIds = new Set();
+
+        const pushActivity = ({ id, type, title, description, meta, timestamp }) => {
+            if (!id || !timestamp || seenIds.has(id)) return;
+            const parsed = new Date(timestamp);
+            if (Number.isNaN(parsed.getTime())) return;
+            seenIds.add(id);
+            activities.push({
+                id,
+                type,
+                title,
+                description,
+                meta,
+                timestamp: parsed.toISOString()
+            });
+        };
 
         for (const row of recentFeePayments) {
-            if (!row.timestamp) continue;
             const amt = Number(row.amount || 0).toLocaleString("en-IN");
             const sem = row.semester_number ? `Semester ${row.semester_number}` : "Hostel Fee";
-            activities.push({
+            pushActivity({
                 id: `fee-pay-${row.id}`,
                 type: "fee_payment",
                 title: "Fee Payment Received",
                 description: `${row.student_name || `Student #${row.student_id}`} paid ₹${amt} (${sem})`,
                 meta: row.receipt_no ? `Receipt ${row.receipt_no} · Test Mode` : "Test Mode",
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
             });
         }
 
         for (const row of recentInvoices) {
-            if (!row.timestamp) continue;
             const amt = Number(row.total_amount || 0).toLocaleString("en-IN");
             const sem = row.semester_number ? `Semester ${row.semester_number}` : "Semester Fee";
-            activities.push({
+            pushActivity({
                 id: `fee-inv-${row.id}`,
                 type: "fee_invoice",
                 title: "Fee Invoice Generated",
                 description: `${row.invoice_no} (₹${amt}) issued to ${row.student_name || `Student #${row.student_id}`}`,
                 meta: sem,
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
             });
         }
 
         for (const row of recentRoomCreations) {
-            if (!row.timestamp) continue;
-            activities.push({
+            pushActivity({
                 id: `room-create-${row.id}`,
                 type: "room_created",
                 title: "Hostel Room Added",
                 description: `Room ${row.room_no} added in Block ${row.block}`,
                 meta: `${row.total_beds} beds`,
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
             });
         }
 
         for (const row of recentRoomAllocations) {
-            if (!row.timestamp) continue;
-            activities.push({
+            pushActivity({
                 id: `room-alloc-${row.id}`,
                 type: "room_allocated",
                 title: "Room Allocated",
                 description: `Room ${row.room_no} (Bed ${row.bed_no}) assigned to ${row.student_name || `Student #${row.student_id}`}`,
                 meta: `Block ${row.block}`,
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
             });
         }
 
         for (const row of recentAnnouncements) {
-            if (!row.timestamp) continue;
-            activities.push({
+            pushActivity({
                 id: `announce-${row.id}`,
                 type: "announcement",
                 title: "Announcement Published",
                 description: row.title,
                 meta: "Notice Board",
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
             });
         }
 
         for (const row of recentComplaints) {
-            if (!row.timestamp) continue;
-            activities.push({
+            pushActivity({
                 id: `complaint-${row.id}`,
                 type: "complaint",
                 title: "Complaint Submitted",
                 description: `${row.subject || "Maintenance request"} by ${row.student_name || "Student"}`,
                 meta: row.complaint_code || row.category || "Complaint",
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
             });
         }
 
         for (const row of recentGatePasses) {
-            if (!row.timestamp) continue;
-            activities.push({
+            pushActivity({
                 id: `gatepass-${row.id}`,
                 type: "gate_pass",
                 title: "Gate Pass Requested",
                 description: `${row.student_name || "Student"} requested pass to ${row.destination || "outside"}`,
                 meta: row.status || "Pending",
-                timestamp: new Date(row.timestamp).toISOString()
+                timestamp: row.timestamp
+            });
+        }
+
+        for (const row of recentStaff) {
+            pushActivity({
+                id: `staff-add-${row.id}`,
+                type: "staff_added",
+                title: "New Staff Added",
+                description: `${row.name || `Staff #${row.id}`} joined as ${row.role || "Staff"}`,
+                meta: row.staff_id || `#${row.id}`,
+                timestamp: row.timestamp
+            });
+        }
+
+        for (const row of recentStudents) {
+            pushActivity({
+                id: `student-reg-${row.id}`,
+                type: "student_registered",
+                title: "New Student Registered",
+                description: `${row.name || `Student #${row.id}`} registered successfully`,
+                meta: row.registration_number || `#${row.id}`,
+                timestamp: row.timestamp
             });
         }
 
@@ -433,7 +518,7 @@ const getAdminDashboard = async (req, res) => {
             data: {
                 statistics: {
                     totalStudents,
-                    newStudentsThisMonth: null,
+                    newStudentsThisMonth,
                     totalRooms,
                     occupiedRooms,
                     vacantRooms,
