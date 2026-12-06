@@ -9,7 +9,7 @@
 .rector-page-sidebar nav button,.rector-page-logout{width:100%;height:45px;display:flex;align-items:center;gap:13px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:#a9b6c9;text-align:left;font-size:13px;cursor:pointer}
 .rector-page-sidebar nav button:hover,.rector-page-sidebar nav button.active{background:#125d59;color:#fff}
 .rector-page-logout{margin-top:auto;border:1px solid #304057;color:#ff9b9b}
-.rector-page main{min-height:100vh;margin-left:275px;padding:0 34px 34px}
+.rector-page main{min-height:100vh;margin-left:255px;padding:0 34px 34px}
 .rector-mobile-header{display:none}
 .rector-page-intro{max-width:1185px;margin:0 auto;padding:34px 0 28px;display:flex;align-items:center;justify-content:space-between}
 .rector-page-intro>div span{color:#087d78;font-size:10px;font-weight:800;letter-spacing:1.7px}

@@ -341,3 +341,16 @@
     font-size: 13px;
 }
 
+@media (max-width: 768px) {
+    .feeinvoices-page {
+        display: block;
+    }
+
+    .feeinvoices-main {
+        width: 100%;
+        margin-left: 0;
+        padding: 18px 16px;
+    }
+}
+
+

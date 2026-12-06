@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./FeeRecords.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -174,27 +175,10 @@ function FeeRecords() {
         <div className="fee-records-page">
 
             {/* SIDEBAR */}
-            <aside className="fee-records-sidebar">
-                <div className="fee-records-brand">
-                    <div className="fee-records-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Admin Panel</span>
-                    </div>
-                </div>
-
-                <nav className="fee-records-nav">
-                    <button onClick={() => navigate("/admin/dashboard")}>📊 Dashboard</button>
-                    <button onClick={() => navigate("/admin/students")}>🎓 Students</button>
-                    <button onClick={() => navigate("/admin/rooms")}>🛏️ Rooms</button>
-                    <button className="active" onClick={() => navigate("/admin/fees")}>💰 Fees</button>
-                    <button onClick={() => navigate("/admin/profile")}>👤 Profile</button>
-                </nav>
-
-                <button className="fee-records-logout" onClick={handleLogout}>
-                    🚪 Logout
-                </button>
-            </aside>
+            <AdminSidebar
+                showMobileBar
+                onLogout={handleLogout}
+            />
 
             {/* MAIN */}
             <main className="fee-records-main">

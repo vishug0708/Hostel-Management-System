@@ -172,14 +172,10 @@
 ===================================================== */
 
 .manage-students-main {
-    width: calc(100% - 270px);
-
-    margin-left: 270px;
-
+    width: calc(100% - 255px);
+    margin-left: 255px;
     min-height: 100vh;
-
     box-sizing: border-box;
-
     padding: 30px 35px;
 }
 
@@ -830,7 +826,7 @@
    MOBILE
 ===================================================== */
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
 
     .manage-students-page {
         display: block;
@@ -992,7 +988,7 @@
     display:none;
 }
 
-@media (max-width: 700px){
+@media (max-width: 768px){
     .admin-mobile-header{
         display:flex;
         align-items:center;

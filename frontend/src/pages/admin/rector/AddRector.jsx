@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./AddRector.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -121,34 +122,11 @@ export default function AddRector() {
 
     return (
         <div className="rector-page">
-            <aside className={`rector-page-sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
-                <div className="rector-page-brand">
-                    <div className="rector-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Admin Panel</span>
-                    </div>
-                </div>
-
-                <nav>
-                    <button onClick={() => nav("/admin/dashboard")}>📊 Dashboard</button>
-                    <button onClick={() => nav("/admin/students")}>🎓 Students</button>
-                    <button onClick={() => nav("/admin/rooms")}>🛏️ Rooms</button>
-                    <button onClick={() => nav("/admin/fees")}>💳 Fees</button>
-                    <button onClick={() => nav("/admin/complaints")}>📝 Complaints</button>
-                    <button onClick={() => nav("/admin/cricket-box")}>🏏 Cricket Box</button>
-                    <button onClick={() => nav("/admin/announcements")}>📢 Announcements</button>
-                    <button onClick={() => nav("/admin/reports")}>📊 Reports</button>
-                    <button onClick={() => nav("/admin/staff")}>👨‍💼 Staff Management</button>
-                    <button className="active" onClick={() => nav("/admin/rectors")}>👨‍🏫 Rector Management</button>
-                    <button onClick={() => nav("/admin/salary")}>💰 Salary Management</button>
-                    <button onClick={() => nav("/admin/profile")}>👤 Profile</button>
-                </nav>
-
-                <button className="rector-page-logout" onClick={handleLogout}>🚪 Logout</button>
-            </aside>
-
-            {mobileMenuOpen && <div className="rector-overlay" onClick={() => setMobileMenuOpen(false)} />}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={() => setMobileMenuOpen(false)}
+                onLogout={handleLogout}
+            />
 
             <main>
                 <div className="rector-mobile-header">

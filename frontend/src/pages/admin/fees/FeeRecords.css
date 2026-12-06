@@ -684,7 +684,7 @@
    MOBILE
 ===================================================== */
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
     .fee-records-page {
         display: block;
     }

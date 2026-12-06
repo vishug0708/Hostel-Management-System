@@ -273,3 +273,16 @@
     color: #15803d;
 }
 
+@media (max-width: 768px) {
+    .assignfees-page {
+        display: block;
+    }
+
+    .assignfees-main {
+        width: 100%;
+        margin-left: 0;
+        padding: 18px 16px;
+    }
+}
+
+

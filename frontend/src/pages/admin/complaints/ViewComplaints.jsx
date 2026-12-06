@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./ViewComplaints.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -318,139 +319,11 @@ function ViewComplaints() {
         <div className="view-complaints-page">
 
             {/* SIDEBAR */}
-            <aside
-                className={`view-complaints-sidebar ${mobileMenuOpen ? "view-complaints-sidebar-open" : ""
-                    }`}
-            >
-                <div className="view-complaints-sidebar-brand">
-                    <div className="view-complaints-brand-icon">
-                        🏠
-                    </div>
-
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Admin Panel</span>
-                    </div>
-                </div>
-
-                <nav className="view-complaints-sidebar-nav">
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/dashboard");
-                        }}
-                    >
-                        <span>📊</span>
-                        Dashboard
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/students");
-                        }}
-                    >
-                        <span>🎓</span>
-                        Students
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/rooms");
-                        }}
-                    >
-                        <span>🛏️</span>
-                        Rooms
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/fees");
-                        }}
-                    >
-                        <span>💳</span>
-                        Fees
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item active"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/complaints");
-                        }}
-                    >
-                        <span>📝</span>
-                        Complaints
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/cricket-box");
-                        }}
-                    >
-                        <span>🏏</span>
-                        Cricket Box
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/announcements");
-                        }}
-                    >
-                        <span>📢</span>
-                        Announcements
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/reports");
-                        }}
-                    >
-                        <span>📊</span>
-                        Reports
-                    </button>
-
-                    <button
-                        className="view-complaints-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/profile");
-                        }}
-                    >
-                        <span>👤</span>
-                        Profile
-                    </button>
-                </nav>
-
-                <button
-                    className="view-complaints-sidebar-logout"
-                    onClick={handleLogout}
-                >
-                    <span>🚪</span>
-                    Logout
-                </button>
-            </aside>
-
-
-
-            {mobileMenuOpen && (
-                <div
-                    className="view-complaints-mobile-overlay"
-                    onClick={closeMobileMenu}
-                />
-            )}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={closeMobileMenu}
+                onLogout={handleLogout}
+            />
 
 
             {/* MAIN */}

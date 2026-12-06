@@ -808,7 +808,7 @@
    MOBILE
 ===================================================== */
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
     .view-complaints-page {
         display: block;
     }
@@ -1069,7 +1069,7 @@
    FINAL MOBILE HAMBURGER OVERRIDE
 ===================================================== */
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
     .view-complaints-mobile-header {
         display: flex !important;
         visibility: visible !important;

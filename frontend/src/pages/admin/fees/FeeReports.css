@@ -525,21 +525,30 @@
 }
 
 /* RESPONSIVE */
-@media (max-width: 900px) {
+@media (max-width: 768px) {
+    .fee-reports-page {
+        display: block;
+    }
+
     .fee-reports-sidebar {
         display: none;
     }
+
     .fee-reports-main {
+        width: 100%;
         margin-left: 0;
         padding: 20px 16px;
     }
+
     .fee-reports-filter-card {
         flex-direction: column;
         align-items: stretch;
     }
+
     .fee-reports-date-inputs {
         flex-direction: column;
     }
+
     .date-field {
         max-width: 100%;
     }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./SalaryManagement.css";
 
 const API_URL =
@@ -670,177 +671,11 @@ export default function SalaryManagement() {
 
             {/* SIDEBAR */}
 
-            <aside
-                className={`salary-sidebar ${
-                    mobileMenuOpen
-                        ? "mobile-open"
-                        : ""
-                }`}
-            >
-
-                <div className="salary-sidebar-brand">
-                    <div className="salary-brand-icon">
-                        🏠
-                    </div>
-
-                    <div>
-                        <strong>
-                            Hostel
-                        </strong>
-
-                        <span>
-                            Admin Panel
-                        </span>
-                    </div>
-                </div>
-
-                <nav className="salary-sidebar-nav">
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/dashboard"
-                            )
-                        }
-                    >
-                        <span>📊</span>
-                        Dashboard
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/students"
-                            )
-                        }
-                    >
-                        <span>🎓</span>
-                        Students
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/rooms"
-                            )
-                        }
-                    >
-                        <span>🛏️</span>
-                        Rooms
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/fees"
-                            )
-                        }
-                    >
-                        <span>💳</span>
-                        Fees
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/complaints"
-                            )
-                        }
-                    >
-                        <span>📝</span>
-                        Complaints
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/cricket-box"
-                            )
-                        }
-                    >
-                        <span>🏏</span>
-                        Cricket Box
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/announcements"
-                            )
-                        }
-                    >
-                        <span>📢</span>
-                        Announcements
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/reports"
-                            )
-                        }
-                    >
-                        <span>📊</span>
-                        Reports
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/staff"
-                            )
-                        }
-                    >
-                        <span>👨‍💼</span>
-                        Staff Management
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/rectors"
-                            )
-                        }
-                    >
-                        <span>👨‍🏫</span>
-                        Rector Management
-                    </button>
-
-                    <button className="active">
-                        <span>💰</span>
-                        Salary Management
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            nav(
-                                "/admin/profile"
-                            )
-                        }
-                    >
-                        <span>👤</span>
-                        Profile
-                    </button>
-
-                </nav>
-
-                <button
-                    className="salary-logout"
-                    onClick={handleLogout}
-                >
-                    🚪 Logout
-                </button>
-
-            </aside>
-
-            {mobileMenuOpen && (
-                <div
-                    className="salary-overlay"
-                    onClick={
-                        closeMobileMenu
-                    }
-                />
-            )}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={closeMobileMenu}
+                onLogout={handleLogout}
+            />
 
             {/* MAIN */}
 

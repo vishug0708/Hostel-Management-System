@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./AddStaff.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -219,168 +220,11 @@ function AddStaff() {
 
     return (
         <div className="add-staff-page">
-            <aside
-                className={`add-staff-sidebar ${
-                    mobileMenuOpen ? "mobile-open" : ""
-                }`}
-            >
-                <div className="add-staff-sidebar-brand">
-                    <div className="add-staff-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Admin Panel</span>
-                    </div>
-                </div>
-
-                <nav className="add-staff-sidebar-nav">
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/dashboard");
-                        }}
-                    >
-                        <span>📊</span>
-                        Dashboard
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/students");
-                        }}
-                    >
-                        <span>🎓</span>
-                        Students
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/rooms");
-                        }}
-                    >
-                        <span>🛏️</span>
-                        Rooms
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/fees");
-                        }}
-                    >
-                        <span>💳</span>
-                        Fees
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/complaints");
-                        }}
-                    >
-                        <span>📝</span>
-                        Complaints
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/cricket-box");
-                        }}
-                    >
-                        <span>🏏</span>
-                        Cricket Box
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/announcements");
-                        }}
-                    >
-                        <span>📢</span>
-                        Announcements
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/reports");
-                        }}
-                    >
-                        <span>📊</span>
-                        Reports
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item active"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/staff");
-                        }}
-                    >
-                        <span>👨‍💼</span>
-                        Staff Management
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/rector");
-                        }}
-                    >
-                        <span>👨‍🏫</span>
-                        Rector Management
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/salary");
-                        }}
-                    >
-                        <span>💰</span>
-                        Salary Management
-                    </button>
-
-                    <button
-                        className="add-staff-sidebar-item"
-                        onClick={() => {
-                            closeMobileMenu();
-                            navigate("/admin/profile");
-                        }}
-                    >
-                        <span>👤</span>
-                        Profile
-                    </button>
-                </nav>
-
-                <button
-                    className="add-staff-sidebar-logout"
-                    onClick={handleLogout}
-                >
-                    <span>🚪</span>
-                    Logout
-                </button>
-            </aside>
-
-            {mobileMenuOpen && (
-                <div
-                    className="add-staff-mobile-overlay"
-                    onClick={closeMobileMenu}
-                />
-            )}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={closeMobileMenu}
+                onLogout={handleLogout}
+            />
 
             <main className="add-staff-main">
                 <div className="add-staff-mobile-header">

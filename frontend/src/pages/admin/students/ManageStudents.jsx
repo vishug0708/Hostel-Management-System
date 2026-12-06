@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./ManageStudents.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -233,127 +234,11 @@ function ManageStudents() {
                 SIDEBAR
             ================================================= */}
 
-            <aside className={`manage-students-sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
-
-
-                <div className="manage-students-brand">
-
-                    <div className="manage-brand-icon">
-                        🏠
-                    </div>
-
-                    <div>
-
-                        <strong>
-                            Hostel
-                        </strong>
-
-                        <span>
-                            Admin Panel
-                        </span>
-
-                    </div>
-
-                </div>
-
-
-                <nav className="manage-students-nav">
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/dashboard");
-                        }}}
-                    >
-                        📊 Dashboard
-                    </button>
-
-                    <button className="active" onClick={() => closeMobileMenu()}>
-                        🎓 Students
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/rooms");
-                        }}}
-                    >
-                        🛏️ Rooms
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/fees");
-                        }}}
-                    >
-                        💳 Fees
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/complaints");
-                        }}}
-                    >
-                        📝 Complaints
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/cricket-box");
-                        }}}
-                    >
-                        🏏 Cricket Box
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/announcements");
-                        }}}
-                    >
-                        📢 Announcements
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/reports");
-                        }}}
-                    >
-                        📊 Reports
-                    </button>
-
-                    <button
-                        onClick={() => {{
-                            closeMobileMenu();
-                            navigate("/admin/profile");
-                        }}}
-                    >
-                        👤 Profile
-                    </button>
-
-                </nav>
-
-
-                <button
-                    className="manage-students-logout"
-                    onClick={handleLogout}
-                >
-                    🚪 Logout
-                </button>
-
-            </aside>
-
-
-            {mobileMenuOpen && (
-                <div
-                    className="admin-mobile-overlay"
-                    onClick={() => setMobileMenuOpen(false)}
-                />
-            )}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={closeMobileMenu}
+                onLogout={handleLogout}
+            />
 
 
             {/* =================================================

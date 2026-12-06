@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../components/admin/AdminSidebar";
 import "./AdminProfile.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -189,26 +190,11 @@ function AdminProfile() {
 
     return (
         <div className="admin-profile-page">
-            <aside className={`admin-profile-sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
-                <div className="admin-profile-brand">
-                    <div className="profile-brand-icon">🏠</div>
-                    <div><strong>Hostel</strong><span>Admin Panel</span></div>
-                </div>
-                <nav className="admin-profile-nav">
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/dashboard"); }}>📊 Dashboard</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/students"); }}>🎓 Students</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/rooms"); }}>🛏️ Rooms</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/fees"); }}>💳 Fees</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/complaints"); }}>📝 Complaints</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/cricket-box"); }}>🏏 Cricket Box</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/announcements"); }}>📢 Announcements</button>
-                    <button onClick={() => { closeMobileMenu(); navigate("/admin/reports"); }}>📊 Reports</button>
-                    <button className="active" onClick={closeMobileMenu}>👤 Profile</button>
-                </nav>
-                <button className="profile-logout" onClick={handleLogout}>🚪 Logout</button>
-            </aside>
-
-            {mobileMenuOpen && <div className="admin-mobile-overlay" onClick={closeMobileMenu} />}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={closeMobileMenu}
+                onLogout={handleLogout}
+            />
 
             <main className="admin-profile-main">
                 <div className="admin-mobile-header">

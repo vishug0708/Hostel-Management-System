@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./FeesDashboard.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -168,37 +169,10 @@ function FeesDashboard() {
             {/* =================================================
                 SIDEBAR
             ================================================= */}
-            <aside className="fees-dashboard-sidebar">
-                <div className="fees-dashboard-brand">
-                    <div className="fees-dashboard-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Admin Panel</span>
-                    </div>
-                </div>
-
-                <nav className="fees-dashboard-nav">
-                    <button onClick={() => navigate("/admin/dashboard")}>
-                        📊 Dashboard
-                    </button>
-                    <button onClick={() => navigate("/admin/students")}>
-                        🎓 Students
-                    </button>
-                    <button onClick={() => navigate("/admin/rooms")}>
-                        🛏️ Rooms
-                    </button>
-                    <button className="active" onClick={() => navigate("/admin/fees")}>
-                        💰 Fees
-                    </button>
-                    <button onClick={() => navigate("/admin/profile")}>
-                        👤 Profile
-                    </button>
-                </nav>
-
-                <button className="fees-dashboard-logout" onClick={handleLogout}>
-                    🚪 Logout
-                </button>
-            </aside>
+            <AdminSidebar
+                showMobileBar
+                onLogout={handleLogout}
+            />
 
             {/* =================================================
                 MAIN

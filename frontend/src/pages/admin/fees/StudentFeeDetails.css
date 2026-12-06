@@ -740,7 +740,7 @@
    MOBILE
 ===================================================== */
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
     .student-fee-details-page {
         display: block;
     }

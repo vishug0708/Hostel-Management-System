@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./AddGround.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -192,136 +193,11 @@ function AddGround() {
 
             {/* SIDEBAR */}
 
-            <aside className={`add-ground-sidebar ${mobileMenuOpen ? "mobile-open" : ""}`}>
-
-                <div className="add-ground-brand">
-
-                    <div className="add-ground-brand-icon">
-                        🏠
-                    </div>
-
-                    <div>
-                        <strong>
-                            Hostel
-                        </strong>
-
-                        <span>
-                            Admin Panel
-                        </span>
-                    </div>
-
-                </div>
-
-                <nav className="add-ground-nav">
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/dashboard"
-                            )
-                        }
-                    >
-                        📊 Dashboard
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/students"
-                            )
-                        }
-                    >
-                        🎓 Students
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/rooms"
-                            )
-                        }
-                    >
-                        🛏️ Rooms
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/fees"
-                            )
-                        }
-                    >
-                        💰 Fees
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/complaints"
-                            )
-                        }
-                    >
-                        📝 Complaints
-                    </button>
-
-                    <button
-                        className="active"
-                        onClick={() =>
-                            navigate(
-                                "/admin/cricket-box"
-                            )
-                        }
-                    >
-                        🏏 Cricket Box
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/announcements"
-                            )
-                        }
-                    >
-                        📢 Announcements
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/reports"
-                            )
-                        }
-                    >
-                        📊 Reports
-                    </button>
-
-                    <button
-                        onClick={() =>
-                            navigate(
-                                "/admin/profile"
-                            )
-                        }
-                    >
-                        👤 Profile
-                    </button>
-
-                </nav>
-
-                <button
-                    className="add-ground-logout"
-                    onClick={handleLogout}
-                >
-                    🚪 Logout
-                </button>
-
-            </aside>
-
-                {mobileMenuOpen && (
-                    <div
-                        className="admin-mobile-overlay"
-                        onClick={closeMobileMenu}
-                    />
-                )}
+            <AdminSidebar
+                mobileOpen={mobileMenuOpen}
+                onClose={closeMobileMenu}
+                onLogout={handleLogout}
+            />
 
             {/* MAIN */}
 

@@ -517,9 +517,9 @@
 }
 
 .admin-room-main {
-    width: calc(100% - 270px);
+    width: calc(100% - 255px);
     min-height: 100vh;
-    margin-left: 270px;
+    margin-left: 255px;
     box-sizing: border-box;
 }
 
@@ -531,7 +531,7 @@
     display: none;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
     .admin-room-main {
         width: 100%;
         margin-left: 0;
