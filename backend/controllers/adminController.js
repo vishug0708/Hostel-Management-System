@@ -114,4 +114,359 @@ const changeAdminPassword = async (req, res) => {
     }
 };
 
-module.exports = { getAdminProfile, updateAdminProfile, changeAdminPassword };
+// =====================================================
+// GET ADMIN DASHBOARD (REAL-TIME DATABASE INTEGRATION)
+// =====================================================
+const getAdminDashboard = async (req, res) => {
+    try {
+        if (!req.user || String(req.user.role || "").toLowerCase() !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. Admin authorization required."
+            });
+        }
+
+        const [
+            [studentRows],
+            [roomRows],
+            [feePaymentRows],
+            [feeInvoiceRows],
+            [recentFeePayments],
+            [recentRoomCreations],
+            [recentRoomAllocations],
+            [recentAnnouncements],
+            [recentInvoices],
+            [recentComplaints],
+            [recentGatePasses]
+        ] = await Promise.all([
+            db.query(`
+                SELECT COUNT(*) AS totalStudents
+                FROM students
+            `),
+            db.query(`
+                SELECT
+                    COUNT(r.id) AS totalRooms,
+                    COALESCE(SUM(CASE WHEN r.status = 'Maintenance' THEN 1 ELSE 0 END), 0) AS maintenanceRooms,
+                    COALESCE(SUM(
+                        CASE
+                            WHEN r.status != 'Maintenance'
+                             AND (COALESCE(ra_counts.active_beds, 0) > 0 OR r.status = 'Occupied')
+                            THEN 1 ELSE 0
+                        END
+                    ), 0) AS occupiedRooms,
+                    COALESCE(SUM(
+                        CASE
+                            WHEN r.status != 'Maintenance'
+                             AND COALESCE(ra_counts.active_beds, 0) = 0
+                             AND r.status != 'Occupied'
+                            THEN 1 ELSE 0
+                        END
+                    ), 0) AS vacantRooms,
+                    COALESCE(SUM(r.total_beds), 0) AS totalBeds,
+                    COALESCE(SUM(COALESCE(ra_counts.active_beds, 0)), 0) AS allocatedBeds
+                FROM rooms r
+                LEFT JOIN (
+                    SELECT room_id, COUNT(*) AS active_beds
+                    FROM room_allocation
+                    WHERE status = 'Allocated'
+                    GROUP BY room_id
+                ) ra_counts ON ra_counts.room_id = r.id
+            `),
+            db.query(`
+                SELECT
+                    COALESCE(SUM(amount), 0) AS collectedFees,
+                    COALESCE(SUM(
+                        CASE
+                            WHEN YEAR(payment_date) = YEAR(CURDATE())
+                             AND MONTH(payment_date) = MONTH(CURDATE())
+                            THEN amount ELSE 0
+                        END
+                    ), 0) AS currentMonthCollected,
+                    COALESCE(SUM(
+                        CASE
+                            WHEN YEAR(payment_date) = YEAR(DATE_SUB(CURDATE(), INTERVAL 1 MONTH))
+                             AND MONTH(payment_date) = MONTH(DATE_SUB(CURDATE(), INTERVAL 1 MONTH))
+                            THEN amount ELSE 0
+                        END
+                    ), 0) AS previousMonthCollected
+                FROM fee_payments
+                WHERE status = 'Success'
+            `),
+            db.query(`
+                SELECT
+                    COALESCE(SUM(
+                        CASE
+                            WHEN status IN ('Unpaid', 'Pending', 'Partially Paid', 'Overdue')
+                             AND balance_amount > 0
+                            THEN balance_amount ELSE 0
+                        END
+                    ), 0) AS pendingFees,
+                    COALESCE(COUNT(
+                        CASE
+                            WHEN status IN ('Unpaid', 'Pending', 'Partially Paid', 'Overdue')
+                             AND balance_amount > 0
+                            THEN 1
+                        END
+                    ), 0) AS pendingInvoices
+                FROM fee_invoices
+                WHERE status != 'Cancelled'
+            `),
+            db.query(`
+                SELECT
+                    fp.id,
+                    fp.amount,
+                    fp.payment_date AS timestamp,
+                    fp.receipt_no,
+                    fp.payment_method,
+                    s.id AS student_id,
+                    s.name AS student_name,
+                    fi.semester_number,
+                    COALESCE(fi.invoice_no, fi.invoice_number) AS invoice_no
+                FROM fee_payments fp
+                LEFT JOIN students s ON s.id = fp.student_id
+                LEFT JOIN fee_invoices fi ON fi.id = fp.invoice_id
+                WHERE fp.status = 'Success'
+                ORDER BY fp.payment_date DESC, fp.id DESC
+                LIMIT 10
+            `),
+            db.query(`
+                SELECT
+                    id,
+                    room_no,
+                    block,
+                    hostel,
+                    total_beds,
+                    created_at AS timestamp
+                FROM rooms
+                ORDER BY created_at DESC, id DESC
+                LIMIT 10
+            `),
+            db.query(`
+                SELECT
+                    ra.id,
+                    ra.bed_no,
+                    ra.status,
+                    ra.created_at AS timestamp,
+                    r.room_no,
+                    r.block,
+                    s.id AS student_id,
+                    s.name AS student_name
+                FROM room_allocation ra
+                INNER JOIN rooms r ON r.id = ra.room_id
+                INNER JOIN students s ON s.id = ra.student_id
+                WHERE ra.status = 'Allocated'
+                ORDER BY ra.created_at DESC, ra.id DESC
+                LIMIT 10
+            `),
+            db.query(`
+                SELECT
+                    id,
+                    title,
+                    announcement_date AS timestamp
+                FROM announcements
+                ORDER BY announcement_date DESC, id DESC
+                LIMIT 10
+            `),
+            db.query(`
+                SELECT
+                    fi.id,
+                    COALESCE(fi.invoice_no, fi.invoice_number, CONCAT('INV-', fi.id)) AS invoice_no,
+                    fi.total_amount,
+                    fi.semester_number,
+                    fi.created_at AS timestamp,
+                    s.id AS student_id,
+                    s.name AS student_name
+                FROM fee_invoices fi
+                LEFT JOIN students s ON s.id = fi.student_id
+                WHERE fi.status != 'Cancelled'
+                ORDER BY fi.created_at DESC, fi.id DESC
+                LIMIT 10
+            `),
+            db.query(`
+                SELECT
+                    c.id,
+                    c.complaint_code,
+                    c.subject,
+                    c.category,
+                    c.created_at AS timestamp,
+                    s.name AS student_name
+                FROM complaints c
+                LEFT JOIN students s ON s.id = c.student_id
+                ORDER BY c.created_at DESC, c.id DESC
+                LIMIT 5
+            `),
+            db.query(`
+                SELECT
+                    gp.id,
+                    gp.destination,
+                    gp.rector AS status,
+                    gp.created_at AS timestamp,
+                    s.name AS student_name
+                FROM gate_pass gp
+                LEFT JOIN students s ON s.id = gp.student_id
+                ORDER BY gp.created_at DESC, gp.id DESC
+                LIMIT 5
+            `)
+        ]);
+
+        const totalStudents = Number(studentRows[0]?.totalStudents || 0);
+        const totalRooms = Number(roomRows[0]?.totalRooms || 0);
+        const occupiedRooms = Number(roomRows[0]?.occupiedRooms || 0);
+        const vacantRooms = Number(roomRows[0]?.vacantRooms || 0);
+        const maintenanceRooms = Number(roomRows[0]?.maintenanceRooms || 0);
+        const totalBeds = Number(roomRows[0]?.totalBeds || 0);
+        const allocatedBeds = Number(roomRows[0]?.allocatedBeds || 0);
+
+        const collectedFees = Number(feePaymentRows[0]?.collectedFees || 0);
+        const currentMonthCollected = Number(feePaymentRows[0]?.currentMonthCollected || 0);
+        const previousMonthCollected = Number(feePaymentRows[0]?.previousMonthCollected || 0);
+        const monthlyCollectionGrowth =
+            previousMonthCollected > 0
+                ? Number((((currentMonthCollected - previousMonthCollected) / previousMonthCollected) * 100).toFixed(1))
+                : null;
+
+        const pendingFees = Number(feeInvoiceRows[0]?.pendingFees || 0);
+        const pendingInvoices = Number(feeInvoiceRows[0]?.pendingInvoices || 0);
+
+        const occupancyPercentage =
+            totalRooms > 0 ? Number(((occupiedRooms / totalRooms) * 100).toFixed(1)) : 0;
+        const vacancyPercentage =
+            totalRooms > 0 ? Number(((vacantRooms / totalRooms) * 100).toFixed(1)) : 0;
+        const maintenancePercentage =
+            totalRooms > 0 ? Number(((maintenanceRooms / totalRooms) * 100).toFixed(1)) : 0;
+
+        // Build unified activity stream solely from verified database timestamps
+        const activities = [];
+
+        for (const row of recentFeePayments) {
+            if (!row.timestamp) continue;
+            const amt = Number(row.amount || 0).toLocaleString("en-IN");
+            const sem = row.semester_number ? `Semester ${row.semester_number}` : "Hostel Fee";
+            activities.push({
+                id: `fee-pay-${row.id}`,
+                type: "fee_payment",
+                title: "Fee Payment Received",
+                description: `${row.student_name || `Student #${row.student_id}`} paid ₹${amt} (${sem})`,
+                meta: row.receipt_no ? `Receipt ${row.receipt_no} · Test Mode` : "Test Mode",
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        for (const row of recentInvoices) {
+            if (!row.timestamp) continue;
+            const amt = Number(row.total_amount || 0).toLocaleString("en-IN");
+            const sem = row.semester_number ? `Semester ${row.semester_number}` : "Semester Fee";
+            activities.push({
+                id: `fee-inv-${row.id}`,
+                type: "fee_invoice",
+                title: "Fee Invoice Generated",
+                description: `${row.invoice_no} (₹${amt}) issued to ${row.student_name || `Student #${row.student_id}`}`,
+                meta: sem,
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        for (const row of recentRoomCreations) {
+            if (!row.timestamp) continue;
+            activities.push({
+                id: `room-create-${row.id}`,
+                type: "room_created",
+                title: "Hostel Room Added",
+                description: `Room ${row.room_no} added in Block ${row.block}`,
+                meta: `${row.total_beds} beds`,
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        for (const row of recentRoomAllocations) {
+            if (!row.timestamp) continue;
+            activities.push({
+                id: `room-alloc-${row.id}`,
+                type: "room_allocated",
+                title: "Room Allocated",
+                description: `Room ${row.room_no} (Bed ${row.bed_no}) assigned to ${row.student_name || `Student #${row.student_id}`}`,
+                meta: `Block ${row.block}`,
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        for (const row of recentAnnouncements) {
+            if (!row.timestamp) continue;
+            activities.push({
+                id: `announce-${row.id}`,
+                type: "announcement",
+                title: "Announcement Published",
+                description: row.title,
+                meta: "Notice Board",
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        for (const row of recentComplaints) {
+            if (!row.timestamp) continue;
+            activities.push({
+                id: `complaint-${row.id}`,
+                type: "complaint",
+                title: "Complaint Submitted",
+                description: `${row.subject || "Maintenance request"} by ${row.student_name || "Student"}`,
+                meta: row.complaint_code || row.category || "Complaint",
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        for (const row of recentGatePasses) {
+            if (!row.timestamp) continue;
+            activities.push({
+                id: `gatepass-${row.id}`,
+                type: "gate_pass",
+                title: "Gate Pass Requested",
+                description: `${row.student_name || "Student"} requested pass to ${row.destination || "outside"}`,
+                meta: row.status || "Pending",
+                timestamp: new Date(row.timestamp).toISOString()
+            });
+        }
+
+        activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                statistics: {
+                    totalStudents,
+                    newStudentsThisMonth: null,
+                    totalRooms,
+                    occupiedRooms,
+                    vacantRooms,
+                    maintenanceRooms,
+                    totalBeds,
+                    allocatedBeds,
+                    collectedFees,
+                    pendingFees,
+                    pendingInvoices,
+                    monthlyCollectionGrowth,
+                    isTestModePayments: true
+                },
+                hostelOverview: {
+                    totalRooms,
+                    occupiedRooms,
+                    vacantRooms,
+                    maintenanceRooms,
+                    occupancyPercentage,
+                    vacancyPercentage,
+                    maintenancePercentage
+                },
+                recentActivities: activities.slice(0, 25),
+                lastUpdated: new Date().toISOString()
+            }
+        });
+    } catch (error) {
+        console.error("Admin Dashboard Error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to load admin dashboard statistics.",
+            error: error.message
+        });
+    }
+};
+
+module.exports = { getAdminProfile, updateAdminProfile, changeAdminPassword, getAdminDashboard };

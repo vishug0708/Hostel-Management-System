@@ -2,13 +2,15 @@ const express = require("express");
 const {
     getAdminProfile,
     updateAdminProfile,
-    changeAdminPassword
+    changeAdminPassword,
+    getAdminDashboard
 } = require("../controllers/adminController");
 const authMiddleware = require("../middleware/authMiddleware");
 const uploadAdminPhoto = require("../middleware/uploadAdminPhoto");
 
 const router = express.Router();
 
+router.get("/dashboard", authMiddleware, getAdminDashboard);
 router.get("/profile", authMiddleware, getAdminProfile);
 router.put(
     "/profile",
