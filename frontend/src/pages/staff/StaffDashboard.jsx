@@ -33,6 +33,7 @@ function StaffDashboard() {
   });
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [unreadAnnouncements, setUnreadAnnouncements] = useState(0);
 
   useEffect(() => {
     const token = sessionStorage.getItem("staffToken") || localStorage.getItem("staffToken");
@@ -52,6 +53,17 @@ function StaffDashboard() {
     }
 
     fetchProfile();
+
+    fetch(`${API_URL}/api/staff/announcements/unread-count`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success) {
+          setUnreadAnnouncements(Number(data.unreadCount || 0));
+        }
+      })
+      .catch(() => {});
   }, [navigate]);
 
   const fetchProfile = async () => {
@@ -174,7 +186,11 @@ function StaffDashboard() {
               navigate("/staff/announcements");
             }}
           >
-            <span>📢</span>Announcements
+            <span>📢</span>
+            <em className="staff-dashboard-nav-label">Announcements</em>
+            {unreadAnnouncements > 0 && (
+              <strong className="staff-dashboard-nav-badge">{unreadAnnouncements}</strong>
+            )}
           </button>
           <button
             className="staff-dashboard-nav-item"

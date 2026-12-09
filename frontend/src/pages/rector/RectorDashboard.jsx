@@ -18,9 +18,23 @@ function RectorDashboard() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [unreadAnnouncements, setUnreadAnnouncements] = useState(0);
 
     useEffect(() => {
         fetchDashboardData();
+        const token = localStorage.getItem("rectorToken") || localStorage.getItem("token");
+        if (token) {
+            fetch(`${API_URL}/api/rector/announcements/unread-count`, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+                .then((res) => (res.ok ? res.json() : null))
+                .then((data) => {
+                    if (data?.success) {
+                        setUnreadAnnouncements(Number(data.unreadCount || 0));
+                    }
+                })
+                .catch(() => {});
+        }
     }, []);
 
     const fetchDashboardData = async () => {
@@ -175,6 +189,19 @@ function RectorDashboard() {
                         }
                     >
                         🏏 Cricket Box
+                    </button>
+
+                    <button
+                        onClick={() =>
+                            navigate(
+                                "/rector/announcements"
+                            )
+                        }
+                    >
+                        📢 <span className="rector-dashboard-nav-label">Announcements</span>
+                        {unreadAnnouncements > 0 && (
+                            <span className="rector-dashboard-nav-badge">{unreadAnnouncements}</span>
+                        )}
                     </button>
 
                     <button

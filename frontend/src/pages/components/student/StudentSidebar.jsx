@@ -1,6 +1,8 @@
-import React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./StudentSidebar.css";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const menuItems = [
   { label: "Dashboard", icon: "📊", path: "/student/dashboard" },
@@ -11,6 +13,7 @@ const menuItems = [
   { label: "Gate Pass", icon: "🎫", path: "/student/gatepass" },
   { label: "Complaints", icon: "📩", path: "/student/complaints" },
   { label: "My Fees", icon: "💰", path: "/student/fees" },
+  { label: "Announcements", icon: "📢", path: "/student/announcements", badgeKey: "announcements" },
   { label: "Notifications", icon: "🔔", path: "/student/notifications" },
   { label: "Cricket Box", icon: "🏏", path: "/student/cricket-box/bookings" }
 ];
@@ -22,6 +25,51 @@ const StudentSidebar = ({
 }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [unreadAnnouncements, setUnreadAnnouncements] = useState(0);
+  const unreadInFlightRef = useRef(false);
+
+  const fetchUnreadCount = useCallback(async () => {
+    const token = localStorage.getItem("studentToken") || localStorage.getItem("token");
+    if (!token || unreadInFlightRef.current) return;
+    unreadInFlightRef.current = true;
+    try {
+      const response = await fetch(`${API_URL}/api/student/announcements/unread-count`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (data?.success) {
+        setUnreadAnnouncements(Number(data.unreadCount || 0));
+      }
+    } catch {
+      // Keep sidebar non-blocking
+    } finally {
+      unreadInFlightRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchUnreadCount();
+    }, 0);
+
+    const handleRefresh = () => {
+      if (document.visibilityState === "visible") {
+        fetchUnreadCount();
+      }
+    };
+
+    window.addEventListener("announcements-unread-updated", fetchUnreadCount);
+    window.addEventListener("focus", handleRefresh);
+    document.addEventListener("visibilitychange", handleRefresh);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("announcements-unread-updated", fetchUnreadCount);
+      window.removeEventListener("focus", handleRefresh);
+      document.removeEventListener("visibilitychange", handleRefresh);
+    };
+  }, [fetchUnreadCount, location.pathname]);
 
   const navigateTo = (path) => {
     onClose();
@@ -87,7 +135,10 @@ const StudentSidebar = ({
               onClick={() => navigateTo(item.path)}
             >
               <span className="student-sidebar-nav-icon">{item.icon}</span>
-              <span>{item.label}</span>
+              <span className="student-sidebar-nav-label">{item.label}</span>
+              {item.badgeKey === "announcements" && unreadAnnouncements > 0 && (
+                <span className="student-sidebar-badge">{unreadAnnouncements}</span>
+              )}
             </button>
           ))}
         </nav>

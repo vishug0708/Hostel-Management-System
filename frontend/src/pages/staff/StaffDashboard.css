@@ -95,6 +95,25 @@
     box-shadow: inset 3px 0 0 #2dd4bf;
 }
 
+.staff-dashboard-nav-label {
+    flex: 1;
+    font-style: normal;
+}
+
+.staff-dashboard-nav-badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .staff-dashboard-logout {
     margin-top: auto;
     border: 1px solid #334155;

@@ -38,6 +38,10 @@ import AddRector from "./pages/admin/rector/AddRector";
 import ManageRector from "./pages/admin/rector/ManageRector";
 import EditRector from "./pages/admin/rector/EditRector";
 import SalaryManagement from "./pages/admin/salary/SalaryManagement";
+import AdminAnnouncements from "./pages/admin/announcements/Announcements";
+import AddAnnouncement from "./pages/admin/announcements/AddAnnouncement";
+import EditAnnouncement from "./pages/admin/announcements/EditAnnouncement";
+import AdminViewAnnouncement from "./pages/admin/announcements/ViewAnnouncement";
 
 // =====================================================
 // RECTOR
@@ -54,6 +58,8 @@ import RectorCricketBookings from "./pages/rector/cricketbox/RectorCricketBookin
 import RectorCricketBookingDetails from "./pages/rector/cricketbox/RectorCricketBookingDetails";
 import GatePass from "./pages/rector/gatepass/GatePass";
 import RectorComplaints from "./pages/rector/complaints/Complaints";
+import RectorAnnouncements from "./pages/rector/announcements/Announcements";
+import RectorViewAnnouncement from "./pages/rector/announcements/ViewAnnouncement";
 
 // =====================================================
 // STUDENTS
@@ -75,6 +81,8 @@ import StudentComplaints from "./pages/student/complaints/Complaints";
 import NewComplaint from "./pages/student/complaints/NewComplaint";
 import ViewComplaint from "./pages/student/complaints/ViewComplaint";
 import MyFees from "./pages/student/fees/MyFees";
+import StudentAnnouncements from "./pages/student/announcements/Announcements";
+import StudentViewAnnouncement from "./pages/student/announcements/ViewAnnouncement";
 
 // =====================================================
 // PARENT GATE PASS
@@ -97,6 +105,8 @@ import StaffCricketQRScanner from "./pages/staff/cricketbox/StaffCricketQRScanne
 import StaffCricketScanHistory from "./pages/staff/cricketbox/StaffCricketScanHistory";
 import StaffComplaints from "./pages/staff/complaints/Complaints";
 import StaffComplaintDetail from "./pages/staff/complaints/ComplaintDetail";
+import StaffAnnouncements from "./pages/staff/announcements/Announcements";
+import StaffViewAnnouncement from "./pages/staff/announcements/ViewAnnouncement";
 
 // =====================================================
 // SECURITY
@@ -217,6 +227,11 @@ function App() {
 
         <Route path="/admin/salary/slips" element={<SalaryManagement />} />
 
+        <Route path="/admin/announcements" element={<AdminAnnouncements />} />
+        <Route path="/admin/announcements/add" element={<AddAnnouncement />} />
+        <Route path="/admin/announcements/edit/:id" element={<EditAnnouncement />} />
+        <Route path="/admin/announcements/view/:id" element={<AdminViewAnnouncement />} />
+
         <Route
           path="/admin/salary"
           element={<Navigate to="/admin/salary/staff" replace />}
@@ -258,6 +273,8 @@ function App() {
         <Route path="/rector/complaints" element={<RectorComplaints />} />
 
         <Route path="/rector/salary" element={<MySalary />} />
+        <Route path="/rector/announcements" element={<RectorAnnouncements />} />
+        <Route path="/rector/announcements/view/:id" element={<RectorViewAnnouncement />} />
 
         {/* =========================================
                     STUDENT DASHBOARD
@@ -293,6 +310,8 @@ function App() {
         />
 
         <Route path="/student/fees" element={<MyFees />} />
+        <Route path="/student/announcements" element={<StudentAnnouncements />} />
+        <Route path="/student/announcements/view/:id" element={<StudentViewAnnouncement />} />
         <Route path="/student/gatepass" element={<MyGatePass />} />
 
         <Route path="/student/gatepass/apply" element={<ApplyGatePass />} />
@@ -351,6 +370,8 @@ function App() {
 
         <Route path="/staff/complaints" element={<StaffComplaints />} />
         <Route path="/staff/complaints/:id" element={<StaffComplaintDetail />} />
+        <Route path="/staff/announcements" element={<StaffAnnouncements />} />
+        <Route path="/staff/announcements/view/:id" element={<StaffViewAnnouncement />} />
 
         {/* =========================================
                     SECURITY DASHBOARD
