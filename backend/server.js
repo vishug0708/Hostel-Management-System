@@ -14,6 +14,7 @@ const db = require("./config/database");
 
 const { generateMonthlySalaries } = require("./services/salaryService");
 const { initFeeTables } = require("./services/feeService");
+const { startAnnouncementScheduler } = require("./services/announcementScheduler");
 const salaryAccountRoutes = require("./routes/salaryAccountRoutes");
 
 const razorpayWebhookRoutes = require("./routes/razorpayWebhookRoutes");
@@ -35,6 +36,7 @@ const adminCricketReportRoutes = require("./routes/adminCricketReportRoutes");
 const adminStaffRoutes = require("./routes/adminStaffRoutes");
 const adminRectorRoutes = require("./routes/adminRectorRoutes");
 const adminSalaryRoutes = require("./routes/adminSalaryRoutes");
+const adminAnnouncementRoutes = require("./routes/adminAnnouncementRoutes");
 
 
 
@@ -51,6 +53,7 @@ const rectorCricketRoutes = require("./routes/rectorCricketRoutes");
 const rectorGatePassRoutes = require("./routes/rectorGatePassRoutes");
 const rectorSalaryRoutes = require("./routes/rectorSalaryRoutes");
 const rectorComplaintRoutes = require("./routes/rectorComplaintRoutes");
+const rectorAnnouncementRoutes = require("./routes/rectorAnnouncementRoutes");
 
 
 // =====================================================
@@ -64,6 +67,7 @@ const studentGatePassRoutes = require("./routes/studentGatePassRoutes");
 const parentGatePassRoutes = require("./routes/parentGatePassRoutes");
 const studentComplaintRoutes = require("./routes/studentComplaintRoutes");
 const studentFeeRoutes = require("./routes/studentFeeRoutes");
+const studentAnnouncementRoutes = require("./routes/studentAnnouncementRoutes");
 
 
 // =====================================================
@@ -75,6 +79,7 @@ const staffRoutes = require("./routes/staffRoutes");
 const staffSalaryRoutes = require("./routes/staffSalaryRoutes");
 const staffCricketRoutes = require("./routes/staffCricketRoutes");
 const staffComplaintsRoutes = require("./routes/staffComplaintsRoutes");
+const staffAnnouncementRoutes = require("./routes/staffAnnouncementRoutes");
 
 
 // =====================================================
@@ -235,6 +240,8 @@ app.use("/api/admin/salary", adminSalaryRoutes);
 
 app.use("/api/admin/salary-accounts", salaryAccountRoutes);
 
+app.use("/api/admin/announcements", adminAnnouncementRoutes);
+
 // =====================================================
 // RECTOR PROTECTED ROUTES
 // =====================================================
@@ -272,6 +279,8 @@ app.use("/api/rector/gatepass", rectorGatePassRoutes);
 app.use("/api/rector/salary", rectorSalaryRoutes);
 
 app.use("/api/rector", rectorComplaintRoutes);
+
+app.use("/api/rector/announcements", rectorAnnouncementRoutes);
 
 
 
@@ -314,6 +323,11 @@ app.use(
     studentFeeRoutes
 );
 
+app.use(
+    "/api/student/announcements",
+    studentAnnouncementRoutes
+);
+
 
 // =====================================================
 // STAFF PROTECTED ROUTES
@@ -327,6 +341,8 @@ app.use("/api/staff/cricket-box", staffCricketRoutes);
 app.use("/api/staff/complaints", staffComplaintsRoutes);
 
 app.use("/api/staff/salary", staffSalaryRoutes);
+
+app.use("/api/staff/announcements", staffAnnouncementRoutes);
 
 
 // =====================================================
@@ -354,4 +370,5 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, "0.0.0.0", () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     initFeeTables().catch((err) => console.warn("Fee table init warning:", err.message));
+    startAnnouncementScheduler();
 });
