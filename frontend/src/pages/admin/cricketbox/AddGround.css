@@ -8,6 +8,15 @@
     background: #f1f5f9;
     color: #0f172a;
     font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    overflow-x: clip;
+}
+
+.add-ground-page button,
+.add-ground-page input,
+.add-ground-page select,
+.add-ground-page textarea {
+    font-family: inherit;
 }
 
 /* =====================================================
@@ -148,33 +157,38 @@
 }
 
 .add-ground-header > div:first-child span {
+    display: block;
     color: #0f766e;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.4px;
 }
 
 .add-ground-header h1 {
     margin: 6px 0 5px;
-    font-size: 29px;
+    font-size: 28px;
+    font-weight: 700;
     line-height: 1.2;
+    color: #0f172a;
 }
 
 .add-ground-header p {
     margin: 0;
     color: #64748b;
-    font-size: 13px;
+    font-size: 14px;
+    line-height: 1.5;
 }
 
 .add-ground-back {
-    padding: 11px 16px;
+    padding: 10px 16px;
     border: 1px solid #cbd5e1;
     border-radius: 9px;
     background: white;
     color: #475569;
-    font-size: 11px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .add-ground-back:hover {
@@ -205,8 +219,9 @@
 .add-ground-error p {
     flex: 1;
     margin: 0;
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 600;
+    line-height: 1.45;
 }
 
 .add-ground-error button {
@@ -253,14 +268,16 @@
 
 .add-ground-form-header h2 {
     margin: 0 0 4px;
-    color: #1e293b;
-    font-size: 17px;
+    color: #0f172a;
+    font-size: 19px;
+    font-weight: 700;
 }
 
 .add-ground-form-header p {
     margin: 0;
-    color: #94a3b8;
-    font-size: 9px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.45;
 }
 
 /* =====================================================
@@ -273,9 +290,10 @@
 }
 
 .add-ground-section h3 {
-    margin: 0 0 17px;
-    color: #334155;
-    font-size: 12px;
+    margin: 0 0 18px;
+    color: #0f172a;
+    font-size: 18px;
+    font-weight: 600;
 }
 
 /* =====================================================
@@ -299,14 +317,16 @@
 .add-ground-field label {
     display: block;
     margin-bottom: 7px;
-    color: #475569;
-    font-size: 9px;
-    font-weight: 700;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .add-ground-field label span {
     margin-left: 3px;
     color: #dc2626;
+    font-size: 14px;
+    font-weight: 700;
 }
 
 .add-ground-field input,
@@ -317,21 +337,22 @@
     border-radius: 9px;
     outline: none;
     background: white;
-    color: #334155;
+    color: #1e293b;
     font-family: inherit;
-    font-size: 10px;
+    font-size: 15px;
+    line-height: 1.45;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .add-ground-field input {
-    height: 40px;
-    padding: 0 12px;
+    height: 44px;
+    padding: 0 13px;
 }
 
 .add-ground-field textarea {
     resize: vertical;
-    min-height: 95px;
-    padding: 11px 12px;
+    min-height: 104px;
+    padding: 11px 13px;
     line-height: 1.5;
 }
 
@@ -344,13 +365,15 @@
 .add-ground-field input::placeholder,
 .add-ground-field textarea::placeholder {
     color: #94a3b8;
+    font-size: 14px;
 }
 
 .add-ground-field small {
     display: block;
-    margin-top: 5px;
-    color: #94a3b8;
-    font-size: 8px;
+    margin-top: 6px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.45;
 }
 
 /* =====================================================
@@ -364,16 +387,16 @@
 .add-ground-price-input > span {
     position: absolute;
     top: 50%;
-    left: 12px;
+    left: 13px;
     transform: translateY(-50%);
-    color: #64748b;
-    font-size: 11px;
+    color: #475569;
+    font-size: 15px;
     font-weight: 700;
     pointer-events: none;
 }
 
 .add-ground-price-input input {
-    padding-left: 27px;
+    padding-left: 30px;
 }
 
 /* =====================================================
@@ -433,30 +456,31 @@
 
 .add-ground-status-options strong {
     display: block;
-    color: #334155;
-    font-size: 10px;
+    color: #0f172a;
+    font-size: 15px;
+    font-weight: 700;
 }
 
 .add-ground-status-options small {
     display: block;
     margin-top: 3px;
-    color: #94a3b8;
-    font-size: 8px;
-    line-height: 1.4;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.45;
 }
 
 .add-ground-field select {
     width: 100%;
-    height: 40px;
+    height: 44px;
     box-sizing: border-box;
-    padding: 0 12px;
+    padding: 0 13px;
     border: 1px solid #cbd5e1;
     border-radius: 9px;
     outline: none;
     background: white;
-    color: #334155;
+    color: #1e293b;
     font-family: inherit;
-    font-size: 10px;
+    font-size: 15px;
 }
 
 .add-ground-field select:focus {
@@ -478,12 +502,12 @@
 
 .add-ground-cancel,
 .add-ground-submit {
-    min-width: 120px;
-    height: 40px;
-    padding: 0 16px;
+    min-width: 130px;
+    height: 44px;
+    padding: 0 20px;
     border-radius: 9px;
-    font-size: 10px;
-    font-weight: 700;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
 }
 
@@ -524,8 +548,8 @@
     max-width: 950px;
     margin: 0 auto;
     padding: 28px 0;
-    color: #94a3b8;
-    font-size: 11px;
+    color: #64748b;
+    font-size: 13px;
 }
 
 /* =====================================================
@@ -631,7 +655,7 @@
     }
 
     .add-ground-header h1 {
-        font-size: 25px;
+        font-size: 24px;
     }
 
     .add-ground-form-actions {
@@ -647,14 +671,6 @@
 /* =====================================================
    SHARED ADMIN HEADER / PHOTO / MOBILE MENU
 ===================================================== */
-
-.add-ground-page {
-    font-size: 17px;
-}
-
-.add-ground-nav button {
-    font-size: 13px !important;
-}
 
 .add-ground-sidebar {
     width: 255px !important;
@@ -736,6 +752,12 @@
         width: 100% !important;
         margin-left: 0 !important;
         padding: 20px 15px;
+    }
+
+    .add-ground-field input,
+    .add-ground-field textarea,
+    .add-ground-field select {
+        font-size: 16px;
     }
 
     .admin-mobile-header {
