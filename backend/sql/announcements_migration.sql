@@ -6,10 +6,11 @@
 -- (uses standard PREPARE/EXECUTE without DELIMITER $$).
 -- ============================================================================
 
+USE defaultdb;
+
 -- 1. Relax legacy NOT NULL on `message` so new `description` / legacy `message` both work
 ALTER TABLE announcements
-    MODIFY COLUMN message TEXT NULL,
-    MODIFY COLUMN announcement_date DATE NOT NULL;
+    MODIFY COLUMN message TEXT NULL;
 
 -- 2. Add new normalized columns to `announcements` if missing
 SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'announcement_code');
@@ -76,10 +77,11 @@ PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 UPDATE announcements
 SET
     status = IF(status = 'Draft' AND announcement_date IS NOT NULL AND created_by IS NULL AND announcement_code IS NULL, 'Published', status),
-    published_at = COALESCE(published_at, IF(announcement_date IS NOT NULL, CONCAT(announcement_date, ' 00:00:00'), NULL)),
+    published_at = COALESCE(published_at, IF(announcement_date IS NOT NULL, CAST(CONCAT(announcement_date, ' 00:00:00') AS DATETIME), NULL)),
     description = COALESCE(description, message),
     announcement_code = COALESCE(announcement_code, CONCAT('ANN-', LPAD(id, 3, '0')))
-WHERE id > 0 AND (announcement_code IS NULL OR description IS NULL);
+WHERE id > 0 AND (announcement_code IS NULL OR description IS NULL)
+LIMIT 1000000;
 
 -- 4. Indexes & foreign key on `announcements`
 SET @has_idx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'uniq_announcements_code');
@@ -114,11 +116,11 @@ CREATE TABLE IF NOT EXISTS announcement_sequences (
     PRIMARY KEY (seq_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+SET @max_ann_id := (SELECT COALESCE(MAX(id), 0) FROM announcements);
 INSERT INTO announcement_sequences (seq_key, last_number)
-SELECT 'ANNOUNCEMENT_CODE', COALESCE(MAX(id), 0)
-FROM announcements
+VALUES ('ANNOUNCEMENT_CODE', @max_ann_id) AS new_seq
 ON DUPLICATE KEY UPDATE
-    last_number = GREATEST(last_number, VALUES(last_number));
+    last_number = GREATEST(announcement_sequences.last_number, new_seq.last_number);
 
 -- 6. Normalized Announcement Targets Table
 CREATE TABLE IF NOT EXISTS announcement_targets (
