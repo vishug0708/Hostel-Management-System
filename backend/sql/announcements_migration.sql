@@ -1,227 +1,112 @@
 -- ============================================================================
 -- Hostel Management System — Complete Announcement Module Migration (MySQL 8.4)
--- Non-destructive, additive migration for defaultdb (utf8mb4_general_ci)
--- Preserves existing announcements & announcement_reads tables and columns.
--- Execute manually against target database after review/approval.
+-- Non-destructive, additive, idempotent migration for Aiven MySQL (defaultdb).
+-- Preserves existing `announcements` and `announcement_reads` tables & data.
+-- Compatible with mysql CLI, MySQL Workbench, DBeaver, and Aiven SQL console
+-- (uses standard PREPARE/EXECUTE without DELIMITER $$).
 -- ============================================================================
 
-DELIMITER $$
+-- 1. Relax legacy NOT NULL on `message` so new `description` / legacy `message` both work
+ALTER TABLE announcements
+    MODIFY COLUMN message TEXT NULL,
+    MODIFY COLUMN announcement_date DATE NOT NULL;
 
-DROP PROCEDURE IF EXISTS sp_migrate_announcements_module$$
+-- 2. Add new normalized columns to `announcements` if missing
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'announcement_code');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN announcement_code VARCHAR(32) NULL AFTER id', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-CREATE PROCEDURE sp_migrate_announcements_module()
-BEGIN
-    -- Ensure existing legacy message & attachment columns allow new normalized columns smoothly
-    ALTER TABLE announcements
-        MODIFY COLUMN message TEXT NULL,
-        MODIFY COLUMN announcement_date DATE NOT NULL;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'description');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN description LONGTEXT NULL AFTER title', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add announcement_code
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'announcement_code'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN announcement_code VARCHAR(32) NULL AFTER id;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'category');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN category ENUM(''General'',''Fees'',''Maintenance'',''Hostel Rules'',''Events'',''Emergency'',''Mess'',''Hostel Updates'',''Holidays'') NOT NULL DEFAULT ''General'' AFTER description', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add description
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'description'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN description LONGTEXT NULL AFTER title;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'priority');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN priority ENUM(''Normal'',''Important'',''Urgent'') NOT NULL DEFAULT ''Normal'' AFTER category', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add category
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'category'
-    ) THEN
-        ALTER TABLE announcements
-            ADD COLUMN category ENUM(
-                'General',
-                'Fees',
-                'Maintenance',
-                'Hostel Rules',
-                'Events',
-                'Emergency',
-                'Mess',
-                'Hostel Updates',
-                'Holidays'
-            ) NOT NULL DEFAULT 'General' AFTER description;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'audience_type');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN audience_type ENUM(''Everyone'',''All Students'',''All Rectors'',''All Staff'',''Specific Hostel'',''Specific Block'',''Specific Room'',''Specific Students'') NOT NULL DEFAULT ''Everyone'' AFTER priority', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add priority
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'priority'
-    ) THEN
-        ALTER TABLE announcements
-            ADD COLUMN priority ENUM('Normal', 'Important', 'Urgent') NOT NULL DEFAULT 'Normal' AFTER category;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'status');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN status ENUM(''Draft'',''Scheduled'',''Published'',''Expired'',''Archived'') NOT NULL DEFAULT ''Draft'' AFTER audience_type', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add audience_type
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'audience_type'
-    ) THEN
-        ALTER TABLE announcements
-            ADD COLUMN audience_type ENUM(
-                'Everyone',
-                'All Students',
-                'All Rectors',
-                'All Staff',
-                'Specific Hostel',
-                'Specific Block',
-                'Specific Room',
-                'Specific Students'
-            ) NOT NULL DEFAULT 'Everyone' AFTER priority;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'created_by');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN created_by INT NULL AFTER status', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add status
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'status'
-    ) THEN
-        ALTER TABLE announcements
-            ADD COLUMN status ENUM('Draft', 'Scheduled', 'Published', 'Expired', 'Archived') NOT NULL DEFAULT 'Draft' AFTER audience_type;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'publish_at');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN publish_at DATETIME NULL AFTER created_by', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add created_by
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'created_by'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN created_by INT NULL AFTER status;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'published_at');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN published_at DATETIME NULL AFTER publish_at', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add publish_at
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'publish_at'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN publish_at DATETIME NULL AFTER created_by;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'expires_at');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN expires_at DATETIME NULL AFTER published_at', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add published_at
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'published_at'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN published_at DATETIME NULL AFTER publish_at;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'send_email');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN send_email TINYINT(1) NOT NULL DEFAULT 0 AFTER expires_at', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add expires_at
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'expires_at'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN expires_at DATETIME NULL AFTER published_at;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'scheduler_claim_token');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN scheduler_claim_token VARCHAR(64) NULL AFTER send_email', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add send_email
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'send_email'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN send_email TINYINT(1) NOT NULL DEFAULT 0 AFTER expires_at;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'created_at');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER scheduler_claim_token', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add scheduler_claim_token
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'scheduler_claim_token'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN scheduler_claim_token VARCHAR(64) NULL AFTER send_email;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'updated_at');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add created_at, updated_at, deleted_at
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'created_at'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER scheduler_claim_token;
-    END IF;
+SET @has_col := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'deleted_at');
+SET @sql := IF(@has_col = 0, 'ALTER TABLE announcements ADD COLUMN deleted_at DATETIME NULL AFTER updated_at', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'updated_at'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER created_at;
-    END IF;
+-- 3. Safely backfill any pre-existing legacy rows (status evaluated before announcement_code assignment)
+UPDATE announcements
+SET
+    status = IF(status = 'Draft' AND announcement_date IS NOT NULL AND created_by IS NULL AND announcement_code IS NULL, 'Published', status),
+    published_at = COALESCE(published_at, IF(announcement_date IS NOT NULL, CONCAT(announcement_date, ' 00:00:00'), NULL)),
+    description = COALESCE(description, message),
+    announcement_code = COALESCE(announcement_code, CONCAT('ANN-', LPAD(id, 3, '0')))
+WHERE id > 0 AND (announcement_code IS NULL OR description IS NULL);
 
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND COLUMN_NAME = 'deleted_at'
-    ) THEN
-        ALTER TABLE announcements ADD COLUMN deleted_at DATETIME NULL AFTER updated_at;
-    END IF;
+-- 4. Indexes & foreign key on `announcements`
+SET @has_idx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'uniq_announcements_code');
+SET @sql := IF(@has_idx = 0, 'ALTER TABLE announcements ADD UNIQUE KEY uniq_announcements_code (announcement_code)', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Backfill any pre-existing legacy rows safely before adding unique constraint
-    UPDATE announcements
-    SET
-        announcement_code = COALESCE(announcement_code, CONCAT('ANN-', LPAD(id, 3, '0'))),
-        description = COALESCE(description, message),
-        status = IF(status = 'Draft' AND announcement_date IS NOT NULL AND created_by IS NULL AND announcement_code IS NULL, 'Published', status),
-        published_at = COALESCE(published_at, IF(announcement_date IS NOT NULL, CONCAT(announcement_date, ' 00:00:00'), NULL))
-    WHERE announcement_code IS NULL OR description IS NULL;
+SET @has_idx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_status_pub');
+SET @sql := IF(@has_idx = 0, 'ALTER TABLE announcements ADD INDEX idx_announcements_status_pub (status, publish_at)', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add unique key on announcement_code
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'uniq_announcements_code'
-    ) THEN
-        ALTER TABLE announcements ADD UNIQUE KEY uniq_announcements_code (announcement_code);
-    END IF;
+SET @has_idx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_status_exp');
+SET @sql := IF(@has_idx = 0, 'ALTER TABLE announcements ADD INDEX idx_announcements_status_exp (status, expires_at)', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    -- Add indexes for announcements
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_status_pub'
-    ) THEN
-        ALTER TABLE announcements ADD INDEX idx_announcements_status_pub (status, publish_at);
-    END IF;
+SET @has_idx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_deleted');
+SET @sql := IF(@has_idx = 0, 'ALTER TABLE announcements ADD INDEX idx_announcements_deleted (deleted_at)', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_status_exp'
-    ) THEN
-        ALTER TABLE announcements ADD INDEX idx_announcements_status_exp (status, expires_at);
-    END IF;
+SET @has_idx := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_category');
+SET @sql := IF(@has_idx = 0, 'ALTER TABLE announcements ADD INDEX idx_announcements_category (category)', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_deleted'
-    ) THEN
-        ALTER TABLE announcements ADD INDEX idx_announcements_deleted (deleted_at);
-    END IF;
+SET @has_fk := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND CONSTRAINT_NAME = 'fk_announcements_created_by');
+SET @sql := IF(@has_fk = 0, 'ALTER TABLE announcements ADD CONSTRAINT fk_announcements_created_by FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL', 'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND INDEX_NAME = 'idx_announcements_category'
-    ) THEN
-        ALTER TABLE announcements ADD INDEX idx_announcements_category (category);
-    END IF;
-
-    -- Add FK created_by -> admins(id)
-    IF NOT EXISTS (
-        SELECT 1 FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
-        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'announcements' AND CONSTRAINT_NAME = 'fk_announcements_created_by'
-    ) THEN
-        ALTER TABLE announcements
-            ADD CONSTRAINT fk_announcements_created_by
-            FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL;
-    END IF;
-END$$
-
-DELIMITER ;
-
-CALL sp_migrate_announcements_module();
-DROP PROCEDURE IF EXISTS sp_migrate_announcements_module;
-
--- ============================================================================
--- Concurrency-safe Sequence Table for Persistent Announcement Codes (ANN-001...)
--- ============================================================================
+-- 5. Concurrency-safe Sequence Table for Persistent Announcement Codes (ANN-001...)
 CREATE TABLE IF NOT EXISTS announcement_sequences (
     seq_key VARCHAR(32) NOT NULL,
     last_number INT UNSIGNED NOT NULL DEFAULT 0,
@@ -235,9 +120,7 @@ FROM announcements
 ON DUPLICATE KEY UPDATE
     last_number = GREATEST(last_number, VALUES(last_number));
 
--- ============================================================================
--- Normalized Announcement Targets Table
--- ============================================================================
+-- 6. Normalized Announcement Targets Table
 CREATE TABLE IF NOT EXISTS announcement_targets (
     id INT NOT NULL AUTO_INCREMENT,
     announcement_id INT NOT NULL,
@@ -259,9 +142,7 @@ CREATE TABLE IF NOT EXISTS announcement_targets (
         FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- ============================================================================
--- Announcement Attachments Table
--- ============================================================================
+-- 7. Announcement Attachments Table
 CREATE TABLE IF NOT EXISTS announcement_attachments (
     id INT NOT NULL AUTO_INCREMENT,
     announcement_id INT NOT NULL,
@@ -278,9 +159,7 @@ CREATE TABLE IF NOT EXISTS announcement_attachments (
         FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- ============================================================================
--- Announcement Recipients Table (Visibility, Read Tracking & Email Status)
--- ============================================================================
+-- 8. Announcement Recipients Table (Visibility, Read Tracking & Email Status)
 CREATE TABLE IF NOT EXISTS announcement_recipients (
     id INT NOT NULL AUTO_INCREMENT,
     announcement_id INT NOT NULL,
@@ -303,9 +182,7 @@ CREATE TABLE IF NOT EXISTS announcement_recipients (
         FOREIGN KEY (announcement_id) REFERENCES announcements(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- ============================================================================
--- Announcement Email Jobs Table (Retries, Backoff & Idempotency)
--- ============================================================================
+-- 9. Announcement Email Jobs Table (Retries, Backoff & Idempotency)
 CREATE TABLE IF NOT EXISTS announcement_email_jobs (
     id INT NOT NULL AUTO_INCREMENT,
     announcement_id INT NOT NULL,

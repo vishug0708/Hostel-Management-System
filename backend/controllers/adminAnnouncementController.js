@@ -11,7 +11,8 @@ const {
     fetchTargetsFromDb,
     resolveEligibleRecipients,
     getTargetOptions,
-    publishAnnouncementInTx
+    publishAnnouncementInTx,
+    sendAnnouncementErrorResponse
 } = require("../services/announcementService");
 const {
     persistValidatedAttachment,
@@ -139,10 +140,7 @@ const getAnnouncements = async (req, res) => {
         });
     } catch (error) {
         console.error("Admin Get Announcements Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load announcements."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load announcements.");
     }
 };
 
@@ -175,10 +173,7 @@ const getAnnouncementStats = async (req, res) => {
         });
     } catch (error) {
         console.error("Admin Announcement Stats Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load announcement statistics."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load announcement statistics.");
     }
 };
 
@@ -193,10 +188,7 @@ const getTargets = async (req, res) => {
         });
     } catch (error) {
         console.error("Get Announcement Targets Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load target options."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load target options.");
     }
 };
 
@@ -230,10 +222,7 @@ const estimateRecipients = async (req, res) => {
         });
     } catch (error) {
         console.error("Estimate Announcement Recipients Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to estimate recipient count."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to estimate recipient count.");
     }
 };
 
@@ -361,10 +350,7 @@ const getAnnouncementById = async (req, res) => {
         });
     } catch (error) {
         console.error("Admin Get Announcement By ID Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load announcement details."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load announcement details.");
     }
 };
 
@@ -613,10 +599,7 @@ const createAnnouncement = async (req, res) => {
             await deleteStoredAttachmentFile(p);
         }
         console.error("Admin Create Announcement Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to save announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to save announcement.");
     } finally {
         if (conn) conn.release();
     }
@@ -966,10 +949,7 @@ const updateAnnouncement = async (req, res) => {
             await deleteStoredAttachmentFile(p);
         }
         console.error("Admin Update Announcement Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to update announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to update announcement.");
     } finally {
         if (conn) conn.release();
     }
@@ -1024,10 +1004,7 @@ const publishAnnouncement = async (req, res) => {
             }
         }
         console.error("Publish Announcement Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to publish announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to publish announcement.");
     } finally {
         if (conn) conn.release();
     }
@@ -1098,10 +1075,7 @@ const scheduleAnnouncement = async (req, res) => {
         });
     } catch (error) {
         console.error("Schedule Announcement Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to schedule announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to schedule announcement.");
     }
 };
 
@@ -1141,10 +1115,7 @@ const cancelSchedule = async (req, res) => {
         });
     } catch (error) {
         console.error("Cancel Schedule Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to cancel scheduled announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to cancel scheduled announcement.");
     }
 };
 
@@ -1180,10 +1151,7 @@ const archiveAnnouncement = async (req, res) => {
         });
     } catch (error) {
         console.error("Archive Announcement Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to archive announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to archive announcement.");
     }
 };
 
@@ -1248,10 +1216,7 @@ const deleteAnnouncement = async (req, res) => {
             }
         }
         console.error("Delete Announcement Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to delete announcement."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to delete announcement.");
     } finally {
         if (conn) conn.release();
     }
@@ -1318,10 +1283,7 @@ const getAnnouncementRecipients = async (req, res) => {
         });
     } catch (error) {
         console.error("Get Announcement Recipients Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load announcement recipients."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load announcement recipients.");
     }
 };
 
@@ -1361,10 +1323,7 @@ const getAnnouncementReadStatus = async (req, res) => {
         });
     } catch (error) {
         console.error("Get Read Status Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load read tracking statistics."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load read tracking statistics.");
     }
 };
 
@@ -1399,10 +1358,7 @@ const getAnnouncementEmailStatus = async (req, res) => {
         });
     } catch (error) {
         console.error("Get Email Status Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load email delivery statistics."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load email delivery statistics.");
     }
 };
 
@@ -1445,10 +1401,7 @@ const downloadAttachment = async (req, res) => {
         return res.sendFile(safePath);
     } catch (error) {
         console.error("Admin Download Attachment Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load attachment."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load attachment.");
     }
 };
 
@@ -1462,10 +1415,7 @@ const runSchedulerEndpoint = async (req, res) => {
         });
     } catch (error) {
         console.error("Run Scheduler Endpoint Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Scheduler execution failed."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Scheduler execution failed.");
     }
 };
 

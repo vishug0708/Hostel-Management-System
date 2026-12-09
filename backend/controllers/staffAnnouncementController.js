@@ -5,7 +5,8 @@ const {
     getRecipientUnreadCount,
     getRecipientAnnouncementDetails,
     markRecipientAnnouncementRead,
-    markAllRecipientAnnouncementsRead
+    markAllRecipientAnnouncementsRead,
+    sendAnnouncementErrorResponse
 } = require("../services/announcementService");
 const { ensureFreshAnnouncementState } = require("../services/announcementScheduler");
 const { resolveSafeAttachmentPath } = require("../middleware/announcementUploadMiddleware");
@@ -25,10 +26,7 @@ const getStaffAnnouncements = async (req, res) => {
         });
     } catch (error) {
         console.error("Staff Get Announcements Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load announcements."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load announcements.");
     }
 };
 
@@ -47,10 +45,7 @@ const getStaffUnreadCount = async (req, res) => {
         });
     } catch (error) {
         console.error("Staff Unread Count Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load unread announcement count."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load unread announcement count.");
     }
 };
 
@@ -87,10 +82,7 @@ const getStaffAnnouncementById = async (req, res) => {
         });
     } catch (error) {
         console.error("Staff Announcement Detail Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load announcement details."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load announcement details.");
     }
 };
 
@@ -125,10 +117,7 @@ const markStaffAnnouncementRead = async (req, res) => {
         });
     } catch (error) {
         console.error("Staff Mark Read Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to mark announcement as read."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to mark announcement as read.");
     }
 };
 
@@ -147,10 +136,7 @@ const markAllStaffAnnouncementsRead = async (req, res) => {
         });
     } catch (error) {
         console.error("Staff Mark All Read Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to mark all announcements as read."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to mark all announcements as read.");
     }
 };
 
@@ -206,10 +192,7 @@ const downloadStaffAttachment = async (req, res) => {
         return res.sendFile(safePath);
     } catch (error) {
         console.error("Staff Attachment Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load attachment."
-        });
+        return sendAnnouncementErrorResponse(res, error, "Failed to load attachment.");
     }
 };
 

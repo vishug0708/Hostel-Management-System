@@ -790,6 +790,26 @@ const markAllRecipientAnnouncementsRead = async ({ recipientRole, userId }) => {
     return Number(result.affectedRows || 0);
 };
 
+/**
+ * Identify MySQL errors caused by pending announcement schema migration.
+ */
+const isAnnouncementSchemaPendingError = (error) =>
+    Boolean(error && (error.code === "ER_NO_SUCH_TABLE" || error.code === "ER_BAD_FIELD_ERROR"));
+
+/**
+ * Send a consistent HTTP 500 JSON error while surfacing pending schema migrations clearly.
+ */
+const sendAnnouncementErrorResponse = (res, error, fallbackMessage) => {
+    const isSchemaPending = isAnnouncementSchemaPendingError(error);
+    return res.status(500).json({
+        success: false,
+        code: isSchemaPending ? "MIGRATION_REQUIRED" : "SERVER_ERROR",
+        message: isSchemaPending
+            ? "Announcement database schema is not migrated yet. Please run backend/sql/announcements_migration.sql on the database."
+            : fallbackMessage
+    });
+};
+
 module.exports = {
     ANNOUNCEMENT_CATEGORIES,
     ANNOUNCEMENT_PRIORITIES,
@@ -807,5 +827,7 @@ module.exports = {
     getRecipientUnreadCount,
     getRecipientAnnouncementDetails,
     markRecipientAnnouncementRead,
-    markAllRecipientAnnouncementsRead
+    markAllRecipientAnnouncementsRead,
+    isAnnouncementSchemaPendingError,
+    sendAnnouncementErrorResponse
 };
