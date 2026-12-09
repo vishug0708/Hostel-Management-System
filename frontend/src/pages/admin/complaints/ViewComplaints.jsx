@@ -65,17 +65,6 @@ function formatDateTime(date, emptyLabel = "—") {
     });
 }
 
-function formatTimeOnly(isoTimestamp) {
-    if (!isoTimestamp) return "";
-    const parsed = new Date(isoTimestamp);
-    if (Number.isNaN(parsed.getTime())) return "";
-    return parsed.toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit"
-    });
-}
-
 function getStatusClass(status) {
     return String(status || "Submitted")
         .toLowerCase()
@@ -184,16 +173,11 @@ function ViewComplaints() {
     const [viewMode, setViewMode] = useState("all"); // "all" | "history"
 
     const [initialLoading, setInitialLoading] = useState(true);
-    const [isRefreshing, setIsRefreshing] = useState(false);
     const [error, setError] = useState("");
-    const [lastUpdated, setLastUpdated] = useState("");
 
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [categoryFilter, setCategoryFilter] = useState("All");
-    const [staffFilter, setStaffFilter] = useState("All");
-    const [overdueFilter, setOverdueFilter] = useState("All");
-    const [otpFilter, setOtpFilter] = useState("All");
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
@@ -214,7 +198,6 @@ function ViewComplaints() {
 
     const inFlightRef = useRef(false);
     const abortControllerRef = useRef(null);
-    const hasLoadedOnceRef = useRef(false);
     const selectedIdRef = useRef(null);
     const closeModalBtnRef = useRef(null);
     const lastTriggerBtnRef = useRef(null);
@@ -236,7 +219,7 @@ function ViewComplaints() {
         return response.json();
     }, []);
 
-    const fetchComplaintData = useCallback(async ({ background = false } = {}) => {
+    const fetchComplaintData = useCallback(async () => {
         const token = localStorage.getItem("adminToken");
         if (!token) {
             navigate("/admin/login", { replace: true });
@@ -253,10 +236,6 @@ function ViewComplaints() {
         inFlightRef.current = true;
 
         try {
-            if (hasLoadedOnceRef.current || background) {
-                setIsRefreshing(true);
-            }
-
             const detailId = selectedIdRef.current;
             const requests = [
                 fetch(`${API_URL}/api/admin/complaints`, {
@@ -301,9 +280,7 @@ function ViewComplaints() {
             setComplaints(Array.isArray(allData.complaints) ? allData.complaints : []);
             setSummary(allData.summary || null);
             setHistoryComplaints(Array.isArray(histData.complaints) ? histData.complaints : []);
-            setLastUpdated(new Date().toISOString());
             setError("");
-            hasLoadedOnceRef.current = true;
 
             if (detailRes && detailId) {
                 try {
@@ -325,7 +302,6 @@ function ViewComplaints() {
         } finally {
             inFlightRef.current = false;
             setInitialLoading(false);
-            setIsRefreshing(false);
         }
     }, [handleLogout, navigate, parseJsonSafe]);
 
@@ -362,7 +338,7 @@ function ViewComplaints() {
     // Initial load + 15s polling (paused when hidden, refreshed when focused/visible)
     useEffect(() => {
         const initialTimer = setTimeout(() => {
-            fetchComplaintData({ background: false });
+            fetchComplaintData();
         }, 0);
 
         let intervalId = null;
@@ -371,7 +347,7 @@ function ViewComplaints() {
             if (intervalId) return;
             intervalId = setInterval(() => {
                 if (document.visibilityState === "visible") {
-                    fetchComplaintData({ background: true });
+                    fetchComplaintData();
                 }
             }, POLL_INTERVAL_MS);
         };
@@ -385,7 +361,7 @@ function ViewComplaints() {
 
         const handleVisibilityChange = () => {
             if (document.visibilityState === "visible") {
-                fetchComplaintData({ background: true });
+                fetchComplaintData();
                 startPolling();
             } else {
                 stopPolling();
@@ -394,7 +370,7 @@ function ViewComplaints() {
 
         const handleWindowFocus = () => {
             if (document.visibilityState === "visible") {
-                fetchComplaintData({ background: true });
+                fetchComplaintData();
             }
         };
 
@@ -493,14 +469,6 @@ function ViewComplaints() {
         return Array.from(set).sort();
     }, [complaints]);
 
-    const staffOptions = useMemo(() => {
-        const set = new Set();
-        for (const item of complaints) {
-            if (item.assigned_staff_name) set.add(item.assigned_staff_name);
-        }
-        return Array.from(set).sort();
-    }, [complaints]);
-
     const statusOptions = useMemo(() => {
         const present = new Set(complaints.map((c) => c.status).filter(Boolean));
         const ordered = DB_STATUS_OPTIONS.filter((s) => present.has(s));
@@ -542,19 +510,6 @@ function ViewComplaints() {
                 return false;
             }
 
-            if (staffFilter === "__unassigned__") {
-                if (c.assigned_staff_id || c.assigned_staff_name) return false;
-            } else if (staffFilter !== "All" && String(c.assigned_staff_name || "") !== staffFilter) {
-                return false;
-            }
-
-            if (overdueFilter === "overdue" && !c.is_overdue) return false;
-            if (overdueFilter === "not_overdue" && c.is_overdue) return false;
-
-            if (otpFilter !== "All") {
-                if (String(c.otp_verified || "No") !== otpFilter) return false;
-            }
-
             if (fromMs !== null || toMs !== null) {
                 const createdMs = c.created_at ? new Date(c.created_at).getTime() : NaN;
                 if (Number.isNaN(createdMs)) return false;
@@ -569,10 +524,7 @@ function ViewComplaints() {
         categoryFilter,
         dateFrom,
         dateTo,
-        otpFilter,
-        overdueFilter,
         search,
-        staffFilter,
         statusFilter,
         viewMode
     ]);
@@ -588,9 +540,6 @@ function ViewComplaints() {
         setSearch("");
         setStatusFilter("All");
         setCategoryFilter("All");
-        setStaffFilter("All");
-        setOverdueFilter("All");
-        setOtpFilter("All");
         setDateFrom("");
         setDateTo("");
         setCurrentPage(1);
@@ -600,9 +549,6 @@ function ViewComplaints() {
         Boolean(search.trim()) ||
         statusFilter !== "All" ||
         categoryFilter !== "All" ||
-        staffFilter !== "All" ||
-        overdueFilter !== "All" ||
-        otpFilter !== "All" ||
         Boolean(dateFrom) ||
         Boolean(dateTo);
 
@@ -613,13 +559,6 @@ function ViewComplaints() {
             icon: "📝",
             tone: "total",
             value: summary ? summary.total : "—"
-        },
-        {
-            key: "submitted",
-            label: "SUBMITTED / AWAITING ASSIGNMENT",
-            icon: "📥",
-            tone: "submitted",
-            value: summary ? summary.submitted : "—"
         },
         {
             key: "assigned",
@@ -636,25 +575,11 @@ function ViewComplaints() {
             value: summary ? summary.in_progress : "—"
         },
         {
-            key: "awaiting_otp",
-            label: "AWAITING OTP VERIFICATION",
-            icon: "🔐",
-            tone: "otp",
-            value: summary ? summary.awaiting_otp : "—"
-        },
-        {
             key: "closed",
             label: "CLOSED COMPLAINTS",
             icon: "✅",
             tone: "resolved",
             value: summary ? summary.closed : "—"
-        },
-        {
-            key: "overdue",
-            label: "OVERDUE COMPLAINTS",
-            icon: "⏰",
-            tone: "overdue",
-            value: summary ? summary.overdue : "—"
         }
     ];
 
@@ -710,28 +635,9 @@ function ViewComplaints() {
                 {/* PAGE HEADER */}
                 <header className="view-complaints-header">
                     <div>
-                        <div className="view-complaints-eyebrow-row">
-                            <span className="view-complaints-eyebrow">ADMIN MONITORING</span>
-                            <span className="view-complaints-readonly-badge">🔒 Read-Only</span>
-                        </div>
+                        <span className="view-complaints-eyebrow">ADMIN MONITORING</span>
                         <h1>Complaint Management</h1>
                         <p>Monitor student complaints, assigned staff and resolution progress.</p>
-                    </div>
-
-                    <div className="view-complaints-header-actions">
-                        {lastUpdated && (
-                            <span className="view-complaints-last-updated">
-                                {isRefreshing ? "Updating..." : `Updated ${formatTimeOnly(lastUpdated)}`}
-                            </span>
-                        )}
-                        <button
-                            type="button"
-                            className="view-complaints-refresh"
-                            onClick={() => fetchComplaintData({ background: hasLoadedOnceRef.current })}
-                            disabled={isRefreshing}
-                        >
-                            {isRefreshing ? "↻ Refreshing..." : "↻ Refresh"}
-                        </button>
                     </div>
                 </header>
 
@@ -744,7 +650,7 @@ function ViewComplaints() {
                         </div>
                         <button
                             type="button"
-                            onClick={() => fetchComplaintData({ background: hasLoadedOnceRef.current })}
+                            onClick={() => fetchComplaintData()}
                         >
                             Try Again
                         </button>
@@ -760,7 +666,7 @@ function ViewComplaints() {
                     </section>
                 ) : (
                     <>
-                        {/* 7 DATABASE-DRIVEN SUMMARY CARDS */}
+                        {/* 4 DATABASE-DRIVEN SUMMARY CARDS */}
                         <section className="view-complaints-summary" aria-label="Complaint summary counts">
                             {summaryCards.map((card) => (
                                 <div key={card.key} className="complaint-summary-card">
@@ -847,47 +753,6 @@ function ViewComplaints() {
                                     {categoryOptions.map((cat) => (
                                         <option key={cat} value={cat}>{cat}</option>
                                     ))}
-                                </select>
-
-                                <select
-                                    value={staffFilter}
-                                    onChange={(e) => {
-                                        setStaffFilter(e.target.value);
-                                        setCurrentPage(1);
-                                    }}
-                                    aria-label="Filter by assigned staff"
-                                >
-                                    <option value="All">All Staff</option>
-                                    <option value="__unassigned__">Unassigned</option>
-                                    {staffOptions.map((name) => (
-                                        <option key={name} value={name}>{name}</option>
-                                    ))}
-                                </select>
-
-                                <select
-                                    value={overdueFilter}
-                                    onChange={(e) => {
-                                        setOverdueFilter(e.target.value);
-                                        setCurrentPage(1);
-                                    }}
-                                    aria-label="Filter by overdue status"
-                                >
-                                    <option value="All">All Timelines</option>
-                                    <option value="overdue">Overdue Only</option>
-                                    <option value="not_overdue">On Time / Closed</option>
-                                </select>
-
-                                <select
-                                    value={otpFilter}
-                                    onChange={(e) => {
-                                        setOtpFilter(e.target.value);
-                                        setCurrentPage(1);
-                                    }}
-                                    aria-label="Filter by OTP verification"
-                                >
-                                    <option value="All">All OTP States</option>
-                                    <option value="Yes">OTP Verified</option>
-                                    <option value="No">OTP Pending</option>
                                 </select>
 
                                 <div className="view-complaints-date-group">
@@ -1209,19 +1074,6 @@ function ViewComplaints() {
                         </section>
                     </>
                 )}
-
-                {/* ADMIN READ-ONLY NOTE */}
-                <div className="view-complaints-note">
-                    <span>ℹ️</span>
-                    <div>
-                        <strong>Read-Only Monitoring Access</strong>
-                        <p>
-                            Admin can monitor student complaints, staff assignments, OTP verification progress
-                            and student feedback. Complaint resolution and closure are restricted to assigned staff
-                            and verified student OTP confirmation.
-                        </p>
-                    </div>
-                </div>
 
                 {/* FOOTER */}
                 <footer className="view-complaints-footer">
