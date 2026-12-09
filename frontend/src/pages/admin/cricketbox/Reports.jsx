@@ -1,9 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./Reports.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+const DEFAULT_FILTERS = {
+    from_date: "",
+    to_date: "",
+    ground_id: "",
+    status: ""
+};
+
+const EMPTY_SUMMARY = {
+    totalBookings: 0,
+    confirmedBookings: 0,
+    pendingBookings: 0,
+    completedBookings: 0,
+    rejectedBookings: 0,
+    totalRevenue: 0,
+    paidRevenue: 0
+};
 
 const getAdminPhotoUrl = (photo) => {
     if (!photo) return "";
@@ -19,10 +36,29 @@ const getAdminPhotoUrl = (photo) => {
     return `${API_URL}/uploads/admins/${normalized}`;
 };
 
+const formatCurrency = (value) => {
+    return `₹${Number(value || 0).toLocaleString("en-IN")}`;
+};
+
+const formatBookingDate = (value) => {
+    const clean = String(value || "").trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+        return clean || "—";
+    }
+    const parsed = new Date(`${clean}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) {
+        return clean;
+    }
+    return parsed.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+};
 
 function Reports() {
     const navigate = useNavigate();
-    const [admin, setAdmin] = useState(() => {
+    const [admin] = useState(() => {
         try {
             return JSON.parse(localStorage.getItem("admin") || "{}");
         } catch {
@@ -32,174 +68,201 @@ function Reports() {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     const [report, setReport] = useState({
-        summary: {
-            totalBookings: 0,
-            confirmedBookings: 0,
-            pendingBookings: 0,
-            completedBookings: 0,
-            totalRevenue: 0,
-            paidRevenue: 0
-        },
+        summary: EMPTY_SUMMARY,
         groundReport: [],
         dailyReport: [],
         grounds: []
     });
 
-    const [filters, setFilters] = useState({
-        from_date: "",
-        to_date: "",
-        ground_id: "",
-        status: ""
-    });
-
+    const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const fetchReports = async () => {
+    const appliedFiltersRef = useRef(DEFAULT_FILTERS);
+    const requestIdRef = useRef(0);
+    const abortControllerRef = useRef(null);
+
+    const handleLogout = useCallback(() => {
+        localStorage.removeItem("adminToken");
+        localStorage.removeItem("admin");
+        navigate("/admin/login", { replace: true });
+    }, [navigate]);
+
+    const fetchReports = useCallback(async (activeFilters) => {
+        const nextFilters = activeFilters || DEFAULT_FILTERS;
+
+        if (
+            nextFilters.from_date &&
+            nextFilters.to_date &&
+            nextFilters.from_date > nextFilters.to_date
+        ) {
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+            requestIdRef.current += 1;
+            setLoading(false);
+            setError("From Date cannot be after To Date.");
+            return;
+        }
+
+        const token = localStorage.getItem("adminToken");
+        if (!token) {
+            navigate("/admin/login", { replace: true });
+            return;
+        }
+
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+        }
+
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+        const currentRequestId = ++requestIdRef.current;
+
+        setLoading(true);
+        setError("");
+
         try {
-            setLoading(true);
-            setError("");
+            const params = new URLSearchParams();
+            if (nextFilters.from_date) params.append("from_date", nextFilters.from_date);
+            if (nextFilters.to_date) params.append("to_date", nextFilters.to_date);
+            if (nextFilters.ground_id) params.append("ground_id", nextFilters.ground_id);
+            if (nextFilters.status) params.append("status", nextFilters.status);
 
-            const token = localStorage.getItem("adminToken");
+            const queryString = params.toString();
+            const endpoint = queryString
+                ? `${API_URL}/api/admin/cricket-reports?${queryString}`
+                : `${API_URL}/api/admin/cricket-reports`;
 
-            if (!token) {
-                navigate("/admin/login", { replace: true });
+            const response = await fetch(endpoint, {
+                method: "GET",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                signal: controller.signal
+            });
+
+            if (response.status === 401) {
+                handleLogout();
                 return;
             }
 
-            const params = new URLSearchParams();
-
-            if (filters.from_date) {
-                params.append("from_date", filters.from_date);
+            const rawText = await response.text();
+            let data = {};
+            try {
+                data = rawText ? JSON.parse(rawText) : {};
+            } catch {
+                data = {};
             }
 
-            if (filters.to_date) {
-                params.append("to_date", filters.to_date);
+            if (currentRequestId !== requestIdRef.current) {
+                return;
             }
-
-            if (filters.ground_id) {
-                params.append("ground_id", filters.ground_id);
-            }
-
-            if (filters.status) {
-                params.append("status", filters.status);
-            }
-
-            const response = await fetch(
-                `${API_URL}/api/admin/cricket-reports?${params.toString()}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            const data = await response.json();
 
             if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Failed to fetch cricket reports."
-                );
+                throw new Error(data.message || `Failed to fetch cricket reports (HTTP ${response.status}).`);
             }
 
-            setReport({
-                summary: data.summary || {
-                    totalBookings: 0,
-                    confirmedBookings: 0,
-                    pendingBookings: 0,
-                    completedBookings: 0,
-                    totalRevenue: 0,
-                    paidRevenue: 0
-                },
-                groundReport: data.groundReport || [],
-                dailyReport: data.dailyReport || [],
-                grounds: data.grounds || []
-            });
+            setReport((prev) => ({
+                summary: { ...EMPTY_SUMMARY, ...(data.summary || {}) },
+                groundReport: Array.isArray(data.groundReport) ? data.groundReport : [],
+                dailyReport: Array.isArray(data.dailyReport) ? data.dailyReport : [],
+                grounds: Array.isArray(data.grounds) ? data.grounds : prev.grounds
+            }));
         } catch (err) {
+            if (err.name === "AbortError") {
+                return;
+            }
+
             console.error("Cricket Reports Error:", err);
-            setError(
-                err.message || "Cannot connect to backend server."
-            );
+            if (currentRequestId === requestIdRef.current) {
+                setError(err.message || "Cannot connect to backend server.");
+            }
         } finally {
-            setLoading(false);
+            if (currentRequestId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
-    };
+    }, [handleLogout, navigate]);
 
     useEffect(() => {
-        fetchReports();
-    }, []);
+        const timer = setTimeout(() => {
+            appliedFiltersRef.current = DEFAULT_FILTERS;
+            fetchReports(DEFAULT_FILTERS);
+        }, 0);
+
+        return () => {
+            clearTimeout(timer);
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+        };
+    }, [fetchReports]);
 
     const handleFilterChange = (e) => {
         const { name, value } = e.target;
-
         setFilters((prev) => ({
             ...prev,
             [name]: value
         }));
     };
 
-    const handleApply = () => {
-        fetchReports();
+    const handleApply = (e) => {
+        if (e) e.preventDefault();
+        const nextFilters = { ...filters };
+        appliedFiltersRef.current = nextFilters;
+        fetchReports(nextFilters);
     };
 
     const handleReset = () => {
-        setFilters({
-            from_date: "",
-            to_date: "",
-            ground_id: "",
-            status: ""
-        });
-
-        setTimeout(() => {
-            fetchReports();
-        }, 0);
+        setFilters(DEFAULT_FILTERS);
+        appliedFiltersRef.current = DEFAULT_FILTERS;
+        fetchReports(DEFAULT_FILTERS);
     };
 
-    const formatCurrency = (value) => {
-        return `₹${Number(value || 0).toLocaleString("en-IN")}`;
-    };
-
-    const totalGroundBookings = useMemo(() => {
-        return report.groundReport.reduce(
-            (total, item) =>
-                total + Number(item.total_bookings || 0),
-            0
-        );
-    }, [report.groundReport]);
-
-    const bookingPercentage = (value) => {
-        if (!totalGroundBookings) return 0;
-
-        return Math.round(
-            (Number(value || 0) / totalGroundBookings) * 100
-        );
+    const handleRetry = () => {
+        fetchReports(appliedFiltersRef.current);
     };
 
     const closeMobileMenu = () => {
         setMobileMenuOpen(false);
     };
 
+    const showCardPlaceholders = loading || Boolean(error);
+    const hasBookings = Number(report.summary.totalBookings || 0) > 0;
+
     return (
         <div className="cricket-reports-page">
-
             {/* SIDEBAR */}
             <AdminSidebar
                 mobileOpen={mobileMenuOpen}
                 onClose={closeMobileMenu}
+                onLogout={handleLogout}
             />
 
             {/* MAIN */}
             <main className="cricket-reports-main">
-
                 <div className="admin-mobile-header">
                     <div className="admin-mobile-left">
-                        <button className="admin-mobile-menu-btn" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
+                        <button
+                            type="button"
+                            className="admin-mobile-menu-btn"
+                            onClick={() => setMobileMenuOpen(true)}
+                            aria-label="Open menu"
+                        >
+                            ☰
+                        </button>
                         <div className="admin-mobile-brand">
                             <div className="admin-mobile-brand-icon">🏠</div>
                             <div><strong>Hostel</strong><span>Admin Panel</span></div>
                         </div>
                     </div>
-                    <button className="admin-mobile-profile-btn" onClick={() => navigate("/admin/profile")} aria-label="Open profile">
+                    <button
+                        type="button"
+                        className="admin-mobile-profile-btn"
+                        onClick={() => navigate("/admin/profile")}
+                        aria-label="Open profile"
+                    >
                         {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : "👤"}
                     </button>
                 </div>
@@ -214,21 +277,25 @@ function Reports() {
                         <h1>Cricket Box Reports</h1>
 
                         <p>
-                            Analyze bookings, revenue and ground
-                            performance.
+                            Analyze bookings, revenue and ground performance.
                         </p>
                     </div>
 
                     <button
+                        type="button"
                         className="cricket-reports-back"
-                        onClick={() =>
-                            navigate("/admin/cricket-box")
-                        }
+                        onClick={() => navigate("/admin/cricket-box")}
                     >
                         ← Back to Grounds
                     </button>
+
                     <div className="admin-page-user">
-                        <button className="admin-page-user-button" onClick={() => navigate("/admin/profile")} aria-label="Open admin profile">
+                        <button
+                            type="button"
+                            className="admin-page-user-button"
+                            onClick={() => navigate("/admin/profile")}
+                            aria-label="Open admin profile"
+                        >
                             {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : <span>👤</span>}
                         </button>
                     </div>
@@ -236,207 +303,170 @@ function Reports() {
 
                 {/* FILTERS */}
                 <section className="cricket-reports-filters">
-
-                    <div className="cricket-reports-filter-title">
-                        <div>
-                            <h3>Report Filters</h3>
-                            <p>
-                                Select a date range, ground or booking status.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="cricket-reports-filter-grid">
-
-                        <div>
-                            <label>From Date</label>
-                            <input
-                                type="date"
-                                name="from_date"
-                                value={filters.from_date}
-                                onChange={handleFilterChange}
-                            />
+                    <form onSubmit={handleApply}>
+                        <div className="cricket-reports-filter-title">
+                            <div>
+                                <h3>Report Filters</h3>
+                                <p>
+                                    Select a date range, ground or booking status.
+                                </p>
+                            </div>
                         </div>
 
-                        <div>
-                            <label>To Date</label>
-                            <input
-                                type="date"
-                                name="to_date"
-                                value={filters.to_date}
-                                onChange={handleFilterChange}
-                            />
+                        <div className="cricket-reports-filter-grid">
+                            <div>
+                                <label htmlFor="report-from-date">From Date</label>
+                                <input
+                                    id="report-from-date"
+                                    type="date"
+                                    name="from_date"
+                                    value={filters.from_date}
+                                    onChange={handleFilterChange}
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="report-to-date">To Date</label>
+                                <input
+                                    id="report-to-date"
+                                    type="date"
+                                    name="to_date"
+                                    value={filters.to_date}
+                                    onChange={handleFilterChange}
+                                />
+                            </div>
+
+                            <div>
+                                <label htmlFor="report-ground-id">Ground</label>
+                                <select
+                                    id="report-ground-id"
+                                    name="ground_id"
+                                    value={filters.ground_id}
+                                    onChange={handleFilterChange}
+                                >
+                                    <option value="">All Grounds</option>
+                                    {report.grounds.map((ground) => (
+                                        <option key={ground.id} value={ground.id}>
+                                            {ground.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div>
+                                <label htmlFor="report-status">Status</label>
+                                <select
+                                    id="report-status"
+                                    name="status"
+                                    value={filters.status}
+                                    onChange={handleFilterChange}
+                                >
+                                    <option value="">All Status</option>
+                                    <option value="Pending Approval">Pending Approval</option>
+                                    <option value="Confirmed">Confirmed</option>
+                                    <option value="Completed">Completed</option>
+                                    <option value="Rejected">Rejected</option>
+                                </select>
+                            </div>
                         </div>
 
-                        <div>
-                            <label>Ground</label>
-                            <select
-                                name="ground_id"
-                                value={filters.ground_id}
-                                onChange={handleFilterChange}
+                        <div className="cricket-reports-filter-actions">
+                            <button
+                                type="submit"
+                                className="report-apply-btn"
+                                disabled={loading}
                             >
-                                <option value="">
-                                    All Grounds
-                                </option>
+                                🔍 Apply Filters
+                            </button>
 
-                                {report.grounds.map((ground) => (
-                                    <option
-                                        key={ground.id}
-                                        value={ground.id}
-                                    >
-                                        {ground.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label>Status</label>
-                            <select
-                                name="status"
-                                value={filters.status}
-                                onChange={handleFilterChange}
+                            <button
+                                type="button"
+                                className="report-reset-btn"
+                                onClick={handleReset}
+                                disabled={loading}
                             >
-                                <option value="">
-                                    All Status
-                                </option>
-                                <option value="Pending">
-                                    Pending
-                                </option>
-                                <option value="Confirmed">
-                                    Confirmed
-                                </option>
-                                <option value="Completed">
-                                    Completed
-                                </option>
-                                <option value="Cancelled">
-                                    Cancelled
-                                </option>
-                            </select>
+                                ↻ Reset
+                            </button>
                         </div>
-
-                    </div>
-
-                    <div className="cricket-reports-filter-actions">
-                        <button
-                            className="report-apply-btn"
-                            onClick={handleApply}
-                            disabled={loading}
-                        >
-                            🔍 Apply Filters
-                        </button>
-
-                        <button
-                            className="report-reset-btn"
-                            onClick={handleReset}
-                        >
-                            ↻ Reset
-                        </button>
-</div>
+                    </form>
                 </section>
 
                 {/* ERROR */}
                 {error && (
-                    <div className="cricket-reports-error">
+                    <div className="cricket-reports-error" role="alert">
                         <span>⚠️</span>
                         <p>{error}</p>
-
-                        <button onClick={fetchReports}>
-                            Try Again
+                        <button type="button" onClick={handleRetry}>
+                            Retry
                         </button>
                     </div>
                 )}
 
                 {/* SUMMARY CARDS */}
                 <section className="cricket-reports-summary">
-
                     <div className="report-card">
-                        <div className="report-card-icon blue">
-                            📋
-                        </div>
-
+                        <div className="report-card-icon blue">📋</div>
                         <div>
                             <span>Total Bookings</span>
                             <strong>
-                                {report.summary.totalBookings}
+                                {showCardPlaceholders ? "—" : report.summary.totalBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon green">
-                            ✓
-                        </div>
-
+                        <div className="report-card-icon green">✓</div>
                         <div>
                             <span>Confirmed</span>
                             <strong>
-                                {report.summary.confirmedBookings}
+                                {showCardPlaceholders ? "—" : report.summary.confirmedBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon yellow">
-                            ⏳
-                        </div>
-
+                        <div className="report-card-icon yellow">⏳</div>
                         <div>
                             <span>Pending</span>
                             <strong>
-                                {report.summary.pendingBookings}
+                                {showCardPlaceholders ? "—" : report.summary.pendingBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon purple">
-                            🏆
-                        </div>
-
+                        <div className="report-card-icon purple">🏆</div>
                         <div>
                             <span>Completed</span>
                             <strong>
-                                {report.summary.completedBookings}
+                                {showCardPlaceholders ? "—" : report.summary.completedBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card revenue-card">
-                        <div className="report-card-icon green">
-                            ₹
-                        </div>
-
+                        <div className="report-card-icon green">₹</div>
                         <div>
                             <span>Total Revenue</span>
                             <strong>
-                                {formatCurrency(
-                                    report.summary.totalRevenue
-                                )}
+                                {showCardPlaceholders ? "—" : formatCurrency(report.summary.totalRevenue)}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon teal">
-                            💳
-                        </div>
-
+                        <div className="report-card-icon teal">💳</div>
                         <div>
                             <span>Paid Revenue</span>
                             <strong>
-                                {formatCurrency(
-                                    report.summary.paidRevenue
-                                )}
+                                {showCardPlaceholders ? "—" : formatCurrency(report.summary.paidRevenue)}
                             </strong>
                         </div>
                     </div>
-
                 </section>
 
                 {/* GROUND REPORT */}
                 <section className="cricket-report-panel">
-
                     <div className="cricket-report-panel-header">
                         <div>
                             <span>GROUND PERFORMANCE</span>
@@ -448,25 +478,29 @@ function Reports() {
                         <div className="cricket-report-loading">
                             Loading report...
                         </div>
-                    ) : report.groundReport.length === 0 ? (
+                    ) : error ? (
+                        <div className="cricket-report-empty compact">
+                            <div>⚠️</div>
+                            <p>Unable to load ground-wise report. Please retry above.</p>
+                        </div>
+                    ) : !hasBookings || report.groundReport.length === 0 ? (
                         <div className="cricket-report-empty">
                             <div>🏏</div>
                             <h3>No Booking Data</h3>
-                            <p>
-                                No cricket bookings match your selected filters.
-                            </p>
+                            <p>No bookings found for the selected filters.</p>
                         </div>
                     ) : (
                         <div className="cricket-report-table-wrapper">
                             <table className="cricket-report-table">
                                 <thead>
                                     <tr>
-                                        <th>Ground</th>
-                                        <th>Bookings</th>
-                                        <th>Confirmed</th>
-                                        <th>Completed</th>
-                                        <th>Revenue</th>
-                                        <th>Share</th>
+                                        <th>Ground Name</th>
+                                        <th>Total Bookings</th>
+                                        <th>Confirmed Bookings</th>
+                                        <th>Pending Bookings</th>
+                                        <th>Completed Bookings</th>
+                                        <th>Total Revenue</th>
+                                        <th>Paid Revenue</th>
                                     </tr>
                                 </thead>
 
@@ -477,58 +511,24 @@ function Reports() {
                                                 <div className="ground-name">
                                                     <span>🏏</span>
                                                     <div>
-                                                        <strong>
-                                                            {ground.ground_name}
-                                                        </strong>
-
+                                                        <strong>{ground.ground_name}</strong>
                                                         <small>
-                                                            {ground.location ||
-                                                                "Location not available"}
+                                                            {ground.location || "Location not available"}
                                                         </small>
                                                     </div>
                                                 </div>
                                             </td>
-
                                             <td>
-                                                <strong>
-                                                    {ground.total_bookings}
-                                                </strong>
+                                                <strong>{ground.total_bookings}</strong>
                                             </td>
-
-                                            <td>
-                                                {ground.confirmed_bookings}
+                                            <td>{ground.confirmed_bookings}</td>
+                                            <td>{ground.pending_bookings}</td>
+                                            <td>{ground.completed_bookings}</td>
+                                            <td className="total-revenue-text">
+                                                {formatCurrency(ground.total_revenue)}
                                             </td>
-
-                                            <td>
-                                                {ground.completed_bookings}
-                                            </td>
-
                                             <td className="revenue-text">
-                                                {formatCurrency(
-                                                    ground.revenue
-                                                )}
-                                            </td>
-
-                                            <td>
-                                                <div className="share-cell">
-                                                    <div className="share-bar">
-                                                        <div
-                                                            className="share-fill"
-                                                            style={{
-                                                                width: `${bookingPercentage(
-                                                                    ground.total_bookings
-                                                                )}%`
-                                                            }}
-                                                        />
-                                                    </div>
-
-                                                    <span>
-                                                        {bookingPercentage(
-                                                            ground.total_bookings
-                                                        )}
-                                                        %
-                                                    </span>
-                                                </div>
+                                                {formatCurrency(ground.paid_revenue)}
                                             </td>
                                         </tr>
                                     ))}
@@ -536,12 +536,10 @@ function Reports() {
                             </table>
                         </div>
                     )}
-
                 </section>
 
                 {/* DAILY REPORT */}
                 <section className="cricket-report-panel">
-
                     <div className="cricket-report-panel-header">
                         <div>
                             <span>BOOKING ACTIVITY</span>
@@ -549,21 +547,32 @@ function Reports() {
                         </div>
                     </div>
 
-                    {report.dailyReport.length === 0 ? (
+                    {loading ? (
+                        <div className="cricket-report-loading">
+                            Loading report...
+                        </div>
+                    ) : error ? (
+                        <div className="cricket-report-empty compact">
+                            <div>⚠️</div>
+                            <p>Unable to load daily booking report. Please retry above.</p>
+                        </div>
+                    ) : report.dailyReport.length === 0 ? (
                         <div className="cricket-report-empty compact">
                             <div>📅</div>
-                            <p>No daily booking data available.</p>
+                            <p>No bookings found for the selected filters.</p>
                         </div>
                     ) : (
                         <div className="cricket-report-table-wrapper">
                             <table className="cricket-report-table">
                                 <thead>
                                     <tr>
-                                        <th>Date</th>
-                                        <th>Bookings</th>
-                                        <th>Confirmed</th>
-                                        <th>Completed</th>
-                                        <th>Revenue</th>
+                                        <th>Booking Date</th>
+                                        <th>Total Bookings</th>
+                                        <th>Confirmed Bookings</th>
+                                        <th>Pending Bookings</th>
+                                        <th>Completed Bookings</th>
+                                        <th>Total Revenue</th>
+                                        <th>Paid Revenue</th>
                                     </tr>
                                 </thead>
 
@@ -571,34 +580,19 @@ function Reports() {
                                     {report.dailyReport.map((day) => (
                                         <tr key={day.booking_date}>
                                             <td>
-                                                {new Date(
-                                                    `${day.booking_date}T00:00:00`
-                                                ).toLocaleDateString(
-                                                    "en-IN",
-                                                    {
-                                                        day: "2-digit",
-                                                        month: "short",
-                                                        year: "numeric"
-                                                    }
-                                                )}
+                                                <strong>{formatBookingDate(day.booking_date)}</strong>
                                             </td>
-
                                             <td>
-                                                {day.total_bookings}
+                                                <strong>{day.total_bookings}</strong>
                                             </td>
-
-                                            <td>
-                                                {day.confirmed_bookings}
+                                            <td>{day.confirmed_bookings}</td>
+                                            <td>{day.pending_bookings}</td>
+                                            <td>{day.completed_bookings}</td>
+                                            <td className="total-revenue-text">
+                                                {formatCurrency(day.total_revenue)}
                                             </td>
-
-                                            <td>
-                                                {day.completed_bookings}
-                                            </td>
-
                                             <td className="revenue-text">
-                                                {formatCurrency(
-                                                    day.revenue
-                                                )}
+                                                {formatCurrency(day.paid_revenue)}
                                             </td>
                                         </tr>
                                     ))}
@@ -606,23 +600,15 @@ function Reports() {
                             </table>
                         </div>
                     )}
-
                 </section>
 
                 <footer className="cricket-reports-footer">
-                    <span>
-                        © 2026 Hostel Management System
-                    </span>
-
-                    <span>
-                        Cricket Box Reports
-                    </span>
+                    <span>© 2026 Hostel Management System</span>
+                    <span>Cricket Box Reports</span>
                 </footer>
-
             </main>
         </div>
     );
 }
 
-export default Reports
-                
+export default Reports;

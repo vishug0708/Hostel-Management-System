@@ -363,7 +363,7 @@
 
 .cricket-report-table {
     width: 100%;
-    min-width: 680px;
+    min-width: 780px;
     border-collapse: collapse;
 }
 
@@ -417,6 +417,12 @@
     margin-top: 3px;
     color: #64748b;
     font-size: 12.5px;
+}
+
+.total-revenue-text {
+    color: #0f172a;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
 .revenue-text {
