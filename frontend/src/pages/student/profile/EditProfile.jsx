@@ -1,589 +1,666 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
 import StudentMobileHeader from "../../components/student/StudentMobileHeader";
+import {
+  clearStudentSession,
+  getStoredStudent,
+  getStudentInitials,
+  getStudentToken,
+  resolveStudentPhotoUrl
+} from "../../components/student/studentPortalUtils";
 import "./EditProfile.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+function EditIcon({ name }) {
+  const props = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "1.9",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true"
+  };
+
+  switch (name) {
+    case "bell":
+      return (
+        <svg {...props}>
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      );
+    case "chevron-down":
+      return (
+        <svg {...props}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      );
+    case "camera":
+      return (
+        <svg {...props}>
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      );
+    case "check":
+      return (
+        <svg {...props}>
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      );
+    case "upload":
+      return (
+        <svg {...props}>
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="9" />
+        </svg>
+      );
+  }
+}
 
 const EditProfile = () => {
-    const navigate = useNavigate();
+  const navigate = useNavigate();
+  const fileInputRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const objectUrlRef = useRef("");
 
-    const [student, setStudent] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
-    const [photoPreview, setPhotoPreview] = useState("");
-    const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [student, setStudent] = useState(() => getStoredStudent());
+  const [unreadCount, setUnreadCount] = useState(0);
 
-    const [formData, setFormData] = useState({
-        name: "",
-        email: "",
-        mobile: "",
-        photo: null
-    });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [toast, setToast] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoError, setPhotoError] = useState(false);
 
-    const getStudentId = () => {
-        const studentData = localStorage.getItem("student");
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    mobile: "",
+    photo: null
+  });
+  const [fieldErrors, setFieldErrors] = useState({});
 
-        if (studentData) {
-            try {
-                const parsed = JSON.parse(studentData);
-                return parsed?.id || null;
-            } catch (err) {
-                console.error("Invalid student data:", err);
-            }
-        }
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message });
+  }, []);
 
-        return (
-            localStorage.getItem("studentId") ||
-            localStorage.getItem("student_id")
-        );
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+      }
     };
+  }, []);
 
-    const studentId = getStudentId();
-
-    useEffect(() => {
-        const savedStudent = localStorage.getItem("student");
-
-        if (savedStudent) {
-            try {
-                setStudent(JSON.parse(savedStudent));
-            } catch (err) {
-                console.error("Invalid saved student data:", err);
-            }
-        }
-
-        fetchProfile();
-    }, []);
-
-    const fetchProfile = async () => {
-        try {
-            setLoading(true);
-            setError("");
-
-            if (!studentId) {
-                setError("Student session not found. Please login again.");
-                setLoading(false);
-                return;
-            }
-
-            const token = localStorage.getItem("studentToken");
-            const response = await fetch(
-                `${API_URL}/api/student/profile/${studentId}`,
-                {
-                    headers: {
-                        ...(token ? { Authorization: `Bearer ${token}` } : {})
-                    }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Failed to fetch profile."
-                );
-            }
-
-            const profile = data.student;
-            setStudent(profile);
-
-            setFormData({
-                name: profile.name || "",
-                email: profile.email || "",
-                mobile: profile.mobile || "",
-                photo: null
-            });
-
-            if (profile.photo) {
-                const photo = String(profile.photo).trim();
-                if (
-                    photo.startsWith("data:") ||
-                    photo.startsWith("blob:") ||
-                    photo.startsWith("http://") ||
-                    photo.startsWith("https://")
-                ) {
-                    setPhotoPreview(photo);
-                } else {
-                    const normalizedPhoto = photo.replace(/^\/+/, "");
-                    if (normalizedPhoto.startsWith("uploads/")) {
-                        setPhotoPreview(`${API_URL}/${normalizedPhoto}`);
-                    } else {
-                        setPhotoPreview(`${API_URL}/uploads/students/${normalizedPhoto}`);
-                    }
-                }
-            }
-        } catch (err) {
-            console.error("Edit Profile Error:", err);
-            setError(err.message || "Failed to fetch profile.");
-        } finally {
-            setLoading(false);
-        }
+  useEffect(() => {
+    if (!dropdownOpen) return undefined;
+    const handleOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setDropdownOpen(false);
+      }
     };
-
-    const getProfilePhoto = () => {
-        if (!student?.photo) {
-            return "";
-        }
-
-        const photo = String(student.photo).trim();
-
-        if (
-            photo.startsWith("data:") ||
-            photo.startsWith("blob:") ||
-            photo.startsWith("http://") ||
-            photo.startsWith("https://")
-        ) {
-            return photo;
-        }
-
-        const normalizedPhoto = photo.replace(/^\/+/, "");
-
-        if (normalizedPhoto.startsWith("uploads/")) {
-            return `${API_URL}/${normalizedPhoto}`;
-        }
-
-        return `${API_URL}/uploads/students/${normalizedPhoto}`;
+    const handleEsc = (event) => {
+      if (event.key === "Escape") setDropdownOpen(false);
     };
-
-    const profilePhoto = photoPreview || getProfilePhoto();
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value
-        }));
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
     };
+  }, [dropdownOpen]);
 
-    const handlePhotoChange = (e) => {
-        const file = e.target.files[0];
-
-        if (!file) {
-            return;
-        }
-
-        if (!file.type.startsWith("image/")) {
-            setError("Please select a valid image file.");
-            return;
-        }
-
-        if (file.size > 5 * 1024 * 1024) {
-            setError("Photo size must be less than 5 MB.");
-            return;
-        }
-
-        setError("");
-
-        setFormData((prev) => ({
-            ...prev,
-            photo: file
-        }));
-
-        setPhotoPreview(URL.createObjectURL(file));
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        try {
-            setSaving(true);
-            setError("");
-            setSuccess("");
-
-            if (!studentId) {
-                setError("Student session not found. Please login again.");
-                return;
-            }
-
-            if (!formData.name.trim()) {
-                setError("Name is required.");
-                return;
-            }
-
-            if (!formData.email.trim()) {
-                setError("Email is required.");
-                return;
-            }
-
-            if (!formData.mobile.trim()) {
-                setError("Mobile number is required.");
-                return;
-            }
-
-            const body = new FormData();
-            body.append("name", formData.name.trim());
-            body.append("email", formData.email.trim());
-            body.append("mobile", formData.mobile.trim());
-
-            if (formData.photo) {
-                body.append("photo", formData.photo);
-            }
-
-            const token = localStorage.getItem("studentToken");
-            const response = await fetch(
-                `${API_URL}/api/student/profile/${studentId}`,
-                {
-                    method: "PUT",
-                    headers: {
-                        ...(token ? { Authorization: `Bearer ${token}` } : {})
-                    },
-                    body
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Failed to update profile."
-                );
-            }
-
-            setStudent(data.student);
-
-            if (data.student?.photo) {
-                const photo = String(data.student.photo).trim();
-                if (
-                    photo.startsWith("data:") ||
-                    photo.startsWith("blob:") ||
-                    photo.startsWith("http://") ||
-                    photo.startsWith("https://")
-                ) {
-                    setPhotoPreview(photo);
-                } else {
-                    const normalizedPhoto = photo.replace(/^\/+/, "");
-                    if (normalizedPhoto.startsWith("uploads/")) {
-                        setPhotoPreview(`${API_URL}/${normalizedPhoto}`);
-                    } else {
-                        setPhotoPreview(`${API_URL}/uploads/students/${normalizedPhoto}`);
-                    }
-                }
-            }
-
-            const oldStudentData = localStorage.getItem("student");
-            if (oldStudentData) {
-                try {
-                    const oldStudent = JSON.parse(oldStudentData);
-                    localStorage.setItem(
-                        "student",
-                        JSON.stringify({
-                            ...oldStudent,
-                            ...data.student
-                        })
-                    );
-                } catch (err) {
-                    console.error("Failed to update local student data:", err);
-                }
-            }
-
-            setFormData((prev) => ({
-                ...prev,
-                photo: null
-            }));
-
-            setSuccess("Profile updated successfully.");
-
-            setTimeout(() => {
-                navigate("/student/profile");
-            }, 1200);
-        } catch (err) {
-            console.error("Update Profile Error:", err);
-            setError(err.message || "Failed to update profile.");
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    const handleLogout = () => {
-        setMenuOpen(false);
-        localStorage.removeItem("studentId");
-        localStorage.removeItem("student_id");
-        localStorage.removeItem("student");
-        localStorage.removeItem("studentToken");
-
-        navigate("/student/login", {
-            replace: true
-        });
-    };
-
-    const getInitials = () => {
-        if (!formData.name) {
-            return "S";
-        }
-
-        return formData.name
-            .split(" ")
-            .map((word) => word.charAt(0))
-            .join("")
-            .substring(0, 2)
-            .toUpperCase();
-    };
-
-    if (loading) {
-        return (
-            <div className="editprofile-page">
-                <StudentSidebar
-                    mobileOpen={menuOpen}
-                    onClose={() => setMenuOpen(false)}
-                    onLogout={handleLogout}
-                />
-
-                {/* =========================
-                    MAIN
-                ========================= */}
-                <main className="editprofile-main">
-                    <StudentMobileHeader
-                        mobileOpen={menuOpen}
-                        onMenuClick={() => setMenuOpen((open) => !open)}
-                        student={student}
-                    />
-                    <div className="editprofile-desktop-photo">
-                        <button
-                            type="button"
-                            onClick={() => navigate("/student/profile")}
-                            aria-label="Open student profile"
-                        >
-                            {profilePhoto ? (
-                                <img
-                                    src={profilePhoto}
-                                    alt="Student profile"
-                                    onError={(event) => {
-                                        event.currentTarget.style.display = "none";
-                                    }}
-                                />
-                            ) : (
-                                "👤"
-                            )}
-                        </button>
-                    </div>
-
-                    <div className="editprofile-loading">
-                        <div className="loading-spinner"></div>
-                        <p>Loading profile...</p>
-                    </div>
-                </main>
-
-            </div>
-        );
+  const fetchProfileAndAlerts = useCallback(async () => {
+    const token = getStudentToken();
+    if (!token) {
+      clearStudentSession();
+      navigate("/student/login", { replace: true });
+      return;
     }
 
-    return (
-        <div className="editprofile-page">
-            <StudentSidebar
-                mobileOpen={menuOpen}
-                onClose={() => setMenuOpen(false)}
-                onLogout={handleLogout}
-            />
+    try {
+      setLoading(true);
+      setLoadError("");
 
-            {/* =========================
-                MAIN
-            ========================= */}
-            <main className="editprofile-main">
-                <StudentMobileHeader
-                    mobileOpen={menuOpen}
-                    onMenuClick={() => setMenuOpen((open) => !open)}
-                    student={student}
-                />
+      const [profileRes, notifRes, annRes] = await Promise.all([
+        fetch(`${API_URL}/api/student/profile`, {
+          headers: { Authorization: `Bearer ${token}` }
+        }),
+        fetch(`${API_URL}/api/student/notifications/unread-count`, {
+          headers: { Authorization: `Bearer ${token}` }
+        }),
+        fetch(`${API_URL}/api/student/announcements/unread-count`, {
+          headers: { Authorization: `Bearer ${token}` }
+        })
+      ]);
 
-                {/* DESKTOP TOP-RIGHT PROFILE PHOTO */}
-                <div className="editprofile-desktop-photo">
-                    <button
-                        type="button"
-                        onClick={() => navigate("/student/profile")}
-                        aria-label="Open student profile"
-                    >
-                        {profilePhoto ? (
-                            <img
-                                src={profilePhoto}
-                                alt="Student profile"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = "none";
-                                }}
-                            />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
+      if (profileRes.status === 401 || profileRes.status === 403) {
+        clearStudentSession();
+        navigate("/student/login", { replace: true });
+        return;
+      }
+
+      const profileData = await profileRes.json();
+      if (!profileRes.ok || !profileData.success) {
+        throw new Error(profileData.message || "Failed to fetch profile.");
+      }
+
+      const loaded = profileData.student;
+      setStudent(loaded);
+      setPhotoError(false);
+      setFormData({
+        name: loaded.name || "",
+        email: loaded.email || "",
+        mobile: loaded.mobile || "",
+        photo: null
+      });
+      localStorage.setItem("student", JSON.stringify(loaded));
+      window.dispatchEvent(new Event("student-profile-updated"));
+
+      let totalUnread = 0;
+      if (notifRes.ok) {
+        const notifData = await notifRes.json();
+        totalUnread += Number(notifData?.unreadCount || 0);
+      }
+      if (annRes.ok) {
+        const annData = await annRes.json();
+        totalUnread += Number(annData?.unreadCount || 0);
+      }
+      setUnreadCount(totalUnread);
+    } catch (err) {
+      console.error("Edit Profile Load Error:", err);
+      setLoadError(err.message || "Unable to load student profile.");
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchProfileAndAlerts();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchProfileAndAlerts]);
+
+  const handleFieldChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value
+    }));
+    if (fieldErrors[name]) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        [name]: ""
+      }));
+    }
+  };
+
+  const handlePhotoChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      const msg = "Unsupported format. Please choose a JPG, JPEG, PNG or WEBP image.";
+      setFieldErrors((prev) => ({ ...prev, photo: msg }));
+      showToast("error", msg);
+      return;
+    }
+
+    if (file.size > MAX_PHOTO_BYTES) {
+      const msg = "Selected file exceeds the 5 MB size limit.";
+      setFieldErrors((prev) => ({ ...prev, photo: msg }));
+      showToast("error", msg);
+      return;
+    }
+
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+    }
+    const nextPreview = URL.createObjectURL(file);
+    objectUrlRef.current = nextPreview;
+
+    setPhotoError(false);
+    setPhotoPreview(nextPreview);
+    setFormData((prev) => ({
+      ...prev,
+      photo: file
+    }));
+    setFieldErrors((prev) => ({ ...prev, photo: "" }));
+  };
+
+  const validateForm = () => {
+    const errors = {};
+    const trimmedName = formData.name.replace(/\s+/g, " ").trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedMobile = formData.mobile.trim();
+
+    if (!trimmedName) {
+      errors.name = "Full name is required.";
+    } else if (trimmedName.length < 2 || trimmedName.length > 20) {
+      errors.name = "Full name must be between 2 and 20 characters.";
+    }
+
+    if (!trimmedEmail) {
+      errors.email = "Email address is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      errors.email = "Please enter a valid email address.";
+    }
+
+    if (!trimmedMobile) {
+      errors.mobile = "Mobile number is required.";
+    } else if (!/^\d{10}$/.test(trimmedMobile)) {
+      errors.mobile = "Mobile number must be exactly 10 numeric digits.";
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!validateForm()) {
+      showToast("error", "Please fix the highlighted validation errors.");
+      return;
+    }
+
+    const token = getStudentToken();
+    if (!token) {
+      clearStudentSession();
+      navigate("/student/login", { replace: true });
+      return;
+    }
+
+    try {
+      setSaving(true);
+
+      const body = new FormData();
+      body.append("name", formData.name.replace(/\s+/g, " ").trim());
+      body.append("email", formData.email.trim().toLowerCase());
+      body.append("mobile", formData.mobile.trim());
+      if (formData.photo) {
+        body.append("photo", formData.photo);
+      }
+
+      const response = await fetch(`${API_URL}/api/student/profile`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` },
+        body
+      });
+
+      if (response.status === 401) {
+        clearStudentSession();
+        navigate("/student/login", { replace: true });
+        return;
+      }
+
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to update profile.");
+      }
+
+      const updatedStudent = data.student;
+      setStudent(updatedStudent);
+      localStorage.setItem("student", JSON.stringify(updatedStudent));
+      window.dispatchEvent(new Event("student-profile-updated"));
+
+      navigate("/student/profile", {
+        replace: true,
+        state: {
+          profileUpdated: data.message || "Profile updated successfully."
+        }
+      });
+    } catch (err) {
+      console.error("Update Profile Error:", err);
+      showToast("error", err.message || "Unable to update student profile.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setDropdownOpen(false);
+    clearStudentSession();
+    navigate("/student/login", { replace: true });
+  };
+
+  const savedPhotoUrl = !photoError ? resolveStudentPhotoUrl(student?.photo) : "";
+  const displayedPhotoUrl = photoPreview || savedPhotoUrl;
+
+  return (
+    <div className="editprofile-page">
+      <StudentSidebar
+        mobileOpen={menuOpen}
+        onClose={() => setMenuOpen(false)}
+      />
+
+      <main className="editprofile-main">
+        <StudentMobileHeader
+          mobileOpen={menuOpen}
+          onMenuClick={() => setMenuOpen((prev) => !prev)}
+          student={student}
+        />
+
+        {toast && (
+          <div className={`editprofile-toast tone-${toast.type}`} role="status">
+            <span>{toast.message}</span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        {/* PAGE HEADER */}
+        <header className="editprofile-header">
+          <div className="editprofile-header-text">
+            <span className="editprofile-eyebrow">STUDENT PORTAL</span>
+            <h1>Edit Profile</h1>
+            <p>Update your personal information and profile photo.</p>
+          </div>
+
+          <div className="editprofile-header-actions">
+            <button
+              type="button"
+              className="editprofile-bell-btn"
+              onClick={() => navigate("/student/notifications")}
+              aria-label="Open notifications"
+            >
+              <EditIcon name="bell" />
+              {unreadCount > 0 && (
+                <span className="editprofile-bell-badge">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+
+            <div className="editprofile-dropdown-wrap" ref={dropdownRef}>
+              <button
+                type="button"
+                className="editprofile-profile-trigger"
+                onClick={() => setDropdownOpen((prev) => !prev)}
+                aria-expanded={dropdownOpen}
+                aria-haspopup="menu"
+              >
+                <span className="editprofile-trigger-avatar">
+                  {savedPhotoUrl ? (
+                    <img
+                      src={savedPhotoUrl}
+                      alt={student?.name || "Student"}
+                      onError={() => setPhotoError(true)}
+                    />
+                  ) : (
+                    <span>{getStudentInitials(student?.name || formData.name)}</span>
+                  )}
+                </span>
+                <span className="editprofile-trigger-meta">
+                  <strong>{student?.name || "Student"}</strong>
+                  <small>{student?.id ? `STU-${student.id}` : "Student"}</small>
+                </span>
+                <span className="editprofile-trigger-chevron">
+                  <EditIcon name="chevron-down" />
+                </span>
+              </button>
+
+              {dropdownOpen && (
+                <div className="editprofile-dropdown-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      navigate("/student/profile");
+                    }}
+                  >
+                    My Profile
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      navigate("/student/dashboard");
+                    }}
+                  >
+                    Dashboard
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setDropdownOpen(false);
+                      navigate("/student/notifications");
+                    }}
+                  >
+                    Notifications
+                  </button>
+                  <div className="editprofile-dropdown-divider" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="danger"
+                    onClick={handleLogout}
+                  >
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {loadError && (
+          <div className="editprofile-error-banner" role="alert">
+            <div>
+              <strong>Unable to load student profile</strong>
+              <span>{loadError}</span>
+            </div>
+            <button type="button" onClick={fetchProfileAndAlerts}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {loading && !student ? (
+          <div className="editprofile-skeleton-wrap" aria-label="Loading edit profile form">
+            <div className="editprofile-skeleton-photo-card" />
+            <div className="editprofile-skeleton-form-card" />
+          </div>
+        ) : (
+          <form className="editprofile-form-stack" onSubmit={handleSubmit} noValidate>
+            {/* FULL-WIDTH PROFILE PHOTO CARD */}
+            <section className="editprofile-card editprofile-photo-card">
+              <div className="editprofile-photo-stage">
+                <div className="editprofile-photo-circle">
+                  {displayedPhotoUrl ? (
+                    <img
+                      src={displayedPhotoUrl}
+                      alt={formData.name || "Student profile preview"}
+                      onError={() => setPhotoError(true)}
+                    />
+                  ) : (
+                    <span>{getStudentInitials(formData.name || student?.name)}</span>
+                  )}
                 </div>
 
-                <div className="editprofile-header">
-                    <div>
-                        <p className="section-label">
-                            STUDENT PROFILE
-                        </p>
-                        <h1>Edit Profile</h1>
-                        <p className="page-description">
-                            Update your personal information and profile photo.
-                        </p>
-                    </div>
-
-                    <button
-                        className="back-profile-btn"
-                        onClick={() => navigate("/student/profile")}
-                    >
-                        ← Back to Profile
-                    </button>
-                </div>
-
-                {error && (
-                    <div className="profile-alert error">
-                        ⚠️
-                        <span>{error}</span>
-                        <button onClick={() => setError("")}>
-                            ×
-                        </button>
-                    </div>
-                )}
-
-                {success && (
-                    <div className="profile-alert success">
-                        ✅
-                        <span>{success}</span>
-                    </div>
-                )}
-
-                <form
-                    className="editprofile-card"
-                    onSubmit={handleSubmit}
+                <button
+                  type="button"
+                  className="editprofile-photo-camera-btn"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Choose new profile photo"
+                  title="Choose new profile photo"
                 >
-                    {/* PROFILE PHOTO */}
-                    <div className="photo-section">
-                        <div className="photo-heading">
-                            <p className="section-label">
-                                PROFILE PHOTO
-                            </p>
-                            <h2>Update your photo</h2>
-                            <p>
-                                Choose a clear photo. Maximum size is 5 MB.
-                            </p>
-                        </div>
+                  <EditIcon name="camera" />
+                </button>
+              </div>
 
-                        <div className="photo-content">
-                            <div className="profile-photo-preview">
-                                {photoPreview ? (
-                                    <img
-                                        src={photoPreview}
-                                        alt="Student Profile"
-                                    />
-                                ) : (
-                                    <span>
-                                        {getInitials()}
-                                    </span>
-                                )}
-                            </div>
+              <div className="editprofile-photo-divider" aria-hidden="true" />
 
-                            <div className="photo-actions">
-                                <label
-                                    htmlFor="photo"
-                                    className="choose-photo-btn"
-                                >
-                                    📷 Choose Photo
-                                </label>
+              <div className="editprofile-photo-info">
+                <span className="editprofile-section-eyebrow">PROFILE PHOTO</span>
+                <h2>Update Your Photo</h2>
+                <p className="editprofile-photo-note">
+                  Maximum file size: 5 MB · Supported formats: JPG, JPEG, PNG and WEBP
+                </p>
 
-                                <input
-                                    id="photo"
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handlePhotoChange}
-                                    hidden
-                                />
+                <div className="editprofile-photo-controls">
+                  <button
+                    type="button"
+                    className="editprofile-choose-btn"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={saving}
+                  >
+                    <EditIcon name="upload" />
+                    <span>Choose Photo</span>
+                  </button>
 
-                                <p>
-                                    JPG, JPEG, PNG or WEBP
-                                </p>
+                  <input
+                    ref={fileInputRef}
+                    id="editprofile-photo-input"
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png,image/webp"
+                    onChange={handlePhotoChange}
+                    hidden
+                  />
 
-                                {formData.photo && (
-                                    <span className="selected-photo">
-                                        ✓ {formData.photo.name}
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-                    </div>
+                  {formData.photo && (
+                    <span className="editprofile-selected-file">
+                      Selected: {formData.photo.name}
+                    </span>
+                  )}
+                </div>
 
-                    {/* PERSONAL INFORMATION */}
-                    <div className="form-section">
-                        <div className="form-section-heading">
-                            <p className="section-label">
-                                PERSONAL INFORMATION
-                            </p>
-                            <h2>Basic Details</h2>
-                        </div>
+                {fieldErrors.photo && (
+                  <p className="editprofile-inline-error">{fieldErrors.photo}</p>
+                )}
+              </div>
+            </section>
 
-                        <div className="form-grid">
-                            <div className="form-group full-width">
-                                <label htmlFor="name">
-                                    Full Name
-                                </label>
-                                <input
-                                    id="name"
-                                    name="name"
-                                    type="text"
-                                    placeholder="Enter your full name"
-                                    value={formData.name}
-                                    onChange={handleChange}
-                                />
-                            </div>
+            {/* PERSONAL INFORMATION CARD */}
+            <section className="editprofile-card">
+              <div className="editprofile-card-head">
+                <span className="editprofile-section-eyebrow">PERSONAL INFORMATION</span>
+                <h2>Basic Details</h2>
+              </div>
 
-                            <div className="form-group">
-                                <label htmlFor="email">
-                                    Email Address
-                                </label>
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    placeholder="Enter your email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                />
-                            </div>
+              <div className="editprofile-inputs-grid">
+                <div className="editprofile-field">
+                  <label htmlFor="editprofile-name">
+                    Full Name <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="editprofile-name"
+                    name="name"
+                    type="text"
+                    maxLength={20}
+                    placeholder="Enter your full name"
+                    value={formData.name}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.name)}
+                  />
+                  {fieldErrors.name && (
+                    <span className="editprofile-inline-error">{fieldErrors.name}</span>
+                  )}
+                </div>
 
-                            <div className="form-group">
-                                <label htmlFor="mobile">
-                                    Mobile Number
-                                </label>
-                                <input
-                                    id="mobile"
-                                    name="mobile"
-                                    type="tel"
-                                    maxLength="10"
-                                    placeholder="Enter your mobile number"
-                                    value={formData.mobile}
-                                    onChange={handleChange}
-                                />
-                            </div>
-                        </div>
-                    </div>
+                <div className="editprofile-field">
+                  <label htmlFor="editprofile-email">
+                    Email Address <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="editprofile-email"
+                    name="email"
+                    type="email"
+                    placeholder="Enter your registered email"
+                    value={formData.email}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                  />
+                  {fieldErrors.email && (
+                    <span className="editprofile-inline-error">{fieldErrors.email}</span>
+                  )}
+                </div>
 
-                    {/* ACTIONS */}
-                    <div className="form-actions">
-                        <button
-                            type="button"
-                            className="cancel-btn"
-                            onClick={() => navigate("/student/profile")}
-                        >
-                            Cancel
-                        </button>
+                <div className="editprofile-field editprofile-field-full">
+                  <label htmlFor="editprofile-mobile">
+                    Mobile Number <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="editprofile-mobile"
+                    name="mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="Enter 10-digit mobile number"
+                    value={formData.mobile}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.mobile)}
+                  />
+                  {fieldErrors.mobile && (
+                    <span className="editprofile-inline-error">{fieldErrors.mobile}</span>
+                  )}
+                </div>
+              </div>
 
-                        <button
-                            type="submit"
-                            className="save-profile-btn"
-                            disabled={saving}
-                        >
-                            {saving
-                                ? "Saving..."
-                                : "✓ Save Changes"}
-                        </button>
-                    </div>
-                </form>
+              <div className="editprofile-form-actions">
+                <button
+                  type="button"
+                  className="editprofile-btn editprofile-btn-cancel"
+                  onClick={() => navigate("/student/profile")}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
 
-            </main>
-        </div>
-    );
+                <button
+                  type="submit"
+                  className="editprofile-btn editprofile-btn-save"
+                  disabled={saving}
+                >
+                  <EditIcon name="check" />
+                  <span>{saving ? "Saving..." : "Save Changes"}</span>
+                </button>
+              </div>
+            </section>
+          </form>
+        )}
+
+        <footer className="editprofile-footer">
+          <span>© {new Date().getFullYear()} Hostel Management System</span>
+          <span>Student Portal</span>
+        </footer>
+      </main>
+    </div>
+  );
 };
 
 export default EditProfile;
