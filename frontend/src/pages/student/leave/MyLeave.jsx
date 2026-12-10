@@ -4,13 +4,74 @@ import StudentSidebar from "../../components/student/StudentSidebar";
 import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import {
   clearStudentSession,
-  formatPortalDate,
   getStoredStudent,
   getStudentToken
 } from "../../components/student/studentPortalUtils";
 import "./Leave.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const INDIA_TZ = "Asia/Kolkata";
+
+function LeaveIcon({ name }) {
+  const props = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "1.9",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true"
+  };
+
+  if (name === "plus") {
+    return (
+      <svg {...props}>
+        <line x1="12" y1="5" x2="12" y2="19" />
+        <line x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg {...props}>
+      <rect x="3" y="4" width="18" height="17" rx="2" />
+      <path d="M8 2v4" />
+      <path d="M16 2v4" />
+      <path d="M3 10h18" />
+      <path d="M8 15h5" />
+    </svg>
+  );
+}
+
+function formatLeaveDateIndia(value) {
+  if (!value) return "—";
+  const trimmed = String(value).trim();
+  const ymdOnly = trimmed.match(/^(\d{4}-\d{2}-\d{2})$/);
+  const parsed = ymdOnly
+    ? new Date(`${ymdOnly[1]}T00:00:00+05:30`)
+    : new Date(trimmed);
+
+  if (Number.isNaN(parsed.getTime())) {
+    return String(value);
+  }
+
+  return parsed.toLocaleDateString("en-GB", {
+    timeZone: INDIA_TZ,
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+}
+
+function getLeaveStatusClass(status) {
+  const key = String(status || "Pending")
+    .trim()
+    .toLowerCase();
+
+  if (key === "approved") return "status-approved";
+  if (key === "rejected") return "status-rejected";
+  return "status-pending";
+}
 
 const MyLeave = () => {
   const navigate = useNavigate();
@@ -40,6 +101,11 @@ const MyLeave = () => {
         return;
       }
 
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error(`Unexpected server response (HTTP ${res.status}).`);
+      }
+
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.message || "Failed to load leave requests.");
@@ -60,10 +126,6 @@ const MyLeave = () => {
     return () => clearTimeout(timer);
   }, [fetchLeaves]);
 
-  const approvedCount = leaves.filter((l) => l.status === "Approved").length;
-  const pendingCount = leaves.filter((l) => l.status === "Pending").length;
-  const rejectedCount = leaves.filter((l) => l.status === "Rejected").length;
-
   return (
     <div className="student-leave-page">
       <StudentSidebar
@@ -78,22 +140,16 @@ const MyLeave = () => {
           student={student}
         />
 
+        {/* PAGE HEADER */}
         <header className="student-leave-topbar">
-          <div>
+          <div className="student-leave-heading">
             <span className="student-leave-eyebrow">HOSTEL SERVICES</span>
             <h1>My Leave</h1>
             <p>View your submitted leave requests and apply for new leave.</p>
           </div>
-
-          <button
-            type="button"
-            className="student-leave-primary-btn"
-            onClick={() => navigate("/student/apply-leave")}
-          >
-            + Apply Leave
-          </button>
         </header>
 
+        {/* ERROR BANNER */}
         {error && (
           <div className="student-leave-error" role="alert">
             <span>{error}</span>
@@ -103,43 +159,68 @@ const MyLeave = () => {
           </div>
         )}
 
-        <section className="student-leave-stats">
-          <div className="student-leave-stat-card">
-            <span>TOTAL REQUESTS</span>
-            <strong>{error ? "—" : leaves.length}</strong>
-          </div>
-          <div className="student-leave-stat-card">
-            <span>APPROVED</span>
-            <strong>{error ? "—" : approvedCount}</strong>
-          </div>
-          <div className="student-leave-stat-card">
-            <span>PENDING</span>
-            <strong>{error ? "—" : pendingCount}</strong>
-          </div>
-          <div className="student-leave-stat-card">
-            <span>REJECTED</span>
-            <strong>{error ? "—" : rejectedCount}</strong>
-          </div>
-        </section>
+        {/* MY LEAVES TABLE CONTAINER */}
+        <section className="student-leave-panel leave-table-card">
+          <div className="leave-card-head">
+            <div className="leave-card-heading">
+              <span className="leave-card-eyebrow">LEAVE MANAGEMENT</span>
+              <h2>My Leaves</h2>
+              <p>Track your submitted leave requests and approval status.</p>
+            </div>
 
-        <section className="student-leave-panel">
+            <button
+              type="button"
+              className="student-leave-primary-btn leave-apply-btn"
+              onClick={() => navigate("/student/apply-leave")}
+            >
+              <LeaveIcon name="plus" />
+              <span>Apply Leave</span>
+            </button>
+          </div>
+
           {loading ? (
-            <div className="student-leave-empty">Loading leave requests...</div>
-          ) : leaves.length === 0 ? (
+            <div
+              className="leave-skeleton-wrap"
+              aria-label="Loading leave requests"
+            >
+              <div className="leave-skeleton-thead" />
+              {[1, 2, 3].map((row) => (
+                <div key={row} className="leave-skeleton-row">
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                  <span />
+                  <span className="sk-pill" />
+                </div>
+              ))}
+            </div>
+          ) : error && leaves.length === 0 ? (
             <div className="student-leave-empty">
-              <h3>No Leave Requests Found</h3>
-              <p>You have not submitted any hostel leave requests yet.</p>
+              <div className="leave-empty-icon tone-error">
+                <LeaveIcon name="calendar" />
+              </div>
+              <h3>Unable to Load Leave Requests</h3>
+              <p>Please check your connection and try again.</p>
               <button
                 type="button"
                 className="student-leave-primary-btn"
-                onClick={() => navigate("/student/apply-leave")}
+                onClick={fetchLeaves}
               >
-                Apply for Leave
+                Retry
               </button>
             </div>
+          ) : leaves.length === 0 ? (
+            <div className="student-leave-empty">
+              <div className="leave-empty-icon">
+                <LeaveIcon name="calendar" />
+              </div>
+              <h3>No Leave Requests Found</h3>
+              <p>You have not submitted any hostel leave requests yet.</p>
+            </div>
           ) : (
-            <div className="student-leave-table-wrap">
-              <table className="student-leave-table">
+            <div className="leave-table-wrapper">
+              <table className="leave-table">
                 <thead>
                   <tr>
                     <th>Request ID</th>
@@ -151,24 +232,38 @@ const MyLeave = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {leaves.map((item) => (
-                    <tr key={item.id}>
-                      <td>LV-{String(item.id).padStart(3, "0")}</td>
-                      <td>{formatPortalDate(item.from_date)}</td>
-                      <td>{formatPortalDate(item.to_date)}</td>
-                      <td>{item.reason || "—"}</td>
-                      <td>{formatPortalDate(item.created_at)}</td>
-                      <td>
-                        <span
-                          className={`student-leave-status status-${String(
-                            item.status || "Pending"
-                          ).toLowerCase()}`}
-                        >
-                          {item.status || "Pending"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {leaves.map((item) => {
+                    const statusLabel = item.status || "Pending";
+
+                    return (
+                      <tr key={item.id}>
+                        <td className="leave-request-id">
+                          LV-{String(item.id).padStart(3, "0")}
+                        </td>
+                        <td className="leave-nowrap">
+                          {formatLeaveDateIndia(item.from_date)}
+                        </td>
+                        <td className="leave-nowrap">
+                          {formatLeaveDateIndia(item.to_date)}
+                        </td>
+                        <td className="leave-reason-cell">
+                          {item.reason || "—"}
+                        </td>
+                        <td className="leave-nowrap">
+                          {formatLeaveDateIndia(item.created_at)}
+                        </td>
+                        <td className="leave-nowrap">
+                          <span
+                            className={`student-leave-status ${getLeaveStatusClass(
+                              statusLabel
+                            )}`}
+                          >
+                            {statusLabel}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
