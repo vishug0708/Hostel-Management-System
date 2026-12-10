@@ -3,12 +3,19 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 
+const authMiddleware = require("../middleware/authMiddleware");
+
 const {
     getStudentProfile,
     updateStudentProfile,
     getStudentDashboard,
     getStudentRoom,
     getStudentLeaves,
+    createStudentLeave,
+    getStudentNotifications,
+    getStudentNotificationsUnreadCount,
+    markStudentNotificationRead,
+    markAllStudentNotificationsRead,
     getStudentAttendance
 } = require("../controllers/studentController");
 
@@ -73,11 +80,18 @@ const upload = multer({
 });
 
 // ===============================
-// STUDENT DASHBOARD
+// STUDENT DASHBOARD (AUTHENTICATED)
 // ===============================
 
 router.get(
+    "/dashboard",
+    authMiddleware,
+    getStudentDashboard
+);
+
+router.get(
     "/dashboard/:id",
+    authMiddleware,
     getStudentDashboard
 );
 
@@ -114,8 +128,49 @@ router.get(
 // ===============================
 
 router.get(
-    "/leaves/:id",
+    "/leaves",
+    authMiddleware,
     getStudentLeaves
+);
+
+router.post(
+    "/leaves",
+    authMiddleware,
+    createStudentLeave
+);
+
+router.get(
+    "/leaves/:id",
+    authMiddleware,
+    getStudentLeaves
+);
+
+// ===============================
+// STUDENT NOTIFICATIONS
+// ===============================
+
+router.get(
+    "/notifications/unread-count",
+    authMiddleware,
+    getStudentNotificationsUnreadCount
+);
+
+router.patch(
+    "/notifications/read-all",
+    authMiddleware,
+    markAllStudentNotificationsRead
+);
+
+router.patch(
+    "/notifications/:id/read",
+    authMiddleware,
+    markStudentNotificationRead
+);
+
+router.get(
+    "/notifications",
+    authMiddleware,
+    getStudentNotifications
 );
 
 // ===============================
