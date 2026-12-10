@@ -300,13 +300,6 @@ function Complaints() {
                     <div className="complaints-topbar-actions">
                         <button
                             type="button"
-                            className="complaints-new-btn"
-                            onClick={() => navigate("/student/complaints/new")}
-                        >
-                            + Raise New Complaint
-                        </button>
-                        <button
-                            type="button"
                             className="complaints-desktop-photo-btn"
                             onClick={() => navigate("/student/profile")}
                             aria-label="Open student profile"
@@ -342,12 +335,21 @@ function Complaints() {
                 ) : (
                     <section className="complaints-list-card">
                         <div className="complaints-card-head">
-                            <div>
+                            <div className="complaints-card-title-group">
                                 <span>COMPLAINT TRACKING</span>
                                 <h2>My Complaints</h2>
                             </div>
-                            <div className="complaints-count-badge">
-                                {complaints.length} {complaints.length === 1 ? "Complaint" : "Complaints"}
+                            <div className="complaints-card-actions">
+                                <div className="complaints-count-badge">
+                                    {complaints.length} {complaints.length === 1 ? "Complaint" : "Complaints"}
+                                </div>
+                                <button
+                                    type="button"
+                                    className="complaints-new-btn"
+                                    onClick={() => navigate("/student/complaints/new")}
+                                >
+                                    + Raise New Complaint
+                                </button>
                             </div>
                         </div>
 

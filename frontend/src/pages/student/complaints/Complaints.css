@@ -210,6 +210,19 @@
     gap: 14px;
     padding: 18px 22px;
     border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.complaints-card-title-group {
+    min-width: 0;
+}
+
+.complaints-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    max-width: 100%;
 }
 
 .complaints-card-head span {
@@ -519,6 +532,7 @@
         padding: 18px 16px 24px;
     }
 
+    .complaints-topbar-actions,
     .complaints-desktop-photo-btn {
         display: none;
     }
@@ -529,14 +543,6 @@
     .complaints-topbar {
         flex-direction: column;
         gap: 12px;
-    }
-
-    .complaints-topbar-actions {
-        width: 100%;
-    }
-
-    .complaints-new-btn {
-        width: 100%;
     }
 
     .complaints-card-head {
@@ -553,6 +559,30 @@
         flex-direction: column;
         gap: 6px;
         text-align: center;
+    }
+}
+
+@media (max-width: 639px) {
+    .complaints-card-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .complaints-card-actions {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .complaints-card-actions .complaints-new-btn {
+        flex: 1 1 180px;
+        max-width: 100%;
+        text-align: center;
+    }
+
+    .complaints-empty .complaints-new-btn {
+        width: 100%;
+        max-width: 280px;
     }
 }
 
