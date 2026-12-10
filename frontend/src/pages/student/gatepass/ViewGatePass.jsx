@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./ViewGatePass.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -19,51 +21,6 @@ const ViewGatePass = () => {
     const [loading, setLoading] = useState(!gatePass);
     const [error, setError] = useState("");
     const [menuOpen, setMenuOpen] = useState(false);
-
-    const sidebarRef = useRef(null);
-    const mobileMenuButtonRef = useRef(null);
-
-    useEffect(() => {
-        document.body.classList.toggle(
-            "viewgatepass-menu-open",
-            menuOpen
-        );
-
-        if (!menuOpen) {
-            return () => {
-                document.body.classList.remove("viewgatepass-menu-open");
-            };
-        }
-
-        const handleOutsidePointer = (event) => {
-            const sidebar = sidebarRef.current;
-            const menuButton = mobileMenuButtonRef.current;
-
-            if (
-                sidebar &&
-                !sidebar.contains(event.target) &&
-                menuButton &&
-                !menuButton.contains(event.target)
-            ) {
-                setMenuOpen(false);
-            }
-        };
-
-        document.addEventListener(
-            "pointerdown",
-            handleOutsidePointer,
-            true
-        );
-
-        return () => {
-            document.removeEventListener(
-                "pointerdown",
-                handleOutsidePointer,
-                true
-            );
-            document.body.classList.remove("viewgatepass-menu-open");
-        };
-    }, [menuOpen]);
 
     useEffect(() => {
         const loadStudentProfile = async () => {
@@ -152,11 +109,6 @@ const ViewGatePass = () => {
         loadGatePass();
     }, [gatePassId, navigate]);
 
-    const handleNavigation = (path) => {
-        setMenuOpen(false);
-        navigate(path);
-    };
-
     const handleLogout = () => {
         setMenuOpen(false);
         localStorage.removeItem("studentToken");
@@ -217,186 +169,21 @@ const ViewGatePass = () => {
 
     const renderLayoutShell = (content) => (
         <div className="viewgatepass-page">
-            {/* =========================
-                MOBILE HEADER
-            ========================= */}
-            <header className="viewgatepass-mobile-header">
-                <div className="viewgatepass-mobile-left">
-                    <button
-                        ref={mobileMenuButtonRef}
-                        type="button"
-                        className="viewgatepass-mobile-menu"
-                        onClick={() => setMenuOpen((open) => !open)}
-                        aria-label={
-                            menuOpen
-                                ? "Close student menu"
-                                : "Open student menu"
-                        }
-                    >
-                        ☰
-                    </button>
-
-                    <div className="viewgatepass-mobile-brand">
-                        <div className="viewgatepass-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="viewgatepass-mobile-photo"
-                    onClick={() => navigate("/student/profile")}
-                    aria-label="Open student profile"
-                >
-                    {profilePhoto ? (
-                        <img
-                            src={profilePhoto}
-                            alt="Student profile"
-                            onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                            }}
-                        />
-                    ) : (
-                        "👤"
-                    )}
-                </button>
-            </header>
-
-            {/* =========================
-                SIDEBAR
-            ========================= */}
-            <aside
-                ref={sidebarRef}
-                className={`viewgatepass-sidebar ${menuOpen ? "mobile-open" : ""}`}
-            >
-                <div className="viewgatepass-sidebar-brand">
-                    <div className="viewgatepass-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Student Portal</span>
-                    </div>
-                </div>
-
-                <nav className="viewgatepass-sidebar-nav">
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/dashboard")}
-                    >
-                        <span>📊</span>
-                        Dashboard
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/profile")}
-                    >
-                        <span>👤</span>
-                        My Profile
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/room")}
-                    >
-                        <span>🛏️</span>
-                        My Room
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/leave")}
-                    >
-                        <span>📄</span>
-                        My Leave
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/leave/apply")}
-                    >
-                        <span>➕</span>
-                        Apply Leave
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item active"
-                        onClick={() => handleNavigation("/student/gatepass")}
-                    >
-                        <span>🎫</span>
-                        Gate Pass
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/complaints")}
-                    >
-                        <span>🛠️</span>
-                        Complaints
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/fees")}
-                    >
-                        <span>💰</span>
-                        My Fees
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/notifications")}
-                    >
-                        <span>🔔</span>
-                        Notifications
-                    </button>
-
-                    <button
-                        type="button"
-                        className="viewgatepass-nav-item"
-                        onClick={() => handleNavigation("/student/cricketbox")}
-                    >
-                        <span>🏏</span>
-                        Cricket Box
-                    </button>
-                </nav>
-
-                <button
-                    type="button"
-                    className="viewgatepass-logout"
-                    onClick={handleLogout}
-                >
-                    <span>🚪</span>
-                    Logout
-                </button>
-            </aside>
-
-            {/* =========================
-                MOBILE OVERLAY
-            ========================= */}
-            {menuOpen && (
-                <div
-                    className="viewgatepass-mobile-overlay"
-                    onPointerDown={() => setMenuOpen(false)}
-                    onClick={() => setMenuOpen(false)}
-                />
-            )}
+            <StudentSidebar
+                mobileOpen={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                onLogout={handleLogout}
+            />
 
             {/* =========================
                 MAIN
             ========================= */}
             <main className="viewgatepass-main">
+                <StudentMobileHeader
+                    mobileOpen={menuOpen}
+                    onMenuClick={() => setMenuOpen((open) => !open)}
+                    student={student}
+                />
                 <header className="viewgatepass-topbar">
                     <div className="viewgatepass-heading">
                         <span className="viewgatepass-eyebrow">

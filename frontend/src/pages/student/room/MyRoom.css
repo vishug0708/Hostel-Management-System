@@ -349,25 +349,15 @@
     color: #71879d;
 }
 
-.myroom-mobile-header,
-.myroom-mobile-photo,
 .myroom-desktop-photo {
     box-sizing: border-box;
-}
-
-.myroom-mobile-header {
-    display: none;
-}
-
-.myroom-desktop-photo {
     position: absolute;
     top: 24px;
     right: 28px;
     z-index: 50;
 }
 
-.myroom-desktop-photo button,
-.myroom-mobile-photo {
+.myroom-desktop-photo button {
     width: 50px;
     height: 50px;
     padding: 0;
@@ -383,17 +373,12 @@
     box-shadow: 0 4px 14px rgba(15, 42, 60, 0.12);
 }
 
-.myroom-desktop-photo img,
-.myroom-mobile-photo img {
+.myroom-desktop-photo img {
     width: 100%;
     height: 100%;
     display: block;
     object-fit: cover;
     border-radius: 50%;
-}
-
-.myroom-mobile-photo {
-    display: none;
 }
 
 @media (max-width: 1100px) and (min-width: 1024px) {
@@ -442,95 +427,9 @@
         width: 100%;
         max-width: 100%;
         margin-left: 0;
-        padding: 92px 24px 32px;
+        padding: 18px 16px 32px;
         min-height: 100vh;
         overflow-x: hidden;
-    }
-
-    .myroom-mobile-header {
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        width: 100%;
-        height: 68px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 10px 16px;
-        background: #fff;
-        border-bottom: 1px solid #dbe6ee;
-        box-shadow: 0 3px 12px rgba(15, 42, 60, 0.08);
-        z-index: 3000;
-    }
-
-    .myroom-mobile-left {
-        min-width: 0;
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .myroom-mobile-menu {
-        width: 42px;
-        height: 42px;
-        flex: 0 0 42px;
-        padding: 0;
-        border: 0;
-        border-radius: 9px;
-        background: #0d8b84;
-        color: #fff;
-        font-size: 23px;
-        line-height: 1;
-        cursor: pointer;
-        position: relative;
-        z-index: 3001;
-    }
-
-    .myroom-mobile-brand {
-        min-width: 0;
-        flex: 1;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-    }
-
-    .myroom-mobile-brand-icon {
-        width: 38px;
-        height: 38px;
-        flex: 0 0 38px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 10px;
-        background: #0d8b84;
-        font-size: 20px;
-    }
-
-    .myroom-mobile-brand strong {
-        display: block;
-        color: #102a43;
-        font-size: 16px;
-        line-height: 1.1;
-    }
-
-    .myroom-mobile-brand span {
-        display: block;
-        margin-top: 2px;
-        color: #607d98;
-        font-size: 10px;
-    }
-
-    .myroom-mobile-photo {
-        width: 46px;
-        height: 46px;
-        flex: 0 0 46px;
-        margin-left: auto;
-        position: relative;
-        z-index: 3001;
-        display: flex;
     }
 
     .myroom-desktop-photo {
@@ -548,53 +447,10 @@
 
 @media (max-width: 767px) {
     .myroom-main {
-        padding: 84px 12px 24px;
+        padding: 18px 14px 24px;
     }
 
-    .myroom-mobile-header {
-        height: 64px;
-        padding: 8px 10px;
-        gap: 8px;
-    }
 
-    .myroom-mobile-left {
-        gap: 8px;
-    }
-
-    .myroom-mobile-menu {
-        width: 42px;
-        height: 42px;
-        flex-basis: 42px;
-    }
-
-    .myroom-mobile-brand {
-        gap: 8px;
-    }
-
-    .myroom-mobile-brand-icon {
-        width: 38px;
-        height: 38px;
-        flex-basis: 38px;
-    }
-
-    .myroom-mobile-brand strong,
-    .myroom-mobile-brand span {
-        white-space: nowrap;
-    }
-
-    .myroom-mobile-brand strong {
-        font-size: 16px;
-    }
-
-    .myroom-mobile-brand span {
-        font-size: 10px;
-    }
-
-    .myroom-mobile-photo {
-        width: 44px;
-        height: 44px;
-        flex-basis: 44px;
-    }
 
     .myroom-header {
         width: 100%;
@@ -709,40 +565,10 @@
 
 @media (max-width: 480px) {
     .myroom-main {
-        padding: 82px 10px 20px;
+        padding: 16px 12px 20px;
     }
 
-    .myroom-mobile-header {
-        height: 62px;
-        padding: 8px 10px;
-    }
 
-    .myroom-mobile-menu {
-        width: 40px;
-        height: 40px;
-        flex-basis: 40px;
-    }
-
-    .myroom-mobile-brand-icon {
-        width: 36px;
-        height: 36px;
-        flex-basis: 36px;
-        font-size: 18px;
-    }
-
-    .myroom-mobile-brand strong {
-        font-size: 14px;
-    }
-
-    .myroom-mobile-brand span {
-        font-size: 9px;
-    }
-
-    .myroom-mobile-photo {
-        width: 42px;
-        height: 42px;
-        flex-basis: 42px;
-    }
 
     .myroom-header h1 {
         font-size: 27px;
@@ -773,194 +599,5 @@
 
     .myroom-detail-row {
         font-size: 11px;
-    }
-}
-
-/* =========================================
-   MYROOM SIDEBAR & COMMON LAYOUT STYLES
-   ========================================= */
-
-.myroom-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1100;
-    width: 255px;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    padding: 22px 15px;
-    background: #0f172a;
-    color: #ffffff;
-    overflow-y: auto;
-}
-
-.myroom-sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 5px 10px 25px;
-    border-bottom: 1px solid #1e293b;
-}
-
-.myroom-brand-icon {
-    width: 43px;
-    height: 43px;
-    flex: 0 0 43px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 11px;
-    background: #0f766e;
-    font-size: 21px;
-}
-
-.myroom-sidebar-brand strong {
-    display: block;
-    color: #ffffff;
-    font-size: 17px;
-}
-
-.myroom-sidebar-brand span {
-    display: block;
-    margin-top: 3px;
-    color: #94a3b8;
-    font-size: 11px;
-}
-
-.myroom-sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-top: 25px;
-}
-
-.myroom-nav-item {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 12px 13px;
-    border: none;
-    border-radius: 9px;
-    background: transparent;
-    color: #94a3b8;
-    text-align: left;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease;
-}
-
-.myroom-nav-item:hover,
-.myroom-nav-item.active {
-    background: #134e4a;
-    color: #ffffff;
-}
-
-.myroom-nav-item span:first-child {
-    width: 20px;
-    min-width: 20px;
-    text-align: center;
-}
-
-.myroom-logout {
-    margin-top: auto;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 12px 13px;
-    border: 1px solid #334155;
-    border-radius: 9px;
-    background: transparent;
-    color: #fca5a5;
-    cursor: pointer;
-    font-size: 13px;
-}
-
-.myroom-logout:hover {
-    background: #7f1d1d;
-    color: #ffffff;
-}
-
-.myroom-desktop-photo {
-    position: absolute;
-    top: 24px;
-    right: 28px;
-    z-index: 50;
-}
-
-.myroom-desktop-photo button,
-.myroom-mobile-photo {
-    width: 46px !important;
-    height: 46px !important;
-    min-width: 46px !important;
-    min-height: 46px !important;
-    max-width: 46px !important;
-    max-height: 46px !important;
-    padding: 0;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid #dbe6ee;
-    border-radius: 50%;
-    background: #ffffff;
-    color: #102a43;
-    cursor: pointer;
-    box-shadow: 0 4px 14px rgba(15, 42, 60, 0.12);
-}
-
-.myroom-desktop-photo img,
-.myroom-mobile-photo img {
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    display: block;
-    object-fit: cover;
-    border-radius: 50%;
-}
-
-.myroom-mobile-overlay {
-    display: none;
-}
-
-@media (max-width: 800px) {
-    body.myroom-menu-open {
-        overflow: hidden;
-    }
-
-    .myroom-sidebar {
-        width: 275px;
-        max-width: 86vw;
-        transform: translateX(-105%);
-        box-shadow: 12px 0 35px rgba(0,0,0,0.22);
-        z-index: 1400;
-        transition: transform 0.3s ease;
-    }
-
-    .myroom-sidebar.mobile-open {
-        transform: translateX(0);
-    }
-
-    .myroom-main {
-        width: 100% !important;
-        margin-left: 0 !important;
-        position: relative;
-    }
-
-    .myroom-desktop-photo {
-        display: none;
-    }
-
-    .myroom-mobile-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 1300;
-        display: block;
-        background: rgba(2, 12, 27, 0.48);
-        cursor: pointer;
     }
 }

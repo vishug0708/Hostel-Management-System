@@ -1,0 +1,143 @@
+.student-mobile-header,
+.student-mobile-header * {
+    box-sizing: border-box;
+}
+
+.student-mobile-header {
+    display: none;
+}
+
+.student-mobile-header-spacer {
+    display: none;
+}
+
+@media (max-width: 1023px) {
+    .student-mobile-header {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 64px;
+        padding: 0 14px;
+        display: grid;
+        grid-template-columns: 44px 1fr 44px;
+        align-items: center;
+        gap: 10px;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+        font-family: Arial, Helvetica, sans-serif;
+        z-index: 1200;
+    }
+
+    .student-mobile-header-spacer {
+        display: block;
+        width: 100%;
+        height: 64px;
+        flex-shrink: 0;
+    }
+
+    .student-mobile-menu-btn {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: 10px;
+        background: #0f766e;
+        color: #ffffff;
+        cursor: pointer;
+        justify-self: start;
+        transition: background-color 0.18s ease;
+    }
+
+    .student-mobile-menu-btn:hover {
+        background: #115e59;
+    }
+
+    .student-mobile-menu-btn svg {
+        width: 21px;
+        height: 21px;
+    }
+
+    .student-mobile-brand {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        margin: 0 auto;
+        padding: 0;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        min-width: 0;
+        text-align: left;
+    }
+
+    .student-mobile-brand-icon {
+        width: 36px;
+        height: 36px;
+        flex: 0 0 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 9px;
+        background: #0f766e;
+        color: #ffffff;
+    }
+
+    .student-mobile-brand-icon svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .student-mobile-brand-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .student-mobile-brand-text strong {
+        display: block;
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.15;
+    }
+
+    .student-mobile-brand-text span {
+        display: block;
+        color: #64748b;
+        font-size: 11px;
+        line-height: 1.15;
+    }
+
+    .student-mobile-avatar-btn {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        border: 2px solid #cbd5e1;
+        border-radius: 50%;
+        background: #f1f5f9;
+        color: #0f766e;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        justify-self: end;
+    }
+
+    .student-mobile-avatar-btn img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+        object-position: center;
+    }
+}

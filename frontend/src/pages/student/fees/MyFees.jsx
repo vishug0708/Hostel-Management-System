@@ -1,13 +1,13 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./MyFees.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function MyFees() {
     const navigate = useNavigate();
-    const sidebarRef = useRef(null);
-    const mobileMenuButtonRef = useRef(null);
 
     const [student, setStudent] = useState(null);
     const [invoices, setInvoices] = useState([]);
@@ -48,24 +48,6 @@ function MyFees() {
 
         fetchMyFees();
     }, []);
-
-    // Close mobile menu on outside click
-    useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (
-                menuOpen &&
-                sidebarRef.current &&
-                !sidebarRef.current.contains(event.target) &&
-                mobileMenuButtonRef.current &&
-                !mobileMenuButtonRef.current.contains(event.target)
-            ) {
-                setMenuOpen(false);
-            }
-        };
-
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, [menuOpen]);
 
     const fetchMyFees = async () => {
         const token = localStorage.getItem("studentToken");
@@ -108,11 +90,6 @@ function MyFees() {
         } finally {
             setLoading(false);
         }
-    };
-
-    const handleNavigation = (path) => {
-        setMenuOpen(false);
-        navigate(path);
     };
 
     const handleLogout = () => {
@@ -332,91 +309,19 @@ function MyFees() {
 
     return (
         <div className="myfees-page">
-
-            {/* MOBILE TOP HEADER */}
-            <header className="myfees-mobile-header">
-                <div className="myfees-mobile-left">
-                    <button
-                        ref={mobileMenuButtonRef}
-                        type="button"
-                        className="myfees-mobile-menu"
-                        onClick={() => setMenuOpen((open) => !open)}
-                        aria-label="Toggle student menu"
-                    >
-                        ☰
-                    </button>
-                    <div className="myfees-mobile-brand">
-                        <div className="myfees-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="myfees-mobile-photo"
-                    onClick={() => navigate("/student/profile")}
-                    aria-label="Open student profile"
-                >
-                    {profilePhoto ? (
-                        <img
-                            src={profilePhoto}
-                            alt="Student profile"
-                            onError={(e) => { e.currentTarget.style.display = "none"; }}
-                        />
-                    ) : (
-                        "👤"
-                    )}
-                </button>
-            </header>
-
-            {/* DESKTOP & MOBILE SIDEBAR */}
-            <aside ref={sidebarRef} className={`myfees-sidebar ${menuOpen ? "mobile-open" : ""}`}>
-                <div className="myfees-sidebar-brand">
-                    <div className="myfees-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Student Portal</span>
-                    </div>
-                </div>
-
-                <nav className="myfees-sidebar-nav">
-                    <button type="button" className="myfees-nav-item" onClick={() => handleNavigation("/student/dashboard")}>
-                        <span>📊</span> Dashboard
-                    </button>
-                    <button type="button" className="myfees-nav-item" onClick={() => handleNavigation("/student/profile")}>
-                        <span>👤</span> My Profile
-                    </button>
-                    <button type="button" className="myfees-nav-item" onClick={() => handleNavigation("/student/room")}>
-                        <span>🛏️</span> My Room
-                    </button>
-                    <button type="button" className="myfees-nav-item" onClick={() => handleNavigation("/student/gatepass")}>
-                        <span>🎫</span> Gate Pass
-                    </button>
-                    <button type="button" className="myfees-nav-item" onClick={() => handleNavigation("/student/complaints")}>
-                        <span>🛠️</span> Complaints
-                    </button>
-                    <button type="button" className="myfees-nav-item active" onClick={() => handleNavigation("/student/fees")}>
-                        <span>💰</span> My Fees
-                    </button>
-                </nav>
-
-                <div className="myfees-sidebar-footer">
-                    <button type="button" className="myfees-logout-btn" onClick={handleLogout}>
-                        <span>🚪</span> Logout
-                    </button>
-                </div>
-            </aside>
-
-            {/* BACKDROP FOR MOBILE SIDEBAR */}
-            {menuOpen && (
-                <div className="myfees-backdrop" onClick={() => setMenuOpen(false)} />
-            )}
+            <StudentSidebar
+                mobileOpen={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                onLogout={handleLogout}
+            />
 
             {/* MAIN CONTENT */}
             <main className="myfees-main">
+                <StudentMobileHeader
+                    mobileOpen={menuOpen}
+                    onMenuClick={() => setMenuOpen((open) => !open)}
+                    student={student}
+                />
 
                 {/* DESKTOP TOP BAR */}
                 <div className="myfees-desktop-topbar">

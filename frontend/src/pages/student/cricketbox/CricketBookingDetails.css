@@ -18,120 +18,6 @@
 }
 
 /* =========================
-   SIDEBAR (DESKTOP FIXED)
-   ========================= */
-
-.cricketbookingdetails-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1100;
-    width: 255px;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    padding: 22px 15px;
-    background: #0f172a;
-    color: #ffffff;
-    overflow-y: auto;
-    box-sizing: border-box;
-    transition: transform 0.25s ease;
-}
-
-.cricketbookingdetails-sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 5px 10px 25px;
-    border-bottom: 1px solid #1e293b;
-    box-sizing: border-box;
-}
-
-.cricketbookingdetails-brand-icon {
-    width: 43px;
-    height: 43px;
-    flex: 0 0 43px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 11px;
-    background: #0f766e;
-    font-size: 21px;
-}
-
-.cricketbookingdetails-sidebar-brand strong {
-    display: block;
-    color: #ffffff;
-    font-size: 17px;
-}
-
-.cricketbookingdetails-sidebar-brand span {
-    display: block;
-    margin-top: 3px;
-    color: #94a3b8;
-    font-size: 11px;
-}
-
-.cricketbookingdetails-sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-top: 25px;
-    box-sizing: border-box;
-}
-
-.cricketbookingdetails-nav-item {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 12px 13px;
-    border: none;
-    border-radius: 9px;
-    background: transparent;
-    color: #94a3b8;
-    text-align: left;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease;
-    box-sizing: border-box;
-}
-
-.cricketbookingdetails-nav-item:hover,
-.cricketbookingdetails-nav-item.active {
-    background: #134e4a;
-    color: #ffffff;
-}
-
-.cricketbookingdetails-nav-item span:first-child {
-    width: 20px;
-    min-width: 20px;
-    text-align: center;
-}
-
-.cricketbookingdetails-logout {
-    margin-top: auto;
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 12px 13px;
-    border: 1px solid #334155;
-    border-radius: 9px;
-    background: transparent;
-    color: #fca5a5;
-    cursor: pointer;
-    font-size: 13px;
-    box-sizing: border-box;
-}
-
-.cricketbookingdetails-logout:hover {
-    background: #7f1d1d;
-    color: #ffffff;
-}
-
-/* =========================
    MAIN CONTENT WRAPPER
    ========================= */
 
@@ -225,8 +111,7 @@
     flex-shrink: 0;
 }
 
-.cricketbookingdetails-desktop-photo button,
-.cricketbookingdetails-mobile-photo {
+.cricketbookingdetails-desktop-photo button {
     width: 46px !important;
     height: 46px !important;
     min-width: 46px !important;
@@ -247,8 +132,7 @@
     line-height: 1;
 }
 
-.cricketbookingdetails-desktop-photo img,
-.cricketbookingdetails-mobile-photo img {
+.cricketbookingdetails-desktop-photo img img {
     width: 100% !important;
     height: 100% !important;
     max-width: 100% !important;
@@ -261,14 +145,6 @@
 /* =========================
    MOBILE HEADER & OVERLAY (HIDDEN ON DESKTOP)
    ========================= */
-
-.cricketbookingdetails-mobile-header {
-    display: none;
-}
-
-.cricketbookingdetails-mobile-overlay {
-    display: none;
-}
 
 /* =========================
    CONTENT & STATES
@@ -828,16 +704,7 @@
     }
 }
 
-@media (max-width: 800px) {
-    .cricketbookingdetails-sidebar {
-        transform: translateX(-100%);
-        width: 270px;
-        z-index: 1400;
-    }
-
-    .cricketbookingdetails-sidebar.mobile-open {
-        transform: translateX(0);
-    }
+@media (max-width: 1023px) {
 
     .cricketbookingdetails-main {
         width: 100%;
@@ -848,95 +715,6 @@
 
     .cricketbookingdetails-desktop-photo {
         display: none !important;
-    }
-
-    .cricketbookingdetails-mobile-header {
-        position: sticky;
-        top: 0;
-        z-index: 1200;
-        width: 100%;
-        min-height: 68px;
-        display: flex !important;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        box-sizing: border-box;
-        padding: 10px 14px;
-        background: #ffffff;
-        border-bottom: 1px solid #dbe6ee;
-        box-shadow: 0 3px 12px rgba(15, 42, 60, 0.08);
-    }
-
-    .cricketbookingdetails-mobile-left {
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 11px;
-    }
-
-    .cricketbookingdetails-mobile-menu {
-        width: 42px;
-        height: 42px;
-        flex: 0 0 42px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        border: 0;
-        border-radius: 9px;
-        background: #0f766e;
-        color: #ffffff;
-        font-size: 23px;
-        line-height: 1;
-        cursor: pointer;
-    }
-
-    .cricketbookingdetails-mobile-brand {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        min-width: 0;
-    }
-
-    .cricketbookingdetails-mobile-brand-icon {
-        width: 38px;
-        height: 38px;
-        flex: 0 0 38px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 10px;
-        background: #0f766e;
-        font-size: 20px;
-    }
-
-    .cricketbookingdetails-mobile-brand strong {
-        display: block;
-        color: #102a43;
-        font-size: 16px;
-        line-height: 1.1;
-    }
-
-    .cricketbookingdetails-mobile-brand span {
-        display: block;
-        margin-top: 2px;
-        color: #607d98;
-        font-size: 10px;
-    }
-
-    .cricketbookingdetails-mobile-photo {
-        width: 46px;
-        height: 46px;
-        flex: 0 0 46px;
-    }
-
-    .cricketbookingdetails-mobile-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 1300;
-        display: block !important;
-        background: rgba(2, 12, 27, 0.48);
-        cursor: pointer;
     }
 
     .cricketbookingdetails-topbar {
@@ -977,26 +755,6 @@
 }
 
 @media (max-width: 480px) {
-    .cricketbookingdetails-mobile-header {
-        min-height: 62px;
-        padding: 8px 10px;
-    }
-
-    .cricketbookingdetails-mobile-menu {
-        width: 40px;
-        height: 40px;
-        flex-basis: 40px;
-    }
-
-    .cricketbookingdetails-mobile-photo {
-        width: 42px;
-        height: 42px;
-        flex-basis: 42px;
-    }
-
-    .cricketbookingdetails-mobile-brand strong {
-        font-size: 15px;
-    }
 
     .cricketbookingdetails-heading h1 {
         font-size: 23px;

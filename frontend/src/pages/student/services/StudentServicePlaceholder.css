@@ -1,0 +1,130 @@
+.student-service-page,
+.student-service-page * {
+    box-sizing: border-box;
+}
+
+.student-service-page {
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow-x: hidden;
+}
+
+.student-service-main {
+    width: calc(100% - 255px);
+    min-width: 0;
+    min-height: 100vh;
+    margin-left: 255px;
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.student-service-eyebrow {
+    display: block;
+    color: #0f766e;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+}
+
+.student-service-topbar h1 {
+    margin: 4px 0 4px;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.student-service-topbar p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.student-service-card {
+    max-width: 720px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.student-service-badge {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.student-service-card h2 {
+    margin: 14px 0 10px;
+    color: #0f172a;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.student-service-card p {
+    margin: 0 0 22px;
+    color: #475569;
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+
+.student-service-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.student-service-primary-btn {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 10px;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.student-service-secondary-btn {
+    padding: 10px 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.student-service-footer {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: #64748b;
+    font-size: 12.5px;
+}
+
+@media (max-width: 1023px) {
+    .student-service-page {
+        display: block;
+    }
+
+    .student-service-main {
+        width: 100%;
+        margin-left: 0;
+        padding: 18px 16px 24px;
+    }
+}

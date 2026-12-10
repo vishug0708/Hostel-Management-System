@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./CricketBox.css";
 
 const API_URL =
@@ -36,28 +38,6 @@ function CricketBox() {
     const navigate = useNavigate();
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const sidebarRef = useRef(null);
-    const mobileMenuButtonRef = useRef(null);
-
-    useEffect(() => {
-        document.body.classList.toggle("cricketbox-menu-open", sidebarOpen);
-        return () => {
-            document.body.classList.remove("cricketbox-menu-open");
-        };
-    }, [sidebarOpen]);
-
-    useEffect(() => {
-        if (!sidebarOpen) return;
-        const handleOutsidePointer = (event) => {
-            const sidebar = sidebarRef.current;
-            const menuBtn = mobileMenuButtonRef.current;
-            if (sidebar && !sidebar.contains(event.target) && menuBtn && !menuBtn.contains(event.target)) {
-                setSidebarOpen(false);
-            }
-        };
-        document.addEventListener("pointerdown", handleOutsidePointer, true);
-        return () => document.removeEventListener("pointerdown", handleOutsidePointer, true);
-    }, [sidebarOpen]);
     const student = getStudent();
     const studentPhoto = getPhotoUrl(
         student.photo ||
@@ -145,129 +125,21 @@ function CricketBox() {
         navigate("/student/cricket-box/bookings");
     };
 
-    const goTo = (path) => {
-        setSidebarOpen(false);
-        navigate(path);
-    };
-
     return (
         <div className="cricketbox-page">
-            {/* MOBILE HEADER */}
-            <header className="cricketbox-mobile-header">
-                <div className="cricketbox-mobile-left">
-                    <button
-                        ref={mobileMenuButtonRef}
-                        type="button"
-                        className="cricketbox-mobile-menu"
-                        onClick={() => setSidebarOpen((prev) => !prev)}
-                        aria-label={sidebarOpen ? "Close student menu" : "Open student menu"}
-                    >
-                        ☰
-                    </button>
-                    <div className="cricketbox-mobile-brand">
-                        <div className="cricketbox-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="cricketbox-mobile-photo"
-                    onClick={() => navigate("/student/profile")}
-                    aria-label="Open student profile"
-                >
-                    {studentPhoto ? (
-                        <img
-                            src={studentPhoto}
-                            alt="Student profile"
-                            onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                            }}
-                        />
-                    ) : (
-                        "👤"
-                    )}
-                </button>
-            </header>
-
-            {/* SIDEBAR */}
-            <aside
-                ref={sidebarRef}
-                className={`cricketbox-sidebar ${
-                    sidebarOpen ? "mobile-open" : ""
-                }`}
-            >
-                <div className="cricketbox-sidebar-brand">
-                    <div className="cricketbox-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Student Portal</span>
-                    </div>
-                </div>
-
-                <nav className="cricketbox-sidebar-nav">
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/dashboard")}>
-                        <span>📊</span>
-                        <span>Dashboard</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/profile")}>
-                        <span>👤</span>
-                        <span>My Profile</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/room")}>
-                        <span>🛏️</span>
-                        <span>My Room</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/leave")}>
-                        <span>📄</span>
-                        <span>My Leave</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/leave/apply")}>
-                        <span>➕</span>
-                        <span>Apply Leave</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/gatepass")}>
-                        <span>🎫</span>
-                        <span>Gate Pass</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/complaints")}>
-                        <span>🛠️</span>
-                        <span>Complaints</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/fees")}>
-                        <span>💰</span>
-                        <span>My Fees</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item" onClick={() => goTo("/student/notifications")}>
-                        <span>🔔</span>
-                        <span>Notifications</span>
-                    </button>
-                    <button type="button" className="cricketbox-nav-item active" onClick={() => goTo("/student/cricketbox")}>
-                        <span>🏏</span>
-                        <span>Cricket Box</span>
-                    </button>
-                </nav>
-
-                <button type="button" className="cricketbox-logout" onClick={handleLogout}>
-                    <span>🚪</span>
-                    <span>Logout</span>
-                </button>
-            </aside>
-
-            {/* MOBILE OVERLAY */}
-            {sidebarOpen && (
-                <div
-                    className="cricketbox-mobile-overlay"
-                    onPointerDown={() => setSidebarOpen(false)}
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
+            <StudentSidebar
+                mobileOpen={sidebarOpen}
+                onClose={() => setSidebarOpen(false)}
+                onLogout={handleLogout}
+            />
 
             {/* MAIN */}
             <main className="cricketbox-main">
+                <StudentMobileHeader
+                    mobileOpen={sidebarOpen}
+                    onMenuClick={() => setSidebarOpen((prev) => !prev)}
+                    student={student}
+                />
                 <header className="cricketbox-topbar">
                     <div className="cricketbox-heading">
                         <span className="cricketbox-eyebrow">CRICKET FACILITIES</span>

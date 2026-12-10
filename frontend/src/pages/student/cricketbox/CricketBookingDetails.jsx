@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
+import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./CricketBookingDetails.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -33,28 +35,6 @@ function CricketBookingDetails() {
     const { id } = useParams();
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const sidebarRef = useRef(null);
-    const mobileMenuButtonRef = useRef(null);
-
-    useEffect(() => {
-        document.body.classList.toggle("cricketbookingdetails-menu-open", sidebarOpen);
-        return () => {
-            document.body.classList.remove("cricketbookingdetails-menu-open");
-        };
-    }, [sidebarOpen]);
-
-    useEffect(() => {
-        if (!sidebarOpen) return;
-        const handleOutsidePointer = (event) => {
-            const sidebar = sidebarRef.current;
-            const menuBtn = mobileMenuButtonRef.current;
-            if (sidebar && !sidebar.contains(event.target) && menuBtn && !menuBtn.contains(event.target)) {
-                setSidebarOpen(false);
-            }
-        };
-        document.addEventListener("pointerdown", handleOutsidePointer, true);
-        return () => document.removeEventListener("pointerdown", handleOutsidePointer, true);
-    }, [sidebarOpen]);
     const [booking, setBooking] = useState(null);
     const [players, setPlayers] = useState([]);
     const [qr, setQr] = useState(null);
@@ -352,11 +332,6 @@ function CricketBookingDetails() {
         navigate("/student/login");
     };
 
-    const goTo = (path) => {
-        setSidebarOpen(false);
-        navigate(path);
-    };
-
     const formatDate = (date) => {
         if (!date) return "-";
 
@@ -422,122 +397,19 @@ function CricketBookingDetails() {
 
     return (
         <div className="cricketbookingdetails-page">
-            {/* MOBILE HEADER */}
-            <header className="cricketbookingdetails-mobile-header">
-                <div className="cricketbookingdetails-mobile-left">
-                    <button
-                        ref={mobileMenuButtonRef}
-                        type="button"
-                        className="cricketbookingdetails-mobile-menu"
-                        onClick={() => setSidebarOpen((prev) => !prev)}
-                        aria-label={sidebarOpen ? "Close student menu" : "Open student menu"}
-                    >
-                        ☰
-                    </button>
-                    <div className="cricketbookingdetails-mobile-brand">
-                        <div className="cricketbookingdetails-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="cricketbookingdetails-mobile-photo"
-                    onClick={() => navigate("/student/profile")}
-                    aria-label="Open student profile"
-                >
-                    {studentPhoto ? (
-                        <img
-                            src={studentPhoto}
-                            alt="Student profile"
-                            onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                            }}
-                        />
-                    ) : (
-                        "👤"
-                    )}
-                </button>
-            </header>
-
-            {/* SIDEBAR */}
-            <aside
-                ref={sidebarRef}
-                className={`cricketbookingdetails-sidebar ${
-                    sidebarOpen ? "mobile-open" : ""
-                }`}
-            >
-                <div className="cricketbookingdetails-sidebar-brand">
-                    <div className="cricketbookingdetails-brand-icon">🏠</div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Student Portal</span>
-                    </div>
-                </div>
-
-                <nav className="cricketbookingdetails-sidebar-nav">
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/dashboard")}>
-                        <span>📊</span>
-                        <span>Dashboard</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/profile")}>
-                        <span>👤</span>
-                        <span>My Profile</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/room")}>
-                        <span>🛏️</span>
-                        <span>My Room</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/leave")}>
-                        <span>📄</span>
-                        <span>My Leave</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/leave/apply")}>
-                        <span>➕</span>
-                        <span>Apply Leave</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/gatepass")}>
-                        <span>🎫</span>
-                        <span>Gate Pass</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/complaints")}>
-                        <span>🛠️</span>
-                        <span>Complaints</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/fees")}>
-                        <span>💰</span>
-                        <span>My Fees</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item" onClick={() => goTo("/student/notifications")}>
-                        <span>🔔</span>
-                        <span>Notifications</span>
-                    </button>
-                    <button type="button" className="cricketbookingdetails-nav-item active" onClick={() => goTo("/student/cricketbox")}>
-                        <span>🏏</span>
-                        <span>Cricket Box</span>
-                    </button>
-                </nav>
-
-                <button type="button" className="cricketbookingdetails-logout" onClick={handleLogout}>
-                    <span>🚪</span>
-                    <span>Logout</span>
-                </button>
-            </aside>
-
-            {/* MOBILE OVERLAY */}
-            {sidebarOpen && (
-                <div
-                    className="cricketbookingdetails-mobile-overlay"
-                    onPointerDown={() => setSidebarOpen(false)}
-                    onClick={() => setSidebarOpen(false)}
-                />
-            )}
+            <StudentSidebar
+                mobileOpen={sidebarOpen}
+                onClose={() => setSidebarOpen(false)}
+                onLogout={handleLogout}
+            />
 
             {/* MAIN */}
             <div className="cricketbookingdetails-main">
+                <StudentMobileHeader
+                    mobileOpen={sidebarOpen}
+                    onMenuClick={() => setSidebarOpen((prev) => !prev)}
+                    student={student}
+                />
                 <header className="cricketbookingdetails-topbar">
                     <div className="cricketbookingdetails-heading">
                         <span className="cricketbookingdetails-eyebrow">CRICKET FACILITIES</span>

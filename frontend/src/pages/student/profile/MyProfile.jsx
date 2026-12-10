@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./MyProfile.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -11,55 +13,6 @@ const MyProfile = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [menuOpen, setMenuOpen] = useState(false);
-
-    const sidebarRef = useRef(null);
-    const mobileMenuButtonRef = useRef(null);
-
-    useEffect(() => {
-        document.body.classList.toggle(
-            "myprofile-menu-open",
-            menuOpen
-        );
-
-        return () => {
-            document.body.classList.remove("myprofile-menu-open");
-        };
-    }, [menuOpen]);
-
-    useEffect(() => {
-        if (!menuOpen) {
-            return;
-        }
-
-        const handleOutsidePointer = (event) => {
-            const sidebar = sidebarRef.current;
-            const menuButton = mobileMenuButtonRef.current;
-
-            if (
-                sidebar &&
-                !sidebar.contains(event.target) &&
-                menuButton &&
-                !menuButton.contains(event.target)
-            ) {
-                setMenuOpen(false);
-            }
-        };
-
-        document.addEventListener(
-            "pointerdown",
-            handleOutsidePointer,
-            true
-        );
-
-        return () => {
-            document.removeEventListener(
-                "pointerdown",
-                handleOutsidePointer,
-                true
-            );
-            document.body.classList.remove("myprofile-menu-open");
-        };
-    }, [menuOpen]);
 
     const getStudentId = () => {
         const studentData = localStorage.getItem("student");
@@ -142,11 +95,6 @@ const MyProfile = () => {
         fetchProfile();
     }, []);
 
-    const handleNavigation = (path) => {
-        setMenuOpen(false);
-        navigate(path);
-    };
-
     const handleLogout = () => {
         setMenuOpen(false);
         localStorage.removeItem("studentId");
@@ -202,191 +150,21 @@ const MyProfile = () => {
     if (loading) {
         return (
             <div className="myprofile-page">
-
-                {/* =========================
-                    MOBILE HEADER
-                ========================= */}
-                <header className="myprofile-mobile-header">
-                    <div className="myprofile-mobile-left">
-                        <button
-                            ref={mobileMenuButtonRef}
-                            type="button"
-                            className="myprofile-mobile-menu"
-                            onClick={() => setMenuOpen((open) => !open)}
-                            aria-label={
-                                menuOpen
-                                    ? "Close student menu"
-                                    : "Open student menu"
-                            }
-                        >
-                            ☰
-                        </button>
-
-                        <div className="myprofile-mobile-brand">
-                            <div className="myprofile-mobile-brand-icon">
-                                🏠
-                            </div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Student Portal</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="myprofile-mobile-photo"
-                        onClick={() => navigate("/student/profile")}
-                        aria-label="Open student profile"
-                    >
-                        {profilePhoto ? (
-                            <img
-                                src={profilePhoto}
-                                alt="Student profile"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = "none";
-                                }}
-                            />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
-                </header>
-
-                {/* =========================
-                    SIDEBAR
-                ========================= */}
-                <aside
-                    ref={sidebarRef}
-                    className={`myprofile-sidebar ${menuOpen ? "mobile-open" : ""}`}
-                >
-                    <div className="myprofile-sidebar-brand">
-                        <div className="myprofile-brand-icon">
-                            🏠
-                        </div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-
-                    <nav className="myprofile-sidebar-nav">
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/dashboard")}
-                        >
-                            <span>📊</span>
-                            Dashboard
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item active"
-                            onClick={() => handleNavigation("/student/profile")}
-                        >
-                            <span>👤</span>
-                            My Profile
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/room")}
-                        >
-                            <span>🛏️</span>
-                            My Room
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/leave")}
-                        >
-                            <span>📄</span>
-                            My Leave
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/leave/apply")}
-                        >
-                            <span>➕</span>
-                            Apply Leave
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/gatepass")}
-                        >
-                            <span>🎫</span>
-                            Gate Pass
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/complaints")}
-                        >
-                            <span>🛠️</span>
-                            Complaints
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/fees")}
-                        >
-                            <span>💰</span>
-                            My Fees
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/notifications")}
-                        >
-                            <span>🔔</span>
-                            Notifications
-                        </button>
-
-                        <button
-                            type="button"
-                            className="myprofile-nav-item"
-                            onClick={() => handleNavigation("/student/cricketbox")}
-                        >
-                            <span>🏏</span>
-                            Cricket Box
-                        </button>
-                    </nav>
-
-                    <button
-                        type="button"
-                        className="myprofile-logout"
-                        onClick={handleLogout}
-                    >
-                        <span>🚪</span>
-                        Logout
-                    </button>
-                </aside>
-
-                {/* =========================
-                    MOBILE OVERLAY
-                ========================= */}
-                {menuOpen && (
-                    <div
-                        className="myprofile-mobile-overlay"
-                        onPointerDown={() => setMenuOpen(false)}
-                        onClick={() => setMenuOpen(false)}
-                    />
-                )}
+                <StudentSidebar
+                    mobileOpen={menuOpen}
+                    onClose={() => setMenuOpen(false)}
+                    onLogout={handleLogout}
+                />
 
                 {/* =========================
                     MAIN
                 ========================= */}
                 <main className="myprofile-main">
+                    <StudentMobileHeader
+                        mobileOpen={menuOpen}
+                        onMenuClick={() => setMenuOpen((open) => !open)}
+                        student={student}
+                    />
                     <div className="myprofile-desktop-photo">
                         <button
                             type="button"
@@ -419,191 +197,21 @@ const MyProfile = () => {
 
     return (
         <div className="myprofile-page">
-
-            {/* =========================
-                MOBILE HEADER
-            ========================= */}
-            <header className="myprofile-mobile-header">
-                <div className="myprofile-mobile-left">
-                    <button
-                        ref={mobileMenuButtonRef}
-                        type="button"
-                        className="myprofile-mobile-menu"
-                        onClick={() => setMenuOpen((open) => !open)}
-                        aria-label={
-                            menuOpen
-                                ? "Close student menu"
-                                : "Open student menu"
-                        }
-                    >
-                        ☰
-                    </button>
-
-                    <div className="myprofile-mobile-brand">
-                        <div className="myprofile-mobile-brand-icon">
-                            🏠
-                        </div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="myprofile-mobile-photo"
-                    onClick={() => navigate("/student/profile")}
-                    aria-label="Open student profile"
-                >
-                    {profilePhoto ? (
-                        <img
-                            src={profilePhoto}
-                            alt="Student profile"
-                            onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                            }}
-                        />
-                    ) : (
-                        "👤"
-                    )}
-                </button>
-            </header>
-
-            {/* =========================
-                SIDEBAR
-            ========================= */}
-            <aside
-                ref={sidebarRef}
-                className={`myprofile-sidebar ${menuOpen ? "mobile-open" : ""}`}
-            >
-                <div className="myprofile-sidebar-brand">
-                    <div className="myprofile-brand-icon">
-                        🏠
-                    </div>
-                    <div>
-                        <strong>Hostel</strong>
-                        <span>Student Portal</span>
-                    </div>
-                </div>
-
-                <nav className="myprofile-sidebar-nav">
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/dashboard")}
-                    >
-                        <span>📊</span>
-                        Dashboard
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item active"
-                        onClick={() => handleNavigation("/student/profile")}
-                    >
-                        <span>👤</span>
-                        My Profile
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/room")}
-                    >
-                        <span>🛏️</span>
-                        My Room
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/leave")}
-                    >
-                        <span>📄</span>
-                        My Leave
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/leave/apply")}
-                    >
-                        <span>➕</span>
-                        Apply Leave
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/gatepass")}
-                    >
-                        <span>🎫</span>
-                        Gate Pass
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/complaints")}
-                    >
-                        <span>🛠️</span>
-                        Complaints
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/fees")}
-                    >
-                        <span>💰</span>
-                        My Fees
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/notifications")}
-                    >
-                        <span>🔔</span>
-                        Notifications
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myprofile-nav-item"
-                        onClick={() => handleNavigation("/student/cricketbox")}
-                    >
-                        <span>🏏</span>
-                        Cricket Box
-                    </button>
-                </nav>
-
-                <button
-                    type="button"
-                    className="myprofile-logout"
-                    onClick={handleLogout}
-                >
-                    <span>🚪</span>
-                    Logout
-                </button>
-            </aside>
-
-            {/* =========================
-                MOBILE OVERLAY
-            ========================= */}
-            {menuOpen && (
-                <div
-                    className="myprofile-mobile-overlay"
-                    onPointerDown={() => setMenuOpen(false)}
-                    onClick={() => setMenuOpen(false)}
-                />
-            )}
+            <StudentSidebar
+                mobileOpen={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                onLogout={handleLogout}
+            />
 
             {/* =========================
                 MAIN
             ========================= */}
             <main className="myprofile-main">
+                <StudentMobileHeader
+                    mobileOpen={menuOpen}
+                    onMenuClick={() => setMenuOpen((open) => !open)}
+                    student={student}
+                />
 
                 {/* DESKTOP TOP-RIGHT PROFILE PHOTO */}
                 <div className="myprofile-desktop-photo">

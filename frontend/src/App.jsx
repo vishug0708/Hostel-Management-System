@@ -83,6 +83,11 @@ import ViewComplaint from "./pages/student/complaints/ViewComplaint";
 import MyFees from "./pages/student/fees/MyFees";
 import StudentAnnouncements from "./pages/student/announcements/Announcements";
 import StudentViewAnnouncement from "./pages/student/announcements/ViewAnnouncement";
+import StudentMyLeave from "./pages/student/leave/MyLeave";
+import StudentApplyLeave from "./pages/student/leave/ApplyLeave";
+import StudentNotifications from "./pages/student/notifications/Notifications";
+import StudentParentVisitor from "./pages/student/services/ParentVisitor";
+import StudentHostelCancellation from "./pages/student/services/HostelCancellation";
 
 // =====================================================
 // PARENT GATE PASS
@@ -312,6 +317,13 @@ function App() {
         <Route path="/student/fees" element={<MyFees />} />
         <Route path="/student/announcements" element={<StudentAnnouncements />} />
         <Route path="/student/announcements/view/:id" element={<StudentViewAnnouncement />} />
+        <Route path="/student/leaves" element={<StudentMyLeave />} />
+        <Route path="/student/leave" element={<StudentMyLeave />} />
+        <Route path="/student/apply-leave" element={<StudentApplyLeave />} />
+        <Route path="/student/leave/apply" element={<StudentApplyLeave />} />
+        <Route path="/student/notifications" element={<StudentNotifications />} />
+        <Route path="/student/parent-visitor" element={<StudentParentVisitor />} />
+        <Route path="/student/hostel-cancellation" element={<StudentHostelCancellation />} />
         <Route path="/student/gatepass" element={<MyGatePass />} />
 
         <Route path="/student/gatepass/apply" element={<ApplyGatePass />} />

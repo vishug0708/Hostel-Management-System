@@ -7,10 +7,6 @@
     box-sizing: border-box;
 }
 
-body.mygatepass-menu-open {
-    overflow: hidden;
-}
-
 .mygatepass-page {
     min-height: 100vh;
     width: 100%;
@@ -19,135 +15,6 @@ body.mygatepass-menu-open {
     font-family: Arial, Helvetica, sans-serif;
     position: relative;
     overflow-x: hidden;
-}
-
-/* =========================
-   SIDEBAR (DESKTOP FIXED)
-   ========================= */
-
-.mygatepass-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1100;
-    width: 255px;
-    height: 100vh;
-    display: flex;
-    flex-direction: column;
-    padding: 22px 15px;
-    background: #0f172a;
-    color: #ffffff;
-    overflow-y: auto;
-    box-sizing: border-box;
-    transition: transform 0.25s ease;
-}
-
-.mygatepass-sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 5px 10px 25px;
-    border-bottom: 1px solid #1e293b;
-    box-sizing: border-box;
-}
-
-.mygatepass-brand-icon {
-    width: 43px;
-    height: 43px;
-    flex: 0 0 43px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 11px;
-    background: #0f766e;
-    font-size: 21px;
-}
-
-.mygatepass-sidebar-brand strong {
-    display: block;
-    color: #ffffff;
-    font-size: 17px;
-}
-
-.mygatepass-sidebar-brand span {
-    display: block;
-    margin-top: 3px;
-    color: #94a3b8;
-    font-size: 11px;
-}
-
-.mygatepass-sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    margin-top: 25px;
-    box-sizing: border-box;
-}
-
-.mygatepass-nav-item {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 12px 13px;
-    border: none;
-    border-radius: 9px;
-    background: transparent;
-    color: #94a3b8;
-    text-align: left;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease;
-    box-sizing: border-box;
-}
-
-.mygatepass-nav-item span {
-    font-size: 17px;
-    width: 20px;
-    display: inline-flex;
-    justify-content: center;
-}
-
-.mygatepass-nav-item:hover {
-    background: #1e293b;
-    color: #ffffff;
-}
-
-.mygatepass-nav-item.active {
-    background: #134e4a;
-    color: #ffffff;
-    font-weight: 700;
-}
-
-.mygatepass-logout {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    margin-top: auto;
-    padding: 12px 13px;
-    border: none;
-    border-radius: 9px;
-    background: transparent;
-    color: #ef4444;
-    text-align: left;
-    font-size: 13px;
-    cursor: pointer;
-    transition: background 0.2s ease;
-    box-sizing: border-box;
-}
-
-.mygatepass-logout span {
-    font-size: 17px;
-    width: 20px;
-    display: inline-flex;
-    justify-content: center;
-}
-
-.mygatepass-logout:hover {
-    background: rgba(239, 68, 68, 0.1);
 }
 
 /* =========================
@@ -214,8 +81,7 @@ body.mygatepass-menu-open {
     flex-shrink: 0;
 }
 
-.mygatepass-desktop-photo button,
-.mygatepass-mobile-photo {
+.mygatepass-desktop-photo button {
     width: 46px !important;
     height: 46px !important;
     min-width: 46px !important;
@@ -236,8 +102,7 @@ body.mygatepass-menu-open {
     line-height: 1;
 }
 
-.mygatepass-desktop-photo img,
-.mygatepass-mobile-photo img {
+.mygatepass-desktop-photo img img {
     width: 100% !important;
     height: 100% !important;
     max-width: 100% !important;
@@ -250,14 +115,6 @@ body.mygatepass-menu-open {
 /* =========================
    MOBILE HEADER & OVERLAY (HIDDEN ON DESKTOP)
    ========================= */
-
-.mygatepass-mobile-header {
-    display: none;
-}
-
-.mygatepass-mobile-overlay {
-    display: none;
-}
 
 /* =========================
    ALERTS
@@ -501,16 +358,7 @@ body.mygatepass-menu-open {
    RESPONSIVE DESIGN (TABLET & MOBILE)
    ========================================================= */
 
-@media (max-width: 800px) {
-    .mygatepass-sidebar {
-        transform: translateX(-100%);
-        width: 275px;
-        z-index: 1400;
-    }
-
-    .mygatepass-sidebar.mobile-open {
-        transform: translateX(0);
-    }
+@media (max-width: 1023px) {
 
     .mygatepass-main {
         width: 100% !important;
@@ -521,95 +369,6 @@ body.mygatepass-menu-open {
 
     .mygatepass-desktop-photo {
         display: none !important;
-    }
-
-    .mygatepass-mobile-header {
-        position: sticky;
-        top: 0;
-        z-index: 1200;
-        width: 100%;
-        min-height: 68px;
-        display: flex !important;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        box-sizing: border-box;
-        padding: 10px 14px;
-        background: #ffffff;
-        border-bottom: 1px solid #dbe6ee;
-        box-shadow: 0 3px 12px rgba(15, 42, 60, 0.08);
-    }
-
-    .mygatepass-mobile-left {
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 11px;
-    }
-
-    .mygatepass-mobile-menu {
-        width: 42px;
-        height: 42px;
-        flex: 0 0 42px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0;
-        border: 0;
-        border-radius: 9px;
-        background: #0f766e;
-        color: #ffffff;
-        font-size: 23px;
-        line-height: 1;
-        cursor: pointer;
-    }
-
-    .mygatepass-mobile-brand {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        min-width: 0;
-    }
-
-    .mygatepass-mobile-brand-icon {
-        width: 38px;
-        height: 38px;
-        flex: 0 0 38px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 10px;
-        background: #0f766e;
-        font-size: 20px;
-    }
-
-    .mygatepass-mobile-brand strong {
-        display: block;
-        color: #102a43;
-        font-size: 16px;
-        line-height: 1.1;
-    }
-
-    .mygatepass-mobile-brand span {
-        display: block;
-        margin-top: 2px;
-        color: #607d98;
-        font-size: 10px;
-    }
-
-    .mygatepass-mobile-photo {
-        width: 46px;
-        height: 46px;
-        flex: 0 0 46px;
-    }
-
-    .mygatepass-mobile-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 1300;
-        display: block !important;
-        background: rgba(2, 12, 27, 0.48);
-        cursor: pointer;
     }
 
     .mygatepass-topbar {
@@ -649,26 +408,6 @@ body.mygatepass-menu-open {
 }
 
 @media (max-width: 480px) {
-    .mygatepass-mobile-header {
-        min-height: 62px;
-        padding: 8px 10px;
-    }
-
-    .mygatepass-mobile-menu {
-        width: 40px;
-        height: 40px;
-        flex-basis: 40px;
-    }
-
-    .mygatepass-mobile-photo {
-        width: 42px;
-        height: 42px;
-        flex-basis: 42px;
-    }
-
-    .mygatepass-mobile-brand strong {
-        font-size: 15px;
-    }
 
     .mygatepass-heading h1 {
         font-size: 22px;

@@ -1,5 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./MyRoom.css";
 
 const MyRoom = () => {
@@ -11,61 +13,6 @@ const MyRoom = () => {
     const [error, setError] = useState("");
 
     const [menuOpen, setMenuOpen] = useState(false);
-
-    const sidebarRef = useRef(null);
-    const mobileMenuButtonRef = useRef(null);
-
-    useEffect(() => {
-        document.body.classList.toggle(
-            "myroom-menu-open",
-            menuOpen
-        );
-
-        return () => {
-            document.body.classList.remove(
-                "myroom-menu-open"
-            );
-        };
-    }, [menuOpen]);
-
-    useEffect(() => {
-        if (!menuOpen) {
-            return;
-        }
-
-        const handleOutsidePointer = (event) => {
-            const sidebar = sidebarRef.current;
-            const menuButton = mobileMenuButtonRef.current;
-
-            if (
-                sidebar &&
-                !sidebar.contains(event.target) &&
-                menuButton &&
-                !menuButton.contains(event.target)
-            ) {
-                setMenuOpen(false);
-            }
-        };
-
-        document.addEventListener(
-            "pointerdown",
-            handleOutsidePointer,
-            true
-        );
-
-        return () => {
-            document.removeEventListener(
-                "pointerdown",
-                handleOutsidePointer,
-                true
-            );
-        };
-    }, [menuOpen]);
-
-    const handleNavigation = (path) => {
-        setMenuOpen(false);
-        navigate(path);
-    };
 
     const handleLogout = () => {
         setMenuOpen(false);
@@ -181,229 +128,18 @@ const MyRoom = () => {
 
     return (
         <div className="myroom-layout">
-
-            <header className="myroom-mobile-header">
-                <div className="myroom-mobile-left">
-                    <button
-                        ref={mobileMenuButtonRef}
-                        type="button"
-                        className="myroom-mobile-menu"
-                        onClick={() => setMenuOpen((open) => !open)}
-                        aria-label={
-                            menuOpen
-                                ? "Close student menu"
-                                : "Open student menu"
-                        }
-                    >
-                        ☰
-                    </button>
-
-                    <div className="myroom-mobile-brand">
-                        <div className="myroom-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Student Portal</span>
-                        </div>
-                    </div>
-                </div>
-
-                <button
-                    type="button"
-                    className="myroom-mobile-photo"
-                    onClick={() => navigate("/student/profile")}
-                    aria-label="Open student profile"
-                >
-                    {profilePhoto ? (
-                        <img
-                            src={profilePhoto}
-                            alt="Student profile"
-                            onError={(event) => {
-                                event.currentTarget.style.display = "none";
-                            }}
-                        />
-                    ) : (
-                        "👤"
-                    )}
-                </button>
-            </header>
-
-            <aside
-                ref={sidebarRef}
-                className={`myroom-sidebar ${
-                    menuOpen
-                        ? "mobile-open"
-                        : ""
-                }`}
-            >
-                <div className="myroom-sidebar-brand">
-                    <div className="myroom-brand-icon">
-                        🏠
-                    </div>
-                    <div>
-                        <strong>
-                            Hostel
-                        </strong>
-                        <span>
-                            Student Portal
-                        </span>
-                    </div>
-                </div>
-
-                <nav className="myroom-sidebar-nav">
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/dashboard"
-                            )
-                        }
-                    >
-                        <span>📊</span>
-                        Dashboard
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/profile"
-                            )
-                        }
-                    >
-                        <span>👤</span>
-                        My Profile
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item active"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/room"
-                            )
-                        }
-                    >
-                        <span>🛏️</span>
-                        My Room
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/leave"
-                            )
-                        }
-                    >
-                        <span>📄</span>
-                        My Leave
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/leave/apply"
-                            )
-                        }
-                    >
-                        <span>➕</span>
-                        Apply Leave
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/gatepass"
-                            )
-                        }
-                    >
-                        <span>🎫</span>
-                        Gate Pass
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/complaints"
-                            )
-                        }
-                    >
-                        <span>🛠️</span>
-                        Complaints
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/fees"
-                            )
-                        }
-                    >
-                        <span>💰</span>
-                        My Fees
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/notifications"
-                            )
-                        }
-                    >
-                        <span>🔔</span>
-                        Notifications
-                    </button>
-
-                    <button
-                        type="button"
-                        className="myroom-nav-item"
-                        onClick={() =>
-                            handleNavigation(
-                                "/student/cricketbox"
-                            )
-                        }
-                    >
-                        <span>🏏</span>
-                        Cricket Box
-                    </button>
-                </nav>
-
-                <button
-                    type="button"
-                    className="myroom-logout"
-                    onClick={handleLogout}
-                >
-                    <span>🚪</span>
-                    Logout
-                </button>
-            </aside>
-
-            {menuOpen && (
-                <div
-                    className="myroom-mobile-overlay"
-                    onPointerDown={() =>
-                        setMenuOpen(false)
-                    }
-                    onClick={() =>
-                        setMenuOpen(false)
-                    }
-                />
-            )}
+            <StudentSidebar
+                mobileOpen={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                onLogout={handleLogout}
+            />
 
             <main className="myroom-main">
+                <StudentMobileHeader
+                    mobileOpen={menuOpen}
+                    onMenuClick={() => setMenuOpen((open) => !open)}
+                    student={student}
+                />
                 <div className="myroom-desktop-photo">
                     <button
                         type="button"

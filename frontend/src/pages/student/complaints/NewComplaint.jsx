@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
+import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./NewComplaint.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -317,39 +318,11 @@ function NewComplaint() {
             />
 
             <main className="newcomplaint-main">
-                {/* MOBILE HEADER */}
-                <header className="newcomplaint-mobile-header">
-                    <div className="newcomplaint-mobile-left">
-                        <button
-                            type="button"
-                            className="newcomplaint-mobile-menu"
-                            onClick={() => setMobileMenuOpen(true)}
-                            aria-label="Open student menu"
-                        >
-                            ☰
-                        </button>
-                        <div className="newcomplaint-mobile-brand">
-                            <div className="newcomplaint-mobile-brand-icon">🏠</div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Student Portal</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="newcomplaint-mobile-photo"
-                        onClick={() => navigate("/student/profile")}
-                        aria-label="Open student profile"
-                    >
-                        {studentPhoto ? (
-                            <img src={studentPhoto} alt="Student profile" onError={() => setHeaderPhotoError(true)} />
-                        ) : (
-                            <span>{initials}</span>
-                        )}
-                    </button>
-                </header>
+                <StudentMobileHeader
+                    mobileOpen={mobileMenuOpen}
+                    onMenuClick={() => setMobileMenuOpen((prev) => !prev)}
+                    student={student}
+                />
 
                 {/* TOPBAR */}
                 <header className="newcomplaint-topbar">
