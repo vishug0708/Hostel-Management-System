@@ -423,13 +423,15 @@ const VisitorScanner = () => {
                   </strong>
                 </div>
                 <div className="vp-kv">
-                  <span>Visit Date</span>
-                  <strong>{visitor.visit_date_display}</strong>
+                  <span>Scheduled Entry (IST)</span>
+                  <strong>
+                    {visitor.visit_date_display}, {visitor.scheduled_entry_display}
+                  </strong>
                 </div>
                 <div className="vp-kv">
-                  <span>Scheduled Entry / Exit</span>
+                  <span>Scheduled Exit (IST)</span>
                   <strong>
-                    {visitor.scheduled_entry_display} – {visitor.scheduled_exit_display} IST
+                    {visitor.visit_date_display}, {visitor.scheduled_exit_display}
                   </strong>
                 </div>
                 <div className="vp-kv">

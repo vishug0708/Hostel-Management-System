@@ -237,14 +237,20 @@ const ViewVisitor = () => {
                     </strong>
                   </div>
                   <div className="vp-kv">
-                    <span>Visit Date</span>
-                    <strong>{request.visit_date_display}</strong>
+                    <span>Entry Date &amp; Time</span>
+                    <strong>
+                      {request.visit_date_display}, {request.scheduled_entry_display} IST
+                    </strong>
                   </div>
                   <div className="vp-kv">
-                    <span>Scheduled Window</span>
+                    <span>Exit Date &amp; Time</span>
                     <strong>
-                      {request.scheduled_entry_display} – {request.scheduled_exit_display} IST
+                      {request.visit_date_display}, {request.scheduled_exit_display} IST
                     </strong>
+                  </div>
+                  <div className="vp-kv" style={{ gridColumn: "1 / -1" }}>
+                    <span>Maximum Permitted Visit Limit</span>
+                    <strong>11:30 PM on {request.visit_date_display} (Same Calendar Day)</strong>
                   </div>
                   <div className="vp-kv" style={{ gridColumn: "1 / -1" }}>
                     <span>Purpose of Visit</span>
@@ -324,7 +330,9 @@ const ViewVisitor = () => {
                           </div>
                         </div>
                         <span className={getVisitorBadgeClass(member.visit_status)}>
-                          {member.is_overdue ? "Overdue Inside" : member.visit_status}
+                          {member.visit_status === "Overdue" || member.is_overdue
+                            ? `Overdue${member.overdue_text ? ` (${member.overdue_text})` : ""}`
+                            : member.visit_status}
                         </span>
                       </div>
 
@@ -363,8 +371,8 @@ const ViewVisitor = () => {
                               </div>
                               <div className="vp-qr-code-label">{member.pass_code}</div>
                               <div className="vp-qr-validity">
-                                Valid on {request.visit_date_display} until{" "}
-                                {request.scheduled_exit_display} IST
+                                Valid {request.scheduled_entry_display} – {request.scheduled_exit_display} IST on{" "}
+                                {request.visit_date_display} (Max exit limit: 11:30 PM)
                               </div>
                               <button
                                 type="button"

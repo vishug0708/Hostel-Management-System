@@ -26,6 +26,8 @@ const RELATIONSHIP_OPTIONS = [
   "Other"
 ];
 
+const MAX_EXIT_TIME = "23:30";
+const MAX_EXIT_LABEL = "11:30 PM";
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
@@ -52,8 +54,10 @@ const ApplyVisitor = () => {
   const [visitors, setVisitors] = useState([emptyMember(), emptyMember()]);
   const previewUrlsRef = useRef([]);
   const [visitDate, setVisitDate] = useState(() => getIndiaTodayYmd());
+  const [exitDate, setExitDate] = useState(() => getIndiaTodayYmd());
   const [entryTime, setEntryTime] = useState("");
   const [exitTime, setExitTime] = useState("");
+  const [exitTimeError, setExitTimeError] = useState("");
   const [purpose, setPurpose] = useState("");
 
   const loadEligibility = useCallback(async () => {
@@ -144,6 +148,35 @@ const ApplyVisitor = () => {
     );
   };
 
+  const handleEntryDateChange = (nextDate) => {
+    setVisitDate(nextDate);
+    setExitDate(nextDate);
+  };
+
+  const handleExitTimeChange = (nextExit) => {
+    setExitTime(nextExit);
+    const maxCap = eligibility?.visiting_hours?.max_exit_time || MAX_EXIT_TIME;
+    if (nextExit && nextExit > maxCap) {
+      setExitTimeError("Visitor exit time cannot be later than 11:30 PM.");
+    } else if (nextExit && entryTime && nextExit <= entryTime) {
+      setExitTimeError("Scheduled exit time must be strictly after scheduled entry time.");
+    } else {
+      setExitTimeError("");
+    }
+  };
+
+  const handleEntryTimeChange = (nextEntry) => {
+    setEntryTime(nextEntry);
+    const maxCap = eligibility?.visiting_hours?.max_exit_time || MAX_EXIT_TIME;
+    if (exitTime && exitTime > maxCap) {
+      setExitTimeError("Visitor exit time cannot be later than 11:30 PM.");
+    } else if (exitTime && nextEntry && exitTime <= nextEntry) {
+      setExitTimeError("Scheduled exit time must be strictly after scheduled entry time.");
+    } else {
+      setExitTimeError("");
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
@@ -165,22 +198,45 @@ const ApplyVisitor = () => {
       return;
     }
 
+    if (exitDate !== visitDate) {
+      setError("Entry date and exit date must be identical. Overnight visitor stays are not allowed.");
+      return;
+    }
+
     if (!entryTime || !exitTime) {
       setError("Please select scheduled entry and exit times.");
       return;
     }
 
-    if (exitTime <= entryTime) {
-      setError("Scheduled exit time must be strictly after scheduled entry time.");
+    const hours = eligibility?.visiting_hours;
+    const maxAllowedExit = hours?.max_exit_time || hours?.end || MAX_EXIT_TIME;
+    const maxDisplay = hours?.max_exit_display || MAX_EXIT_LABEL;
+
+    if (exitTime > maxAllowedExit) {
+      const msg = `Visitor exit time cannot be later than ${maxDisplay}.`;
+      setExitTimeError(msg);
+      setError(msg);
       return;
     }
 
-    const hours = eligibility?.visiting_hours;
-    if (hours && (entryTime < hours.start || exitTime > hours.end)) {
-      setError(
-        `Visits are permitted only between ${hours.start_display} and ${hours.end_display} IST.`
-      );
+    if (exitTime <= entryTime) {
+      const msg = "Scheduled exit time must be strictly after scheduled entry time.";
+      setExitTimeError(msg);
+      setError(msg);
       return;
+    }
+
+    if (hours?.start && hours.start > "00:00" && entryTime < hours.start) {
+      setError(`Scheduled entry time cannot be earlier than ${hours.start_display} IST.`);
+      return;
+    }
+
+    if (visitDate === todayIst) {
+      const entryDateObj = new Date(`${visitDate}T${entryTime}:00+05:30`);
+      if (!Number.isNaN(entryDateObj.getTime()) && entryDateObj.getTime() < Date.now()) {
+        setError("Scheduled entry time cannot be in the past for today's visit.");
+        return;
+      }
     }
 
     if (purpose.trim().length < 3) {
@@ -235,6 +291,8 @@ const ApplyVisitor = () => {
       const formData = new FormData();
       formData.append("total_visitors", String(totalVisitors));
       formData.append("visit_date", visitDate);
+      formData.append("entry_date", visitDate);
+      formData.append("exit_date", exitDate);
       formData.append("scheduled_entry_time", entryTime);
       formData.append("scheduled_exit_time", exitTime);
       formData.append("purpose", purpose.trim());
@@ -535,22 +593,20 @@ const ApplyVisitor = () => {
                     <span className="vp-card-eyebrow">VISIT SCHEDULE (IST · SINGLE DAY)</span>
                     <h2>Date, Visiting Hours &amp; Purpose</h2>
                   </div>
-                  {hours && (
-                    <span className="vp-badge vp-badge-blue">
-                      Hostel Visiting Hours: {hours.start_display} – {hours.end_display} IST
-                    </span>
-                  )}
+                  <span className="vp-badge vp-badge-blue">
+                    Maximum Exit Time: {hours?.max_exit_display || MAX_EXIT_LABEL} IST (Same Day Only)
+                  </span>
                 </div>
 
                 <div className="vp-form-grid">
                   <div className="vp-field">
-                    <label htmlFor="vp-visit-date">Visit Date *</label>
+                    <label htmlFor="vp-visit-date">Entry Date (IST) *</label>
                     <input
                       id="vp-visit-date"
                       type="date"
                       min={todayIst}
                       value={visitDate}
-                      onChange={(e) => setVisitDate(e.target.value)}
+                      onChange={(e) => handleEntryDateChange(e.target.value)}
                       required
                       disabled={!eligibility?.eligible}
                     />
@@ -562,12 +618,28 @@ const ApplyVisitor = () => {
                       id="vp-entry-time"
                       type="time"
                       value={entryTime}
-                      min={hours?.start || "09:00"}
-                      max={hours?.end || "20:00"}
-                      onChange={(e) => setEntryTime(e.target.value)}
+                      min={hours?.start && hours.start > "00:00" ? hours.start : undefined}
+                      max={hours?.max_exit_time || MAX_EXIT_TIME}
+                      onChange={(e) => handleEntryTimeChange(e.target.value)}
                       required
                       disabled={!eligibility?.eligible}
                     />
+                  </div>
+
+                  <div className="vp-field">
+                    <label htmlFor="vp-exit-date">Exit Date (Synced to Entry Date)</label>
+                    <input
+                      id="vp-exit-date"
+                      type="date"
+                      value={exitDate}
+                      min={visitDate}
+                      max={visitDate}
+                      readOnly
+                      aria-readonly="true"
+                    />
+                    <span className="vp-field-hint">
+                      One calendar day only — automatically matched to Entry Date.
+                    </span>
                   </div>
 
                   <div className="vp-field">
@@ -576,12 +648,20 @@ const ApplyVisitor = () => {
                       id="vp-exit-time"
                       type="time"
                       value={exitTime}
-                      min={entryTime || hours?.start || "09:00"}
-                      max={hours?.end || "20:00"}
-                      onChange={(e) => setExitTime(e.target.value)}
+                      min={entryTime || undefined}
+                      max={hours?.max_exit_time || MAX_EXIT_TIME}
+                      onChange={(e) => handleExitTimeChange(e.target.value)}
                       required
                       disabled={!eligibility?.eligible}
                     />
+                    <span className="vp-field-hint">
+                      Visitors must leave the hostel by 11:30 PM on the same day.
+                    </span>
+                    {exitTimeError && (
+                      <span className="vp-field-error" role="alert">
+                        {exitTimeError}
+                      </span>
+                    )}
                   </div>
 
                   <div className="vp-field full">

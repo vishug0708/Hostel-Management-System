@@ -80,8 +80,12 @@ const RectorViewVisitor = () => {
     return () => window.clearTimeout(timer);
   }, [fetchDetail]);
 
+  const exceedsMaxExitTime = Boolean(
+    request?.scheduled_exit_time && String(request.scheduled_exit_time) > "23:30:00"
+  );
+
   const handleApprove = async () => {
-    if (approving || rejecting) return;
+    if (approving || rejecting || exceedsMaxExitTime) return;
     const token = getToken();
     if (!token) return;
 
@@ -315,15 +319,24 @@ const RectorViewVisitor = () => {
                     <span className="rv-eyebrow">RECTOR DECISION REQUIRED</span>
                     <h2 style={{ margin: "4px 0" }}>Approve or Reject Visitor Request</h2>
                     <p style={{ margin: 0, color: "#475569", fontSize: "13.5px" }}>
-                      Approving generates unique QR passes (VP-...-01 / -02) and emails each visitor individually.
+                      Approving generates unique QR passes (VP-...-01 / -02) valid until{" "}
+                      {request.scheduled_exit_display} on {request.visit_date_display} IST (maximum allowed 11:30 PM).
                     </p>
                   </div>
+
+                  {exceedsMaxExitTime && (
+                    <div className="rv-error-banner" role="alert">
+                      <span>
+                        Visitor exit time cannot be later than 11:30 PM. Approval is blocked for this schedule; you may reject this request.
+                      </span>
+                    </div>
+                  )}
 
                   <div className="rv-decision-actions">
                     <button
                       type="button"
                       className="rv-btn-primary"
-                      disabled={approving || rejecting}
+                      disabled={approving || rejecting || exceedsMaxExitTime}
                       onClick={handleApprove}
                     >
                       {approving ? "Approving & Generating Passes..." : "✓ Approve Request"}
@@ -423,13 +436,15 @@ const RectorViewVisitor = () => {
                 </div>
                 <div className="vp-kv-list">
                   <div className="vp-kv">
-                    <span>Visit Date</span>
-                    <strong>{request.visit_date_display}</strong>
+                    <span>Entry Date &amp; Time (IST)</span>
+                    <strong>
+                      {request.visit_date_display}, {request.scheduled_entry_display}
+                    </strong>
                   </div>
                   <div className="vp-kv">
-                    <span>Entry – Exit (IST)</span>
+                    <span>Exit Date &amp; Time (IST)</span>
                     <strong>
-                      {request.scheduled_entry_display} – {request.scheduled_exit_display}
+                      {request.visit_date_display}, {request.scheduled_exit_display}
                     </strong>
                   </div>
                   <div className="vp-kv">
