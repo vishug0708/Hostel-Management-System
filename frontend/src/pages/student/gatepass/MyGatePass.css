@@ -6,6 +6,7 @@
 .mygatepass-page {
     min-height: 100vh;
     width: 100%;
+    max-width: 100%;
     display: flex;
     background: #f1f5f9;
     color: #0f172a;
@@ -116,6 +117,7 @@
 
 .mygatepass-card {
     width: 100%;
+    max-width: 100%;
     min-width: 0;
     background: #ffffff;
     border: 1px solid #dce5ef;
@@ -194,31 +196,48 @@
 }
 
 /* =========================
-   DESKTOP & TABLET TABLE
+   HORIZONTALLY SCROLLABLE TABLE (HIDDEN SCROLLBAR)
    ========================= */
 
-.mygatepass-table-wrap {
+.mygatepass-table-wrapper {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    background: #ffffff;
+}
+
+.mygatepass-table-wrapper::-webkit-scrollbar {
+    display: none;
 }
 
 .mygatepass-table {
     width: 100%;
+    min-width: 920px;
     border-collapse: collapse;
     background: #ffffff;
 }
 
+.mygatepass-table th,
+.mygatepass-table td {
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
 .mygatepass-table thead th {
-    padding: 13px 16px;
-    background: #1e293b;
-    color: #f8fafc;
+    padding: 14px 16px;
+    background: #f8fafc;
+    color: #475569;
+    border-bottom: 1px solid #e2e8f0;
     font-size: 12px;
     font-weight: 700;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.45px;
     text-transform: uppercase;
     text-align: left;
-    white-space: nowrap;
 }
 
 .mygatepass-table thead th:last-child {
@@ -231,8 +250,6 @@
     color: #334155;
     font-size: 13.5px;
     font-weight: 500;
-    white-space: nowrap;
-    vertical-align: middle;
 }
 
 .mygatepass-table tbody td.mygatepass-date-cell {
@@ -244,8 +261,8 @@
     text-align: right;
 }
 
-.mygatepass-table tbody tr:last-child td {
-    border-bottom: none;
+.mygatepass-table tbody tr:nth-child(even) {
+    background: #f8fafc;
 }
 
 .mygatepass-table tbody tr {
@@ -253,7 +270,11 @@
 }
 
 .mygatepass-table tbody tr:hover {
-    background: #f8fafc;
+    background: #f1f5f9;
+}
+
+.mygatepass-table tbody tr:last-child td {
+    border-bottom: none;
 }
 
 /* =========================
@@ -272,7 +293,8 @@
     white-space: nowrap;
 }
 
-.mygatepass-badge.tone-approved {
+.mygatepass-badge.tone-approved,
+.mygatepass-badge.tone-valid {
     background: #dcfce7;
     color: #166534;
     border: 1px solid #bbf7d0;
@@ -296,52 +318,41 @@
     border: 1px solid #bfdbfe;
 }
 
-.mygatepass-badge.tone-expired,
-.mygatepass-badge.tone-cancelled {
+.mygatepass-badge.tone-expired {
     background: #f1f5f9;
     color: #475569;
     border: 1px solid #cbd5e1;
 }
 
 /* =========================
-   VIEW BUTTON
+   COMPACT VIEW DETAILS BUTTON
    ========================= */
 
-.mygatepass-view-btn,
-.mygatepass-mobile-view-btn {
+.mygatepass-view-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 7px 14px;
+    padding: 7px 13px;
     border: none;
     border-radius: 8px;
     background: #0f766e;
     color: #ffffff;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
     transition: background-color 0.16s ease;
 }
 
-.mygatepass-view-btn:hover,
-.mygatepass-mobile-view-btn:hover {
+.mygatepass-view-btn:hover {
     background: #115e59;
 }
 
-.mygatepass-view-btn svg,
-.mygatepass-mobile-view-btn svg {
+.mygatepass-view-btn svg {
     width: 15px;
     height: 15px;
     flex-shrink: 0;
-}
-
-/* =========================
-   MOBILE CARDS (HIDDEN ON DESKTOP/TABLET)
-   ========================= */
-
-.mygatepass-mobile-list {
-    display: none;
 }
 
 /* =========================
@@ -350,26 +361,22 @@
 
 .mygatepass-skeleton-wrap {
     padding: 20px 24px;
-}
-
-.mygatepass-skeleton-desktop {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+    overflow-x: hidden;
 }
 
 .mygatepass-skeleton-thead {
-    height: 40px;
+    height: 42px;
     border-radius: 8px;
     background: #e2e8f0;
+    margin-bottom: 12px;
 }
 
 .mygatepass-skeleton-row {
     display: grid;
-    grid-template-columns: 1.1fr 0.9fr 1.1fr 0.9fr 0.9fr 0.9fr 0.9fr 0.8fr;
+    grid-template-columns: repeat(8, minmax(60px, 1fr));
     align-items: center;
     gap: 12px;
-    padding: 10px 0;
+    padding: 11px 0;
     border-bottom: 1px solid #f1f5f9;
 }
 
@@ -388,10 +395,6 @@
 .mygatepass-skeleton-row span.sk-btn {
     height: 30px;
     border-radius: 8px;
-}
-
-.mygatepass-skeleton-mobile {
-    display: none;
 }
 
 /* =========================
@@ -473,9 +476,13 @@
         padding: 18px 16px 24px;
     }
 
+    .mygatepass-header {
+        margin-top: 0;
+    }
+
     .mygatepass-table thead th,
     .mygatepass-table tbody td {
-        padding: 12px 10px;
+        padding: 13px 14px;
         font-size: 13px;
     }
 
@@ -487,6 +494,7 @@
 @media (max-width: 767px) {
     .mygatepass-header {
         display: block;
+        padding-top: 2px;
     }
 
     .mygatepass-header .student-header-actions {
@@ -514,121 +522,16 @@
         min-height: 42px;
     }
 
-    .mygatepass-table-wrap {
-        display: none;
-    }
-
-    .mygatepass-mobile-list {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        padding: 14px;
-    }
-
-    .mygatepass-mobile-card {
-        padding: 14px;
-        border: 1px solid #dce5ef;
-        border-radius: 13px;
-        background: #f8fafc;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        min-width: 0;
-    }
-
-    .mygatepass-mobile-schedule {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
-    }
-
-    .mygatepass-mobile-slot {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        flex-wrap: wrap;
-        min-width: 0;
-    }
-
-    .mygatepass-slot-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        color: #64748b;
-        font-size: 12.5px;
-        font-weight: 700;
-    }
-
-    .mygatepass-slot-label svg {
-        width: 14px;
-        height: 14px;
-        color: #0f766e;
-        flex-shrink: 0;
-    }
-
-    .mygatepass-mobile-slot strong {
-        color: #0f172a;
-        font-size: 13.5px;
-        font-weight: 700;
-        overflow-wrap: anywhere;
-    }
-
-    .mygatepass-mobile-statuses {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
-        padding-top: 10px;
-        border-top: 1px solid #e2e8f0;
-    }
-
-    .mygatepass-mobile-status-item {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 4px;
-        min-width: 0;
-    }
-
-    .mygatepass-mobile-status-item > span:first-child {
-        color: #64748b;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-    }
-
-    .mygatepass-mobile-status-item .mygatepass-badge {
-        max-width: 100%;
-        padding: 4px 9px;
-        font-size: 11.5px;
-    }
-
-    .mygatepass-mobile-view-btn {
-        width: 100%;
-        min-height: 40px;
-        font-size: 13.5px;
-    }
-
     .mygatepass-skeleton-wrap {
-        padding: 14px;
+        padding: 16px;
     }
 
-    .mygatepass-skeleton-desktop {
+    .mygatepass-skeleton-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .mygatepass-skeleton-row span:nth-child(n + 5) {
         display: none;
-    }
-
-    .mygatepass-skeleton-mobile {
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-    }
-
-    .mygatepass-skeleton-card {
-        height: 148px;
-        border-radius: 13px;
-        background: #e2e8f0;
     }
 
     .mygatepass-state-box {
@@ -638,11 +541,5 @@
     .mygatepass-footer {
         flex-wrap: wrap;
         gap: 8px;
-    }
-}
-
-@media (max-width: 359px) {
-    .mygatepass-mobile-statuses {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

@@ -11,6 +11,7 @@ import {
 import "./MyGatePass.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const INDIA_TZ = "Asia/Kolkata";
 
 function GatePassIcon({ name }) {
   const props = {
@@ -45,22 +46,6 @@ function GatePassIcon({ name }) {
           <path d="M13 7v10" />
         </svg>
       );
-    case "calendar":
-      return (
-        <svg {...props}>
-          <rect x="3" y="4" width="18" height="17" rx="2" />
-          <path d="M8 2v4" />
-          <path d="M16 2v4" />
-          <path d="M3 10h18" />
-        </svg>
-      );
-    case "clock":
-      return (
-        <svg {...props}>
-          <circle cx="12" cy="12" r="9" />
-          <polyline points="12 7 12 12 15.5 13.8" />
-        </svg>
-      );
     default:
       return (
         <svg {...props}>
@@ -70,46 +55,41 @@ function GatePassIcon({ name }) {
   }
 }
 
-function parseGatePassDateParts(value) {
-  if (!value) return null;
+function getIndiaDateYmd(value) {
+  if (!value) return "";
 
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    const dateOnlyMatch = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (dateOnlyMatch) {
-      return {
-        year: Number(dateOnlyMatch[1]),
-        month: Number(dateOnlyMatch[2]),
-        day: Number(dateOnlyMatch[3])
-      };
-    }
+  const trimmed = String(value).trim();
+  const ymdOnly = trimmed.match(/^(\d{4}-\d{2}-\d{2})$/);
+  if (ymdOnly) return ymdOnly[1];
+
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return "";
+
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: INDIA_TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(parsed);
+
+  const values = {};
+  for (const part of parts) {
+    if (part.type !== "literal") values[part.type] = part.value;
   }
-
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return null;
-
-  return {
-    year: parsed.getFullYear(),
-    month: parsed.getMonth() + 1,
-    day: parsed.getDate()
-  };
-}
-
-function toYmd(parts) {
-  if (!parts) return "";
-  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(
-    parts.day
-  ).padStart(2, "0")}`;
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function formatGatePassDate(value) {
-  const parts = parseGatePassDateParts(value);
-  if (!parts) {
+  const ymd = getIndiaDateYmd(value);
+  if (!ymd) {
     return value ? String(value) : "—";
   }
 
-  const localDate = new Date(parts.year, parts.month - 1, parts.day);
-  return localDate.toLocaleDateString("en-GB", {
+  const istMidnight = new Date(`${ymd}T00:00:00+05:30`);
+  if (Number.isNaN(istMidnight.getTime())) return ymd;
+
+  return istMidnight.toLocaleDateString("en-GB", {
+    timeZone: INDIA_TZ,
     day: "2-digit",
     month: "short",
     year: "numeric"
@@ -138,20 +118,12 @@ function resolveGatePassStatuses(gatePass) {
   const rectorRaw = String(gatePass.rector || "Pending")
     .trim()
     .toLowerCase();
-  const legacyStatus = String(gatePass.status || "")
-    .trim()
-    .toLowerCase();
+  const otpVerified = String(gatePass.otp_verified || "No").trim() === "Yes";
 
   const parentApproved = parentRaw === "approved";
   const parentRejected = parentRaw === "rejected";
   const rectorApproved = rectorRaw === "approved" || rectorRaw === "approve";
   const rectorRejected = rectorRaw.includes("reject");
-
-  const isCancelled =
-    legacyStatus.includes("cancel") ||
-    legacyStatus.includes("withdraw") ||
-    parentRaw.includes("cancel") ||
-    rectorRaw.includes("cancel");
 
   const parentBadge = parentApproved
     ? { label: "Approved", tone: "approved" }
@@ -165,57 +137,79 @@ function resolveGatePassStatuses(gatePass) {
       ? { label: "Rejected", tone: "rejected" }
       : { label: "Pending", tone: "pending" };
 
-  const hasExited =
-    String(gatePass.security_exit || "").trim().toLowerCase() === "yes";
-  const hasEntered =
-    String(gatePass.security_entry || "").trim().toLowerCase() === "yes";
+  let overallKey = gatePass.gate_pass_status_key || "";
 
-  const now = new Date();
-  const todayYmd = toYmd({
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-    day: now.getDate()
-  });
+  if (!overallKey) {
+    const legacyStatus = String(gatePass.status || "").trim().toLowerCase();
+    const isCancelled =
+      legacyStatus.includes("cancel") ||
+      legacyStatus.includes("withdraw") ||
+      parentRaw.includes("cancel") ||
+      rectorRaw.includes("cancel");
 
-  const outDateParts = parseGatePassDateParts(gatePass.out_date);
-  const outYmd = toYmd(outDateParts);
+    const hasExited =
+      String(gatePass.security_exit || "").trim().toLowerCase() === "yes";
+    const hasEntered =
+      String(gatePass.security_entry || "").trim().toLowerCase() === "yes";
 
-  const returnDateParts = parseGatePassDateParts(gatePass.return_date);
-  const returnDeadline = returnDateParts
-    ? new Date(
-        returnDateParts.year,
-        returnDateParts.month - 1,
-        returnDateParts.day,
-        23,
-        59,
-        59,
-        999
-      )
-    : null;
+    const now = new Date();
+    const nowMin = Math.floor(now.getTime() / 60000);
+    const todayYmd = getIndiaDateYmd(now);
+    const outYmd = getIndiaDateYmd(gatePass.out_date);
+    const retYmd = getIndiaDateYmd(gatePass.return_date);
+    const retTime = gatePass.return_time
+      ? String(gatePass.return_time).trim().slice(0, 8)
+      : "23:59:59";
+    const retDeadline = retYmd ? new Date(`${retYmd}T${retTime}+05:30`) : null;
+    const retMin =
+      retDeadline && !Number.isNaN(retDeadline.getTime())
+        ? Math.floor(retDeadline.getTime() / 60000)
+        : null;
 
-  const isPastExitWindow = Boolean(outYmd && !hasExited && todayYmd > outYmd);
-  const isPastReturnDeadline = Boolean(
-    returnDeadline && now > returnDeadline && !hasEntered
-  );
+    const isPastExitWindow = Boolean(outYmd && !hasExited && todayYmd > outYmd);
+    const isPastReturnDeadline = Boolean(retMin !== null && nowMin > retMin);
+
+    if (isCancelled) {
+      overallKey = "cancelled";
+    } else if (parentRejected || rectorRejected) {
+      overallKey = "rejected";
+    } else if (!parentApproved || !rectorApproved || !otpVerified) {
+      overallKey = "pending_approval";
+    } else if (hasExited && hasEntered) {
+      overallKey = "completed";
+    } else if (hasExited) {
+      overallKey = isPastReturnDeadline ? "overdue_entry_allowed" : "exited";
+    } else if (isPastExitWindow || isPastReturnDeadline) {
+      overallKey = "expired_exit_not_allowed";
+    } else {
+      overallKey = "valid";
+    }
+  }
 
   let overallBadge;
-
-  if (isCancelled) {
-    overallBadge = { label: "Cancelled", tone: "cancelled" };
-  } else if (parentRejected || rectorRejected) {
-    overallBadge = { label: "Rejected", tone: "rejected" };
-  } else if (!parentApproved || !rectorApproved) {
-    overallBadge = { label: "Pending", tone: "pending" };
-  } else if (hasExited && hasEntered) {
-    overallBadge = { label: "Used", tone: "used" };
-  } else if (hasExited) {
-    overallBadge = isPastReturnDeadline
-      ? { label: "Expired", tone: "expired" }
-      : { label: "Used", tone: "used" };
-  } else if (isPastReturnDeadline || isPastExitWindow) {
-    overallBadge = { label: "Expired", tone: "expired" };
-  } else {
-    overallBadge = { label: "Approved", tone: "approved" };
+  switch (overallKey) {
+    case "cancelled":
+      overallBadge = { label: "Cancelled", tone: "expired" };
+      break;
+    case "rejected":
+      overallBadge = { label: "Rejected", tone: "rejected" };
+      break;
+    case "pending_approval":
+      overallBadge = { label: "Pending", tone: "pending" };
+      break;
+    case "completed":
+    case "completed_late":
+    case "exited":
+    case "overdue_entry_allowed":
+      overallBadge = { label: "Used", tone: "used" };
+      break;
+    case "expired_exit_not_allowed":
+      overallBadge = { label: "Expired", tone: "expired" };
+      break;
+    case "valid":
+    default:
+      overallBadge = { label: "Valid", tone: "valid" };
+      break;
   }
 
   return {
@@ -409,27 +403,19 @@ const MyGatePass = () => {
               className="mygatepass-skeleton-wrap"
               aria-label="Loading gate pass requests"
             >
-              <div className="mygatepass-skeleton-desktop">
-                <div className="mygatepass-skeleton-thead" />
-                {[1, 2, 3, 4].map((row) => (
-                  <div key={row} className="mygatepass-skeleton-row">
-                    <span className="sk-md" />
-                    <span className="sk-sm" />
-                    <span className="sk-md" />
-                    <span className="sk-sm" />
-                    <span className="sk-pill" />
-                    <span className="sk-pill" />
-                    <span className="sk-pill" />
-                    <span className="sk-btn" />
-                  </div>
-                ))}
-              </div>
-
-              <div className="mygatepass-skeleton-mobile">
-                {[1, 2, 3].map((card) => (
-                  <div key={card} className="mygatepass-skeleton-card" />
-                ))}
-              </div>
+              <div className="mygatepass-skeleton-thead" />
+              {[1, 2, 3, 4].map((row) => (
+                <div key={row} className="mygatepass-skeleton-row">
+                  <span className="sk-md" />
+                  <span className="sk-sm" />
+                  <span className="sk-md" />
+                  <span className="sk-sm" />
+                  <span className="sk-pill" />
+                  <span className="sk-pill" />
+                  <span className="sk-pill" />
+                  <span className="sk-btn" />
+                </div>
+              ))}
             </div>
           ) : error && sortedGatePasses.length === 0 ? (
             <div className="mygatepass-state-box">
@@ -437,7 +423,9 @@ const MyGatePass = () => {
                 <GatePassIcon name="ticket" />
               </div>
               <h3>Could Not Load Gate Passes</h3>
-              <p>Please check your connection and try loading your requests again.</p>
+              <p>
+                Please check your connection and try loading your requests again.
+              </p>
               <button
                 type="button"
                 className="mygatepass-primary-action"
@@ -466,148 +454,72 @@ const MyGatePass = () => {
               </button>
             </div>
           ) : (
-            <>
-              {/* DESKTOP & TABLET TABLE */}
-              <div className="mygatepass-table-wrap">
-                <table className="mygatepass-table">
-                  <thead>
-                    <tr>
-                      <th>Exit Date</th>
-                      <th>Exit Time</th>
-                      <th>Return Date</th>
-                      <th>Return Time</th>
-                      <th>Parent</th>
-                      <th>Rector</th>
-                      <th>Status</th>
-                      <th>Action</th>
-                    </tr>
-                  </thead>
+            <div className="mygatepass-table-wrapper">
+              <table className="mygatepass-table">
+                <thead>
+                  <tr>
+                    <th>Exit Date</th>
+                    <th>Exit Time</th>
+                    <th>Return Date</th>
+                    <th>Return Time</th>
+                    <th>Parent Approval</th>
+                    <th>Rector Approval</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
 
-                  <tbody>
-                    {sortedGatePasses.map((gatePass) => {
-                      const statuses = resolveGatePassStatuses(gatePass);
+                <tbody>
+                  {sortedGatePasses.map((gatePass) => {
+                    const statuses = resolveGatePassStatuses(gatePass);
 
-                      return (
-                        <tr key={gatePass.id}>
-                          <td className="mygatepass-date-cell">
-                            {formatGatePassDate(gatePass.out_date)}
-                          </td>
-                          <td>{formatGatePassTime(gatePass.out_time)}</td>
-                          <td className="mygatepass-date-cell">
-                            {formatGatePassDate(gatePass.return_date)}
-                          </td>
-                          <td>{formatGatePassTime(gatePass.return_time)}</td>
-                          <td>
-                            <span
-                              className={`mygatepass-badge tone-${statuses.parent.tone}`}
-                            >
-                              {statuses.parent.label}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`mygatepass-badge tone-${statuses.rector.tone}`}
-                            >
-                              {statuses.rector.label}
-                            </span>
-                          </td>
-                          <td>
-                            <span
-                              className={`mygatepass-badge tone-${statuses.overall.tone}`}
-                            >
-                              {statuses.overall.label}
-                            </span>
-                          </td>
-                          <td>
-                            <button
-                              type="button"
-                              className="mygatepass-view-btn"
-                              onClick={() => handleViewGatePass(gatePass)}
-                            >
-                              <GatePassIcon name="eye" />
-                              <span>View</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* MOBILE CARDS */}
-              <div className="mygatepass-mobile-list">
-                {sortedGatePasses.map((gatePass) => {
-                  const statuses = resolveGatePassStatuses(gatePass);
-
-                  return (
-                    <article key={gatePass.id} className="mygatepass-mobile-card">
-                      <div className="mygatepass-mobile-schedule">
-                        <div className="mygatepass-mobile-slot">
-                          <span className="mygatepass-slot-label">
-                            <GatePassIcon name="calendar" />
-                            <span>Exit</span>
-                          </span>
-                          <strong>
-                            {formatGatePassDate(gatePass.out_date)} ·{" "}
-                            {formatGatePassTime(gatePass.out_time)}
-                          </strong>
-                        </div>
-
-                        <div className="mygatepass-mobile-slot">
-                          <span className="mygatepass-slot-label">
-                            <GatePassIcon name="clock" />
-                            <span>Return</span>
-                          </span>
-                          <strong>
-                            {formatGatePassDate(gatePass.return_date)} ·{" "}
-                            {formatGatePassTime(gatePass.return_time)}
-                          </strong>
-                        </div>
-                      </div>
-
-                      <div className="mygatepass-mobile-statuses">
-                        <div className="mygatepass-mobile-status-item">
-                          <span>Parent</span>
+                    return (
+                      <tr key={gatePass.id}>
+                        <td className="mygatepass-date-cell">
+                          {formatGatePassDate(gatePass.out_date)}
+                        </td>
+                        <td>{formatGatePassTime(gatePass.out_time)}</td>
+                        <td className="mygatepass-date-cell">
+                          {formatGatePassDate(gatePass.return_date)}
+                        </td>
+                        <td>{formatGatePassTime(gatePass.return_time)}</td>
+                        <td>
                           <span
                             className={`mygatepass-badge tone-${statuses.parent.tone}`}
                           >
                             {statuses.parent.label}
                           </span>
-                        </div>
-
-                        <div className="mygatepass-mobile-status-item">
-                          <span>Rector</span>
+                        </td>
+                        <td>
                           <span
                             className={`mygatepass-badge tone-${statuses.rector.tone}`}
                           >
                             {statuses.rector.label}
                           </span>
-                        </div>
-
-                        <div className="mygatepass-mobile-status-item">
-                          <span>Status</span>
+                        </td>
+                        <td>
                           <span
                             className={`mygatepass-badge tone-${statuses.overall.tone}`}
                           >
                             {statuses.overall.label}
                           </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="mygatepass-mobile-view-btn"
-                        onClick={() => handleViewGatePass(gatePass)}
-                      >
-                        <GatePassIcon name="eye" />
-                        <span>View Details</span>
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
-            </>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="mygatepass-view-btn"
+                            onClick={() => handleViewGatePass(gatePass)}
+                          >
+                            <GatePassIcon name="eye" />
+                            <span>View Details</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
 
