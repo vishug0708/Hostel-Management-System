@@ -640,7 +640,7 @@ const formatMemberForResponse = (
         effectiveStatus !== "Rejected" &&
         Boolean(member.qr_token_encrypted);
 
-    return {
+    const payload = {
         id: Number(member.id),
         visitor_number: Number(member.visitor_number),
         pass_code: member.pass_code || null,
@@ -667,9 +667,14 @@ const formatMemberForResponse = (
         email_status: member.email_status || "Not Required",
         email_attempts: Number(member.email_attempts || 0),
         email_sent_at: toIsoUtcString(member.email_sent_at),
-        email_error: member.email_error || null,
-        qr_payload: canExposeQr ? buildQrPayloadForMember(member) : null
+        email_error: member.email_error || null
     };
+
+    if (canExposeQr) {
+        payload.qr_payload = buildQrPayloadForMember(member);
+    }
+
+    return payload;
 };
 
 const formatRequestSummary = (request, members = [], now = new Date()) => {
@@ -705,7 +710,6 @@ const formatRequestSummary = (request, members = [], now = new Date()) => {
         visit_status: effectiveStatus,
         approved_by_rector_id: request.approved_by_rector_id ? Number(request.approved_by_rector_id) : null,
         approved_by_rector_name: request.approved_by_rector_name || null,
-        approved_by_rector_phone: request.approved_by_rector_phone || null,
         approved_at: toIsoUtcString(request.approved_at),
         approved_at_ist: formatIstDateTimeDisplay(request.approved_at),
         rejected_by_rector_id: request.rejected_by_rector_id ? Number(request.rejected_by_rector_id) : null,

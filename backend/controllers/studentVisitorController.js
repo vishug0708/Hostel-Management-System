@@ -1,5 +1,4 @@
 const db = require("../config/database");
-const { generateQrPngBuffer, generateQrSvgString } = require("../utils/qrCodeGenerator");
 const { saveVisitorMemberPhoto } = require("../services/visitorPhotoStorageService");
 const {
     ACTIVE_REQUEST_STATUSES,
@@ -17,7 +16,6 @@ const {
     isValidEmail,
     normalizePhone,
     isValidPhone,
-    buildQrPayloadForMember,
     syncVisitorRequestStateInExecutor,
     formatMemberForResponse,
     formatRequestSummary,
@@ -116,7 +114,6 @@ const getMembersForRequests = async (executor, requestIds) => {
                 vm.photo_size,
                 vm.photo_storage,
                 vm.photo_external_url,
-                vm.qr_token_encrypted,
                 vm.visit_status,
                 ${VISITOR_UTC_SQL("vm.actual_entry_time", "actual_entry_time")},
                 vm.entry_verified_by,
@@ -545,7 +542,6 @@ const getStudentVisitors = async (req, res) => {
                     s.mobile AS student_mobile,
                     s.photo AS student_photo,
                     rec.name AS approved_by_rector_name,
-                    rec.phone AS approved_by_rector_phone,
                     rej.name AS rejected_by_rector_name
              FROM visitor_requests vr
              INNER JOIN students s ON vr.student_id = s.id
@@ -605,7 +601,6 @@ const getStudentVisitorById = async (req, res) => {
                     s.mobile AS student_mobile,
                     s.photo AS student_photo,
                     rec.name AS approved_by_rector_name,
-                    rec.phone AS approved_by_rector_phone,
                     rej.name AS rejected_by_rector_name
              FROM visitor_requests vr
              INNER JOIN students s ON vr.student_id = s.id
@@ -637,8 +632,9 @@ const getStudentVisitorById = async (req, res) => {
         const now = new Date();
 
         const summary = formatRequestSummary(rows[0], members, now);
+        // Student portal never receives QR tokens, images, or reusable QR credentials
         summary.visitors = members.map((m) =>
-            formatMemberForResponse(m, rows[0], { includeQrPayload: true, now })
+            formatMemberForResponse(m, rows[0], { includeQrPayload: false, now })
         );
 
         return res.status(200).json({
@@ -654,241 +650,9 @@ const getStudentVisitorById = async (req, res) => {
     }
 };
 
-// ======================================================
-// DOWNLOAD QR PNG FOR A SINGLE VISITOR MEMBER
-// GET /api/student/visitors/:id/members/:memberId/qr.png
-// ======================================================
-const downloadStudentVisitorMemberQrPng = async (req, res) => {
-    try {
-        const requestId = Number(req.params.id);
-        const memberId = Number(req.params.memberId);
-        if (!Number.isInteger(requestId) || requestId <= 0 || !Number.isInteger(memberId) || memberId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid request or member ID."
-            });
-        }
-
-        const [rows] = await db.query(
-            `SELECT vm.id, vm.pass_code, vm.qr_token_encrypted, vm.visit_status,
-                    vr.student_id, vr.rector_status
-             FROM visitor_members vm
-             INNER JOIN visitor_requests vr ON vm.visitor_request_id = vr.id
-             WHERE vm.id = ? AND vr.id = ?
-             LIMIT 1`,
-            [memberId, requestId]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Visitor pass not found."
-            });
-        }
-
-        const record = rows[0];
-        if (Number(record.student_id) !== Number(req.student.id)) {
-            return res.status(403).json({
-                success: false,
-                message: "Access denied."
-            });
-        }
-
-        if (record.rector_status !== "Approved") {
-            return res.status(400).json({
-                success: false,
-                message: "QR pass is available only after Rector approval."
-            });
-        }
-
-        const payload = buildQrPayloadForMember(record);
-        if (!payload) {
-            return res.status(404).json({
-                success: false,
-                message: "QR token is unavailable for this visitor."
-            });
-        }
-
-        const png = generateQrPngBuffer(payload, { scale: 9, margin: 4 });
-        const safeFilename = `${(record.pass_code || `VP-${requestId}`).replace(/[^A-Za-z0-9_-]/g, "")}-qr.png`;
-        res.setHeader("Content-Type", "image/png");
-        res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
-        res.setHeader("Cache-Control", "no-store");
-        return res.status(200).send(png);
-    } catch (error) {
-        console.error("Download Visitor QR PNG Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to generate QR pass image."
-        });
-    }
-};
-
-// ======================================================
-// DOWNLOAD PRINTABLE VISITOR PASS HTML
-// GET /api/student/visitors/:id/pass
-// ======================================================
-const downloadStudentVisitorPass = async (req, res) => {
-    try {
-        const requestId = Number(req.params.id);
-        if (!Number.isInteger(requestId) || requestId <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid visitor request ID."
-            });
-        }
-
-        const [rows] = await db.query(
-            `SELECT vr.*,
-                    ${VISITOR_DATE_SQL("vr.visit_date", "visit_date")},
-                    ${VISITOR_TIME_SQL("vr.scheduled_entry_time", "scheduled_entry_time")},
-                    ${VISITOR_TIME_SQL("vr.scheduled_exit_time", "scheduled_exit_time")},
-                    ${VISITOR_UTC_SQL("vr.approved_at", "approved_at")},
-                    s.name AS student_name, s.email AS student_email, s.mobile AS student_mobile,
-                    rec.name AS approved_by_rector_name, rec.phone AS approved_by_rector_phone
-             FROM visitor_requests vr
-             INNER JOIN students s ON vr.student_id = s.id
-             LEFT JOIN rectors rec ON vr.approved_by_rector_id = rec.id
-             WHERE vr.id = ?
-             LIMIT 1`,
-            [requestId]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Visitor request not found."
-            });
-        }
-
-        const request = rows[0];
-        if (Number(request.student_id) !== Number(req.student.id)) {
-            return res.status(403).json({
-                success: false,
-                message: "Access denied."
-            });
-        }
-
-        if (request.rector_status !== "Approved") {
-            return res.status(400).json({
-                success: false,
-                message: "Downloadable pass is available only after Rector approval."
-            });
-        }
-
-        const membersMap = await getMembersForRequests(db, [requestId]);
-        const members = membersMap.get(requestId) || [];
-
-        const esc = (v) =>
-            String(v || "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;");
-
-        const [photoRows] = await db.query(
-            `SELECT visitor_member_id, mime_type, image_data
-             FROM visitor_member_photos
-             WHERE visitor_member_id IN (${members.map(() => "?").join(", ")})`,
-            members.map((m) => m.id)
-        );
-        const photoMap = new Map(
-            photoRows.map((p) => [
-                Number(p.visitor_member_id),
-                `data:${p.mime_type};base64,${Buffer.from(p.image_data).toString("base64")}`
-            ])
-        );
-
-        const cardsHtml = members
-            .map((m) => {
-                const payload = buildQrPayloadForMember(m);
-                const qrSvg = payload ? generateQrSvgString(payload, { size: 170, margin: 3 }) : "";
-                const photoSrc = photoMap.get(Number(m.id)) || "";
-                return `
-                <div class="pass-card">
-                  <div class="card-top">
-                    <div>
-                      <div class="eyebrow">INDIVIDUAL VISITOR PASS</div>
-                      <h3>${esc(m.full_name)}</h3>
-                      <div class="meta">${esc(m.relationship)} · ${esc(m.phone)}</div>
-                      <div class="code-badge">${esc(m.pass_code)}</div>
-                    </div>
-                    ${photoSrc ? `<img class="avatar" src="${photoSrc}" alt="${esc(m.full_name)}" />` : ""}
-                  </div>
-                  <div class="qr-box">${qrSvg}</div>
-                </div>`;
-            })
-            .join("");
-
-        const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>Hostel Visitor Pass - ${esc(request.request_code)}</title>
-<style>
-  body { font-family: Arial, Helvetica, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 24px; }
-  .sheet { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; overflow: hidden; }
-  .banner { background: linear-gradient(135deg, #0f172a, #0f766e); color: #fff; padding: 22px 26px; display: flex; justify-content: space-between; align-items: center; }
-  .banner h1 { margin: 4px 0 0; font-size: 22px; }
-  .banner small { color: #99f6e4; letter-spacing: 1px; font-weight: 700; text-transform: uppercase; }
-  .details { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 20px 26px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
-  .details span { display: block; color: #64748b; font-size: 11px; text-transform: uppercase; }
-  .details strong { font-size: 14px; color: #0f172a; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; padding: 22px 26px; }
-  .pass-card { border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px; background: #ffffff; }
-  .card-top { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 14px; }
-  .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #0f766e; }
-  .card-top h3 { margin: 4px 0; font-size: 17px; }
-  .meta { font-size: 12px; color: #475569; }
-  .code-badge { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; background: #ecfdf5; border: 1px solid #99f6e4; color: #0f766e; font-weight: 700; font-size: 12px; }
-  .avatar { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; border: 1px solid #cbd5e1; }
-  .qr-box { text-align: center; padding: 12px; background: #f8fafc; border-radius: 10px; border: 1px dashed #cbd5e1; }
-  .foot { padding: 14px 26px; background: #fffbeb; border-top: 1px solid #fde68a; font-size: 12px; color: #92400e; }
-  @media print { body { background: #fff; padding: 0; } .sheet { border: none; } }
-</style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="banner">
-      <div>
-        <small>HOSTEL VISITOR PASS</small>
-        <h1>${esc(request.hostel_name)} — ${esc(request.request_code)}</h1>
-      </div>
-      <div><strong>APPROVED</strong></div>
-    </div>
-    <div class="details">
-      <div><span>Student Name</span><strong>${esc(request.student_name)}</strong></div>
-      <div><span>Room &amp; Block</span><strong>${esc(request.room_no || "N/A")}${request.block ? ` (${esc(request.block)})` : ""}</strong></div>
-      <div><span>Approved By</span><strong>${esc(request.approved_by_rector_name || "Hostel Rector")}</strong></div>
-      <div><span>Entry Date &amp; Time</span><strong>${esc(formatIstDateDisplay(request.visit_date))}, ${esc(formatIstTimeDisplay(request.scheduled_entry_time))} IST</strong></div>
-      <div><span>Exit Date &amp; Time</span><strong>${esc(formatIstDateDisplay(request.visit_date))}, ${esc(formatIstTimeDisplay(request.scheduled_exit_time))} IST</strong></div>
-      <div><span>Purpose</span><strong>${esc(request.purpose)}</strong></div>
-    </div>
-    <div class="grid">${cardsHtml}</div>
-    <div class="foot">Carry an original photo ID. Maximum permitted visiting time is ${esc(MAX_VISITOR_EXIT_LABEL)} on the same day. Present each individual QR code to hostel security at entry and exit.</div>
-  </div>
-</body>
-</html>`;
-
-        const safeCode = (request.request_code || `VP-${requestId}`).replace(/[^A-Za-z0-9_-]/g, "");
-        res.setHeader("Content-Type", "text/html; charset=utf-8");
-        res.setHeader("Content-Disposition", `attachment; filename="${safeCode}-visitor-pass.html"`);
-        res.setHeader("Cache-Control", "no-store");
-        return res.status(200).send(html);
-    } catch (error) {
-        console.error("Download Visitor Pass Error:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to generate downloadable visitor pass."
-        });
-    }
-};
-
 module.exports = {
     getStudentVisitorEligibility,
     createStudentVisitorRequest,
     getStudentVisitors,
-    getStudentVisitorById,
-    downloadStudentVisitorMemberQrPng,
-    downloadStudentVisitorPass
+    getStudentVisitorById
 };

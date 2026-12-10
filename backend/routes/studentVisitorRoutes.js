@@ -5,9 +5,7 @@ const {
     getStudentVisitorEligibility,
     createStudentVisitorRequest,
     getStudentVisitors,
-    getStudentVisitorById,
-    downloadStudentVisitorMemberQrPng,
-    downloadStudentVisitorPass
+    getStudentVisitorById
 } = require("../controllers/studentVisitorController");
 
 const router = express.Router();
@@ -24,8 +22,6 @@ router.get("/eligibility", requireStudent, getStudentVisitorEligibility);
 router.get("/", requireStudent, getStudentVisitors);
 router.post("/", requireStudent, createVisitorLimiter, handleVisitorPhotoUpload, createStudentVisitorRequest);
 
-router.get("/:id/pass", requireStudent, downloadStudentVisitorPass);
-router.get("/:id/members/:memberId/qr.png", requireStudent, downloadStudentVisitorMemberQrPng);
 router.get("/:id", requireStudent, getStudentVisitorById);
 
 module.exports = router;
