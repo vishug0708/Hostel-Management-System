@@ -1,5 +1,166 @@
+const fs = require("fs");
+const path = require("path");
 const db = require("../config/database");
 const { getRecipientFeed, getRecipientUnreadCount } = require("../services/announcementService");
+
+const RESTRICTED_PROFILE_FIELDS = [
+    "id",
+    "student_id",
+    "date_of_birth",
+    "dob",
+    "gender",
+    "permanent_address",
+    "address",
+    "college",
+    "course",
+    "admission_year",
+    "current_semester",
+    "semester",
+    "hostel",
+    "hostel_fee",
+    "room_no",
+    "room_number",
+    "block",
+    "bed_no",
+    "room_type",
+    "allocation_date",
+    "parent_name",
+    "guardian_name",
+    "guardian_mobile",
+    "parent_mobile",
+    "parent_email",
+    "relationship",
+    "status",
+    "role",
+    "password",
+    "confirm_password"
+];
+
+const removeFileQuietly = async (filePath) => {
+    if (!filePath) return;
+    try {
+        await fs.promises.unlink(filePath);
+    } catch {
+        // Ignore cleanup errors for missing files
+    }
+};
+
+const validateUploadedImageMagicBytes = async (filePath) => {
+    let handle;
+    try {
+        handle = await fs.promises.open(filePath, "r");
+        const buf = Buffer.alloc(12);
+        const { bytesRead } = await handle.read(buf, 0, 12, 0);
+        if (bytesRead < 4) return false;
+
+        const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+        const isPng =
+            bytesRead >= 8 &&
+            buf[0] === 0x89 &&
+            buf[1] === 0x50 &&
+            buf[2] === 0x4e &&
+            buf[3] === 0x47 &&
+            buf[4] === 0x0d &&
+            buf[5] === 0x0a &&
+            buf[6] === 0x1a &&
+            buf[7] === 0x0a;
+        const isWebp =
+            bytesRead >= 12 &&
+            buf.slice(0, 4).toString("ascii") === "RIFF" &&
+            buf.slice(8, 12).toString("ascii") === "WEBP";
+
+        return isJpeg || isPng || isWebp;
+    } catch {
+        return false;
+    } finally {
+        if (handle) {
+            await handle.close().catch(() => {});
+        }
+    }
+};
+
+const fetchEnrichedStudentProfile = async (studentId) => {
+    const [[studentRows], [roomRows], [invoiceRows]] = await Promise.all([
+        db.query(
+            `SELECT
+                id,
+                name,
+                email,
+                mobile,
+                hostel_fee,
+                photo,
+                parent_email,
+                college,
+                course,
+                hostel
+             FROM students
+             WHERE id = ?
+             LIMIT 1`,
+            [studentId]
+        ),
+        db.query(
+            `SELECT
+                ra.room_id,
+                ra.bed_no,
+                ra.allocation_date,
+                r.room_no,
+                r.block,
+                r.total_beds,
+                r.hostel AS room_hostel
+             FROM room_allocation ra
+             INNER JOIN rooms r ON ra.room_id = r.id
+             WHERE ra.student_id = ?
+             AND ra.status = 'Allocated'
+             ORDER BY ra.id DESC
+             LIMIT 1`,
+            [studentId]
+        ),
+        db.query(
+            `SELECT
+                academic_year,
+                semester,
+                semester_number
+             FROM fee_invoices
+             WHERE student_id = ?
+             AND status != 'Cancelled'
+             ORDER BY semester_number DESC, id DESC
+             LIMIT 1`,
+            [studentId]
+        )
+    ]);
+
+    if (studentRows.length === 0) return null;
+
+    const base = studentRows[0];
+    const activeRoom = roomRows[0] || null;
+    const latestInvoice = invoiceRows[0] || null;
+
+    const totalBeds = Number(activeRoom?.total_beds || 0);
+    const derivedRoomType =
+        totalBeds === 1
+            ? "Single Seater"
+            : totalBeds > 1
+              ? `${totalBeds}-Sharing`
+              : null;
+
+    const currentSemester = latestInvoice?.semester_number
+        ? `Semester ${latestInvoice.semester_number}`
+        : latestInvoice?.semester || null;
+
+    return {
+        ...base,
+        status: "Active",
+        role: "student",
+        room_no: activeRoom?.room_no || null,
+        block: activeRoom?.block || null,
+        bed_no: activeRoom?.bed_no || null,
+        allocation_date: activeRoom?.allocation_date || null,
+        hostel: activeRoom?.room_hostel || base.hostel || null,
+        room_type: derivedRoomType,
+        current_semester: currentSemester,
+        academic_year: latestInvoice?.academic_year || null
+    };
+};
 
 const formatShortDate = (val) => {
     if (!val) return "";
@@ -38,44 +199,39 @@ const getAuthenticatedStudentId = (req) => {
 // ===============================
 const getStudentProfile = async (req, res) => {
     try {
-        const studentId = req.params.id;
+        const authStudentId = getAuthenticatedStudentId(req);
+        if (!authStudentId) {
+            return res.status(401).json({
+                success: false,
+                message: "Student authentication required."
+            });
+        }
 
-        const [rows] = await db.query(
-            `SELECT
-                id,
-                name,
-                email,
-                mobile,
-                hostel_fee,
-                photo,
-                parent_email,
-                college,
-                course,
-                hostel
-             FROM students
-             WHERE id = ?`,
-            [studentId]
-        );
+        if (req.params.id && Number(req.params.id) !== authStudentId) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only view your own profile."
+            });
+        }
 
-        if (rows.length === 0) {
+        const profile = await fetchEnrichedStudentProfile(authStudentId);
+        if (!profile) {
             return res.status(404).json({
                 success: false,
                 message: "Student not found."
             });
         }
 
-        res.json({
+        return res.json({
             success: true,
-            student: rows[0]
+            student: profile
         });
-
     } catch (error) {
         console.error("Get Student Profile Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: "Failed to fetch student profile.",
-            error: error.message
+            message: "Failed to fetch student profile."
         });
     }
 };
@@ -85,84 +241,154 @@ const getStudentProfile = async (req, res) => {
 // UPDATE STUDENT PROFILE
 // ===============================
 const updateStudentProfile = async (req, res) => {
+    const uploadedPath = req.file?.path || null;
+
     try {
-        const studentId = req.params.id;
-
-        const {
-            name,
-            email,
-            mobile
-        } = req.body;
-
-        if (!name || !name.trim()) {
-            return res.status(400).json({
+        const authStudentId = getAuthenticatedStudentId(req);
+        if (!authStudentId) {
+            await removeFileQuietly(uploadedPath);
+            return res.status(401).json({
                 success: false,
-                message: "Name is required."
+                message: "Student authentication required."
             });
         }
 
-        if (!email || !email.trim()) {
-            return res.status(400).json({
+        if (req.params.id && Number(req.params.id) !== authStudentId) {
+            await removeFileQuietly(uploadedPath);
+            return res.status(403).json({
                 success: false,
-                message: "Email is required."
+                message: "Access denied. You can only modify your own profile."
             });
         }
 
-        if (!mobile || !mobile.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: "Mobile number is required."
-            });
-        }
-
-        const [studentRows] = await db.query(
-            `SELECT id, photo
-             FROM students
-             WHERE id = ?`,
-            [studentId]
+        const attemptedRestricted = RESTRICTED_PROFILE_FIELDS.filter(
+            (key) => req.body && Object.prototype.hasOwnProperty.call(req.body, key)
         );
+        if (attemptedRestricted.length > 0) {
+            await removeFileQuietly(uploadedPath);
+            return res.status(403).json({
+                success: false,
+                message: `Modification of restricted profile fields is not allowed: ${attemptedRestricted.join(", ")}.`
+            });
+        }
 
-        if (studentRows.length === 0) {
+        const [[existingRows]] = await Promise.all([
+            db.query(
+                `SELECT id, name, email, mobile, photo
+                 FROM students
+                 WHERE id = ?
+                 LIMIT 1`,
+                [authStudentId]
+            )
+        ]);
+
+        if (existingRows.length === 0) {
+            await removeFileQuietly(uploadedPath);
             return res.status(404).json({
                 success: false,
                 message: "Student not found."
             });
         }
 
-        const [emailRows] = await db.query(
-            `SELECT id
-             FROM students
-             WHERE email = ?
-             AND id != ?`,
-            [email.trim(), studentId]
-        );
+        const current = existingRows[0];
+        const isPhotoOnlyUpdate =
+            Boolean(req.file) &&
+            req.body?.name === undefined &&
+            req.body?.email === undefined &&
+            req.body?.mobile === undefined;
 
-        if (emailRows.length > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "This email is already registered."
-            });
+        let nextName = current.name;
+        let nextEmail = current.email;
+        let nextMobile = current.mobile;
+
+        if (!isPhotoOnlyUpdate) {
+            nextName = String(req.body?.name || "").replace(/\s+/g, " ").trim();
+            nextEmail = String(req.body?.email || "").trim().toLowerCase();
+            nextMobile = String(req.body?.mobile || "").trim();
+
+            if (!nextName) {
+                await removeFileQuietly(uploadedPath);
+                return res.status(400).json({
+                    success: false,
+                    message: "Full name is required."
+                });
+            }
+
+            if (nextName.length < 2 || nextName.length > 20) {
+                await removeFileQuietly(uploadedPath);
+                return res.status(400).json({
+                    success: false,
+                    message: "Full name must be between 2 and 20 characters."
+                });
+            }
+
+            if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nextEmail) || nextEmail.length > 150) {
+                await removeFileQuietly(uploadedPath);
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid email address."
+                });
+            }
+
+            if (!/^\d{10}$/.test(nextMobile)) {
+                await removeFileQuietly(uploadedPath);
+                return res.status(400).json({
+                    success: false,
+                    message: "Mobile number must be exactly 10 numeric digits."
+                });
+            }
+
+            const emailChanged = nextEmail !== String(current.email || "").trim().toLowerCase();
+            const mobileChanged = nextMobile !== String(current.mobile || "").trim();
+
+            if (emailChanged) {
+                const [emailRows] = await db.query(
+                    `SELECT id
+                     FROM students
+                     WHERE LOWER(email) = ?
+                     AND id != ?
+                     LIMIT 1`,
+                    [nextEmail, authStudentId]
+                );
+                if (emailRows.length > 0) {
+                    await removeFileQuietly(uploadedPath);
+                    return res.status(409).json({
+                        success: false,
+                        message: "This email address is already registered to another account."
+                    });
+                }
+            }
+
+            if (mobileChanged) {
+                const [mobileRows] = await db.query(
+                    `SELECT id
+                     FROM students
+                     WHERE mobile = ?
+                     AND id != ?
+                     LIMIT 1`,
+                    [nextMobile, authStudentId]
+                );
+                if (mobileRows.length > 0) {
+                    await removeFileQuietly(uploadedPath);
+                    return res.status(409).json({
+                        success: false,
+                        message: "This mobile number is already registered to another account."
+                    });
+                }
+            }
         }
 
-        const [mobileRows] = await db.query(
-            `SELECT id
-             FROM students
-             WHERE mobile = ?
-             AND id != ?`,
-            [mobile.trim(), studentId]
-        );
-
-        if (mobileRows.length > 0) {
-            return res.status(409).json({
-                success: false,
-                message: "This mobile number is already registered."
-            });
-        }
-
-        let photo = studentRows[0].photo;
-
+        let nextPhoto = current.photo;
         if (req.file) {
-            photo = `uploads/students/${req.file.filename}`;
+            const validMagic = await validateUploadedImageMagicBytes(req.file.path);
+            if (!validMagic) {
+                await removeFileQuietly(uploadedPath);
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid image file content. Please upload a genuine JPG, JPEG, PNG or WEBP image."
+                });
+            }
+            nextPhoto = `uploads/students/${req.file.filename}`;
         }
 
         await db.query(
@@ -173,45 +399,38 @@ const updateStudentProfile = async (req, res) => {
                 mobile = ?,
                 photo = ?
              WHERE id = ?`,
-            [
-                name.trim(),
-                email.trim(),
-                mobile.trim(),
-                photo,
-                studentId
-            ]
+            [nextName, nextEmail, nextMobile, nextPhoto, authStudentId]
         );
 
-        const [updatedRows] = await db.query(
-            `SELECT
-                id,
-                name,
-                email,
-                mobile,
-                hostel_fee,
-                photo,
-                parent_email,
-                college,
-                course,
-                hostel
-             FROM students
-             WHERE id = ?`,
-            [studentId]
-        );
+        // Safely clean up replaced student photo file inside uploads/students
+        if (req.file && current.photo && current.photo !== nextPhoto) {
+            const normalizedOld = String(current.photo).replace(/^\/+/, "");
+            const oldBasename = path.basename(normalizedOld);
+            if (oldBasename && oldBasename !== req.file.filename) {
+                const uploadsDir = path.resolve(__dirname, "../uploads/students");
+                const oldPath = path.resolve(uploadsDir, oldBasename);
+                if (oldPath.startsWith(uploadsDir + path.sep)) {
+                    await removeFileQuietly(oldPath);
+                }
+            }
+        }
 
-        res.json({
+        const updatedProfile = await fetchEnrichedStudentProfile(authStudentId);
+
+        return res.json({
             success: true,
-            message: "Profile updated successfully.",
-            student: updatedRows[0]
+            message: isPhotoOnlyUpdate
+                ? "Profile photo updated successfully."
+                : "Profile updated successfully.",
+            student: updatedProfile
         });
-
     } catch (error) {
+        await removeFileQuietly(uploadedPath);
         console.error("Update Student Profile Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: "Failed to update student profile.",
-            error: error.message
+            message: "Failed to update student profile."
         });
     }
 };

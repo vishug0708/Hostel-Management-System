@@ -41,8 +41,9 @@ const storage = multer.diskStorage({
         cb(null, uploadDirectory);
     },
     filename: (req, file, cb) => {
-        const extension = path.extname(file.originalname);
-        const fileName = `student-${req.params.id}-${Date.now()}${extension}`;
+        const extension = path.extname(file.originalname || "").toLowerCase();
+        const authId = req.user?.student_id || req.user?.id || req.params.id || "student";
+        const fileName = `student-${authId}-${Date.now()}${extension}`;
         cb(null, fileName);
     }
 });
@@ -58,8 +59,10 @@ const fileFilter = (req, file, cb) => {
         "image/png",
         "image/webp"
     ];
+    const allowedExtensions = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+    const ext = path.extname(file.originalname || "").toLowerCase();
 
-    if (allowedTypes.includes(file.mimetype)) {
+    if (allowedTypes.includes(file.mimetype) && allowedExtensions.has(ext)) {
         cb(null, true);
     } else {
         cb(
@@ -79,6 +82,22 @@ const upload = multer({
     }
 });
 
+const handleProfilePhotoUpload = (req, res, next) => {
+    upload.single("photo")(req, res, (err) => {
+        if (!err) return next();
+        if (err.code === "LIMIT_FILE_SIZE") {
+            return res.status(400).json({
+                success: false,
+                message: "Photo size must be 5 MB or less."
+            });
+        }
+        return res.status(400).json({
+            success: false,
+            message: err.message || "Invalid image file."
+        });
+    });
+};
+
 // ===============================
 // STUDENT DASHBOARD (AUTHENTICATED)
 // ===============================
@@ -96,21 +115,36 @@ router.get(
 );
 
 // ===============================
-// STUDENT PROFILE
+// STUDENT PROFILE (AUTHENTICATED)
 // ===============================
 
 router.get(
+    "/profile",
+    authMiddleware,
+    getStudentProfile
+);
+
+router.get(
     "/profile/:id",
+    authMiddleware,
     getStudentProfile
 );
 
 // ===============================
-// UPDATE STUDENT PROFILE
+// UPDATE STUDENT PROFILE (AUTHENTICATED)
 // ===============================
 
 router.put(
+    "/profile",
+    authMiddleware,
+    handleProfilePhotoUpload,
+    updateStudentProfile
+);
+
+router.put(
     "/profile/:id",
-    upload.single("photo"),
+    authMiddleware,
+    handleProfilePhotoUpload,
     updateStudentProfile
 );
 
