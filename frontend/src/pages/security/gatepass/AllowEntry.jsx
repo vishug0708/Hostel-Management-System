@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "./AllowEntry.css";
 
@@ -17,12 +17,12 @@ const AllowEntry = () => {
     const security = JSON.parse(localStorage.getItem("security") || "{}");
     const securityToken = localStorage.getItem("securityToken");
 
-    const getHeaders = () => ({
+    const getHeaders = useCallback(() => ({
         "Content-Type": "application/json",
         ...(securityToken ? { Authorization: `Bearer ${securityToken}` } : {})
-    });
+    }), [securityToken]);
 
-    const fetchGatePass = async () => {
+    const fetchGatePass = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -47,13 +47,17 @@ const AllowEntry = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [getHeaders, id]);
 
     useEffect(() => {
         if (!gatePass) {
-            fetchGatePass();
+            const timer = setTimeout(() => {
+                fetchGatePass();
+            }, 0);
+            return () => clearTimeout(timer);
         }
-    }, [id]);
+        return undefined;
+    }, [fetchGatePass, gatePass]);
 
     const handleAllowEntry = async () => {
         if (!gatePass?.id || processing) {
@@ -68,7 +72,9 @@ const AllowEntry = () => {
                 method: "PUT",
                 headers: getHeaders(),
                 body: JSON.stringify({
-                    security_id: security.id || security.security_id
+                    security_id: security.id || security.security_id,
+                    verification_code: gatePass.verification_code,
+                    entry_token: gatePass.entry_token || undefined
                 })
             });
 
@@ -80,7 +86,7 @@ const AllowEntry = () => {
 
             navigate("/security/gatepass/scan", {
                 replace: true,
-                state: { message: "Student entry recorded successfully." }
+                state: { message: data.message || "Student entry recorded successfully." }
             });
         } catch (err) {
             setError(err.message || "Unable to allow entry.");
@@ -100,6 +106,7 @@ const AllowEntry = () => {
         const value = new Date(date);
         if (Number.isNaN(value.getTime())) return date;
         return value.toLocaleDateString("en-IN", {
+            timeZone: "Asia/Kolkata",
             day: "2-digit",
             month: "short",
             year: "numeric"
@@ -122,6 +129,7 @@ const AllowEntry = () => {
         const value = new Date(date);
         if (Number.isNaN(value.getTime())) return date;
         return value.toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
             day: "2-digit",
             month: "short",
             year: "numeric",
@@ -198,10 +206,18 @@ const AllowEntry = () => {
                         ) : (
                             <>
                                 <div className="security-entry-status">
-                                    <span>✓</span>
+                                    <span>{gatePass.is_late_return ? "⏰" : "✓"}</span>
                                     <div>
-                                        <strong>Return Verification Ready</strong>
-                                        <p>The student has a recorded hostel exit and can now be allowed back inside.</p>
+                                        <strong>
+                                            {gatePass.is_late_return
+                                                ? "Return Verification Ready (Late Return)"
+                                                : "Return Verification Ready"}
+                                        </strong>
+                                        <p>
+                                            {gatePass.is_late_return
+                                                ? `Scheduled return time passed (${gatePass.late_duration_text || "overdue"}). Return-only hostel entry is still allowed and will be logged as Late Return.`
+                                                : "The student has a recorded hostel exit and can now be allowed back inside."}
+                                        </p>
                                     </div>
                                 </div>
 

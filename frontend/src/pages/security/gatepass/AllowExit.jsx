@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import "./AllowExit.css";
 
@@ -17,12 +17,12 @@ const AllowExit = () => {
     const security = JSON.parse(localStorage.getItem("security") || "{}");
     const securityToken = localStorage.getItem("securityToken");
 
-    const getHeaders = () => ({
+    const getHeaders = useCallback(() => ({
         "Content-Type": "application/json",
         ...(securityToken ? { Authorization: `Bearer ${securityToken}` } : {})
-    });
+    }), [securityToken]);
 
-    const fetchGatePass = async () => {
+    const fetchGatePass = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -47,13 +47,17 @@ const AllowExit = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [getHeaders, id]);
 
     useEffect(() => {
         if (!gatePass) {
-            fetchGatePass();
+            const timer = setTimeout(() => {
+                fetchGatePass();
+            }, 0);
+            return () => clearTimeout(timer);
         }
-    }, [id]);
+        return undefined;
+    }, [fetchGatePass, gatePass]);
 
     const handleAllowExit = async () => {
         if (!gatePass?.id || processing) {
@@ -68,7 +72,8 @@ const AllowExit = () => {
                 method: "PUT",
                 headers: getHeaders(),
                 body: JSON.stringify({
-                    security_id: security.id || security.security_id
+                    security_id: security.id || security.security_id,
+                    verification_code: gatePass.verification_code
                 })
             });
 
@@ -100,6 +105,7 @@ const AllowExit = () => {
         const value = new Date(date);
         if (Number.isNaN(value.getTime())) return date;
         return value.toLocaleDateString("en-IN", {
+            timeZone: "Asia/Kolkata",
             day: "2-digit",
             month: "short",
             year: "numeric"
@@ -122,6 +128,7 @@ const AllowExit = () => {
         const value = new Date(date);
         if (Number.isNaN(value.getTime())) return date;
         return value.toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
             day: "2-digit",
             month: "short",
             year: "numeric",
