@@ -1,5 +1,14 @@
 const crypto = require("crypto");
 const db = require("../config/database");
+const {
+    GATE_PASS_DATE_SQL,
+    GATE_PASS_TIME_SQL,
+    GATE_PASS_EXIT_DATETIME_SQL,
+    GATE_PASS_ENTRY_DATETIME_SQL,
+    GATE_PASS_UTC_DATETIME_SQL,
+    enrichGatePassRecord,
+    getGatePassSchemaCapabilities
+} = require("../utils/gatePassHelpers");
 
 // ======================================================
 // GET ALL GATE PASS REQUESTS FOR RECTOR
@@ -7,26 +16,28 @@ const db = require("../config/database");
 // ======================================================
 const getAllGatePasses = async (req, res) => {
     try {
+        const caps = await getGatePassSchemaCapabilities(db);
         const [rows] = await db.query(`
             SELECT
                 gp.id,
                 gp.student_id,
                 gp.purpose,
                 gp.destination,
-                gp.out_date,
-                gp.return_date,
-                gp.out_time,
-                gp.return_time,
-                gp.exit_datetime,
-                gp.entry_datetime,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
+                ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
+                ${GATE_PASS_UTC_DATETIME_SQL("gp.created_at", "created_at")},
                 gp.rector,
-                gp.created_at,
                 gp.verification_code,
                 gp.qr_code,
                 gp.otp_verified,
                 gp.parent_decision,
                 gp.security_exit,
                 gp.security_entry,
+                ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
 
                 s.name AS student_name,
                 s.email AS student_email,
@@ -36,6 +47,8 @@ const getAllGatePasses = async (req, res) => {
                 s.course,
                 s.hostel,
                 s.photo,
+                rm.room_no,
+                rm.block,
                 r.name AS rector_name,
                 r.phone AS rector_mobile
 
@@ -43,6 +56,17 @@ const getAllGatePasses = async (req, res) => {
 
             INNER JOIN students s
                 ON gp.student_id = s.id
+
+            LEFT JOIN room_allocation ra
+                ON ra.id = (
+                    SELECT MAX(ra2.id)
+                    FROM room_allocation ra2
+                    WHERE ra2.student_id = s.id
+                      AND ra2.status = 'Allocated'
+                )
+
+            LEFT JOIN rooms rm
+                ON ra.room_id = rm.id
 
             LEFT JOIN rectors r
                 ON gp.approved_by_rector_id = r.id
@@ -52,7 +76,7 @@ const getAllGatePasses = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            gatePasses: rows
+            gatePasses: rows.map((row) => enrichGatePassRecord(row))
         });
 
     } catch (error) {
@@ -79,12 +103,12 @@ const getPendingGatePasses = async (req, res) => {
                 gp.student_id,
                 gp.purpose,
                 gp.destination,
-                gp.out_date,
-                gp.return_date,
-                gp.out_time,
-                gp.return_time,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                ${GATE_PASS_UTC_DATETIME_SQL("gp.created_at", "created_at")},
                 gp.rector,
-                gp.created_at,
                 gp.otp_verified,
                 gp.parent_decision,
 
@@ -115,7 +139,7 @@ const getPendingGatePasses = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            gatePasses: rows
+            gatePasses: rows.map((row) => enrichGatePassRecord(row))
         });
 
     } catch (error) {
@@ -145,10 +169,31 @@ const getGatePassById = async (req, res) => {
             });
         }
 
+        const caps = await getGatePassSchemaCapabilities(db);
+
         const [rows] = await db.query(
             `
             SELECT
-                gp.*,
+                gp.id,
+                gp.student_id,
+                gp.purpose,
+                gp.destination,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
+                ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
+                ${GATE_PASS_UTC_DATETIME_SQL("gp.created_at", "created_at")},
+                ${GATE_PASS_UTC_DATETIME_SQL("gp.otp_verified_at", "otp_verified_at")},
+                gp.rector,
+                gp.verification_code,
+                gp.qr_code,
+                gp.otp_verified,
+                gp.parent_decision,
+                gp.security_exit,
+                gp.security_entry,
+                ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
 
                 s.name AS student_name,
                 s.email AS student_email,
@@ -158,6 +203,8 @@ const getGatePassById = async (req, res) => {
                 s.course,
                 s.hostel,
                 s.photo,
+                rm.room_no,
+                rm.block,
                 r.name AS rector_name,
                 r.phone AS rector_mobile
 
@@ -165,6 +212,17 @@ const getGatePassById = async (req, res) => {
 
             INNER JOIN students s
                 ON gp.student_id = s.id
+
+            LEFT JOIN room_allocation ra
+                ON ra.id = (
+                    SELECT MAX(ra2.id)
+                    FROM room_allocation ra2
+                    WHERE ra2.student_id = s.id
+                      AND ra2.status = 'Allocated'
+                )
+
+            LEFT JOIN rooms rm
+                ON ra.room_id = rm.id
 
             LEFT JOIN rectors r
                 ON gp.approved_by_rector_id = r.id
@@ -185,7 +243,7 @@ const getGatePassById = async (req, res) => {
 
         return res.status(200).json({
             success: true,
-            gatePass: rows[0]
+            gatePass: enrichGatePassRecord(rows[0])
         });
 
     } catch (error) {

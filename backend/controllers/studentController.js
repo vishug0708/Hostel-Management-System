@@ -536,16 +536,24 @@ const getStudentDashboard = async (req, res) => {
                     id,
                     purpose,
                     destination,
-                    out_date,
-                    return_date,
+                    DATE_FORMAT(out_date, '%Y-%m-%d') AS out_date,
+                    DATE_FORMAT(return_date, '%Y-%m-%d') AS return_date,
                     rector,
                     otp_verified,
-                    otp_verified_at,
+                    CASE WHEN otp_verified_at IS NOT NULL THEN DATE_FORMAT(otp_verified_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS otp_verified_at,
                     security_exit,
-                    security_exit_time,
+                    CASE
+                        WHEN exit_datetime IS NOT NULL THEN DATE_FORMAT(exit_datetime, '%Y-%m-%dT%H:%i:%sZ')
+                        WHEN security_exit_time IS NOT NULL THEN DATE_FORMAT(CONVERT_TZ(security_exit_time, '+05:30', '+00:00'), '%Y-%m-%dT%H:%i:%sZ')
+                        ELSE NULL
+                    END AS security_exit_time,
                     security_entry,
-                    security_entry_time,
-                    created_at
+                    CASE
+                        WHEN security_entry_time IS NOT NULL THEN DATE_FORMAT(security_entry_time, '%Y-%m-%dT%H:%i:%sZ')
+                        WHEN entry_datetime IS NOT NULL THEN DATE_FORMAT(CONVERT_TZ(entry_datetime, '+05:30', '+00:00'), '%Y-%m-%dT%H:%i:%sZ')
+                        ELSE NULL
+                    END AS security_entry_time,
+                    CASE WHEN created_at IS NOT NULL THEN DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS created_at
                  FROM gate_pass
                  WHERE student_id = ?
                  ORDER BY id DESC`,

@@ -1,133 +1,83 @@
 const db = require("../config/database");
+const {
+    GATE_PASS_DATE_SQL,
+    GATE_PASS_TIME_SQL,
+    GATE_PASS_EXIT_DATETIME_SQL,
+    GATE_PASS_ENTRY_DATETIME_SQL,
+    GATE_PASS_UTC_DATETIME_SQL,
+    getIndiaNowParts,
+    normalizeDateYmd,
+    normalizeTimeHms,
+    buildIstDate,
+    computeMinuteDiff,
+    formatDurationText,
+    enrichGatePassRecord,
+    getGatePassSchemaCapabilities,
+    recordSecurityAuditLog
+} = require("../utils/gatePassHelpers");
+const {
+    createReturnEntryToken,
+    verifyReturnEntryToken
+} = require("../utils/gatePassToken");
 
-// ======================================================
-// INDIA DATE/TIME HELPERS
-// ======================================================
+const buildGatePassSelectFields = (caps) => `
+    gp.id,
+    gp.student_id,
+    gp.purpose,
+    gp.destination,
+    ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+    ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+    ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+    ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+    ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
+    ${GATE_PASS_EXIT_DATETIME_SQL("security_exit_time")},
+    ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
+    ${GATE_PASS_ENTRY_DATETIME_SQL("security_entry_time")},
+    ${GATE_PASS_UTC_DATETIME_SQL("gp.created_at", "created_at")},
+    ${GATE_PASS_UTC_DATETIME_SQL("gp.otp_verified_at", "otp_verified_at")},
+    gp.rector,
+    gp.approved_by_rector_id,
+    gp.parent_decision,
+    gp.verification_code,
+    gp.qr_code,
+    gp.otp_verified,
+    gp.security_exit,
+    gp.security_entry,
+    ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
+    ${caps.hasVerifiedByColumns ? "gp.exit_verified_by, gp.entry_verified_by," : ""}
+    s.name,
+    s.email,
+    s.mobile,
+    s.parent_email,
+    s.college,
+    s.course,
+    s.hostel,
+    s.photo,
+    rm.room_no,
+    rm.block,
+    rec.name AS rector_name,
+    rec.phone AS rector_mobile
+`;
 
-const getIndiaNowParts = () => {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Kolkata",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false
-    }).formatToParts(new Date());
+const GATE_PASS_JOINS = `
+    FROM gate_pass gp
+    INNER JOIN students s ON gp.student_id = s.id
+    LEFT JOIN room_allocation ra ON ra.id = (
+        SELECT MAX(ra2.id)
+        FROM room_allocation ra2
+        WHERE ra2.student_id = s.id
+          AND ra2.status = 'Allocated'
+    )
+    LEFT JOIN rooms rm ON ra.room_id = rm.id
+    LEFT JOIN rectors rec ON gp.approved_by_rector_id = rec.id
+`;
 
-    const values = {};
-
-    parts.forEach((part) => {
-        if (part.type !== "literal") {
-            values[part.type] = part.value;
-        }
-    });
-
-    return {
-        date: `${values.year}-${values.month}-${values.day}`,
-        time: `${values.hour}:${values.minute}:${values.second}`
-    };
-};
-
-const normalizeDatabaseDate = (dateValue) => {
-    if (!dateValue) {
-        return null;
-    }
-
-    // mysql2 can return MySQL DATE values as JavaScript Date objects.
-    // Convert them safely to YYYY-MM-DD before comparing dates.
-    if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
-        const year = dateValue.getFullYear();
-        const month = String(dateValue.getMonth() + 1).padStart(2, "0");
-        const day = String(dateValue.getDate()).padStart(2, "0");
-
-        return `${year}-${month}-${day}`;
-    }
-
-    const value = String(dateValue).trim();
-
-    // Already an ISO MySQL date/datetime.
-    const isoMatch = value.match(/^(\d{4}-\d{2}-\d{2})/);
-
-    if (isoMatch) {
-        return isoMatch[1];
-    }
-
-    // Fallback for values such as:
-    // Sat Sep 26 2026 00:00:00 GMT+0000
-    const parsed = new Date(value);
-
-    if (!Number.isNaN(parsed.getTime())) {
-        const year = parsed.getFullYear();
-        const month = String(parsed.getMonth() + 1).padStart(2, "0");
-        const day = String(parsed.getDate()).padStart(2, "0");
-
-        return `${year}-${month}-${day}`;
-    }
-
-    return null;
-};
-
-const getGatePassDateTime = (dateValue, timeValue = "00:00:00") => {
-    const date = normalizeDatabaseDate(dateValue);
-
-    if (!date) {
-        return null;
-    }
-
-    const time = String(timeValue || "00:00:00").slice(0, 8);
-
-    return `${date} ${time}`;
-};
-
-const getReturnEndDateTime = (returnDate) => {
-    const date = normalizeDatabaseDate(returnDate);
-
-    if (!date) {
-        return null;
-    }
-
-    return `${date} 23:59:59`;
-};
-
-// ======================================================
-// LOAD COMPLETE GATE PASS
-// ======================================================
-
-const getGatePassForScan = async (qrValue) => {
-    // Keep QR verification independent from optional room data.
-    const [rows] = await db.query(
+const getGatePassForScan = async (qrValue, executor = db) => {
+    const caps = await getGatePassSchemaCapabilities(executor);
+    const [rows] = await executor.query(
         `
-        SELECT
-            gp.id,
-            gp.student_id,
-            gp.purpose,
-            gp.destination,
-            gp.out_date,
-            gp.return_date,
-            gp.out_time,
-            gp.return_time,
-            gp.exit_datetime,
-            gp.entry_datetime,
-            gp.rector,
-            gp.parent_decision,
-            gp.verification_code,
-            gp.qr_code,
-            gp.otp_verified,
-            gp.security_exit,
-            gp.security_entry,
-            gp.created_at,
-            s.name,
-            s.email,
-            s.mobile,
-            s.parent_email,
-            s.college,
-            s.course,
-            s.hostel,
-            s.photo
-        FROM gate_pass gp
-        INNER JOIN students s ON gp.student_id = s.id
+        SELECT ${buildGatePassSelectFields(caps)}
+        ${GATE_PASS_JOINS}
         WHERE gp.verification_code = ?
            OR gp.qr_code = ?
         ORDER BY gp.id DESC
@@ -136,95 +86,44 @@ const getGatePassForScan = async (qrValue) => {
         [qrValue, qrValue]
     );
 
-    if (rows.length === 0) {
-        return null;
-    }
-
-    const gatePass = rows[0];
-    gatePass.room_no = null;
-    gatePass.block = null;
-
-    try {
-        const [roomRows] = await db.query(
-            `
-            SELECT r.room_no, r.block
-            FROM room_allocation ra
-            INNER JOIN rooms r ON ra.room_id = r.id
-            WHERE ra.student_id = ?
-              AND ra.status = 'Allocated'
-            ORDER BY ra.id DESC
-            LIMIT 1
-            `,
-            [gatePass.student_id]
-        );
-
-        if (roomRows.length > 0) {
-            gatePass.room_no = roomRows[0].room_no;
-            gatePass.block = roomRows[0].block;
-        }
-    } catch (roomError) {
-        console.warn('Gate pass room lookup skipped:', roomError.message);
-    }
-
-    return gatePass;
+    return rows.length > 0 ? rows[0] : null;
 };
 
-// ======================================================
-// BUILD FRONTEND-FRIENDLY GATE PASS RESPONSE
-// ======================================================
+const getGatePassByIdInternal = async (id, executor = db) => {
+    const caps = await getGatePassSchemaCapabilities(executor);
+    const [rows] = await executor.query(
+        `
+        SELECT ${buildGatePassSelectFields(caps)}
+        ${GATE_PASS_JOINS}
+        WHERE gp.id = ?
+        LIMIT 1
+        `,
+        [id]
+    );
 
-const buildGatePassResponse = (gatePass, action = null) => {
+    return rows.length > 0 ? rows[0] : null;
+};
+
+const buildGatePassResponse = (enrichedPass, extra = {}) => {
     return {
-        id: gatePass.id,
-        student_id: gatePass.student_id,
-        student_name: gatePass.name,
-        email: gatePass.email,
-        mobile: gatePass.mobile,
-        parent_email: gatePass.parent_email,
-        college: gatePass.college,
-        course: gatePass.course,
-        hostel: gatePass.hostel,
-        photo: gatePass.photo,
-        room_no: gatePass.room_no,
-        block: gatePass.block,
-
-        purpose: gatePass.purpose,
-        destination: gatePass.destination,
-
-        out_date: gatePass.out_date,
-        return_date: gatePass.return_date,
-        out_time: gatePass.out_time,
-        return_time: gatePass.return_time,
-
-        exit_datetime: gatePass.exit_datetime,
-        entry_datetime: gatePass.entry_datetime,
-
-        rector: gatePass.rector,
-        parent_decision: gatePass.parent_decision,
-        otp_verified: gatePass.otp_verified,
-
-        security_exit: gatePass.security_exit,
-        security_entry: gatePass.security_entry,
-
-        verification_code: gatePass.verification_code,
-        qr_code: gatePass.qr_code,
-
-        action
+        ...enrichedPass,
+        student_name: enrichedPass.name,
+        action: extra.action ?? null,
+        ...extra
     };
 };
 
 // ======================================================
 // SCAN / VERIFY QR GATE PASS
+// POST /api/security/gatepass/scan
 // ======================================================
 
 const scanGatePass = async (req, res) => {
     try {
-        const { verification_code, qr_code } = req.body;
+        const { verification_code, qr_code } = req.body || {};
+        const securityId = req.user?.id || req.body?.security_id || null;
 
-        const qrValue = String(
-            verification_code || qr_code || ""
-        ).trim();
-
+        const qrValue = String(verification_code || qr_code || "").trim();
         if (!qrValue) {
             return res.status(400).json({
                 success: false,
@@ -232,185 +131,224 @@ const scanGatePass = async (req, res) => {
             });
         }
 
-        const gatePass = await getGatePassForScan(qrValue);
-
-        if (!gatePass) {
+        const rawGatePass = await getGatePassForScan(qrValue);
+        if (!rawGatePass) {
             return res.status(404).json({
                 success: false,
                 message: "Invalid Gate Pass QR Code"
             });
         }
 
-        // --------------------------------------------------
-        // PARENT OTP
-        // --------------------------------------------------
+        const enriched = enrichGatePassRecord(rawGatePass);
 
-        if (gatePass.parent_decision !== "Approved") {
+        if (enriched.parent_decision !== "Approved") {
+            const msg =
+                enriched.parent_decision === "Rejected"
+                    ? "Gate Pass has been rejected by the parent."
+                    : "Parent approval is required before security can process this gate pass.";
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "DENIED",
+                verificationStatus: "PARENT_NOT_APPROVED",
+                remarks: msg
+            });
             return res.status(403).json({
                 success: false,
                 action: "PARENT_NOT_APPROVED",
-                message:
-                    gatePass.parent_decision === "Rejected"
-                        ? "Gate Pass has been rejected by the parent."
-                        : "Parent approval is required before security can process this gate pass.",
-                gatePass: buildGatePassResponse(
-                    gatePass,
-                    "PARENT_NOT_APPROVED"
-                )
+                message: msg,
+                gatePass: buildGatePassResponse(enriched, { action: "PARENT_NOT_APPROVED" })
             });
         }
 
-        if (gatePass.otp_verified !== "Yes") {
+        if (enriched.otp_verified !== "Yes") {
+            const msg = "Parent OTP verification is incomplete.";
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "DENIED",
+                verificationStatus: "PARENT_OTP_NOT_VERIFIED",
+                remarks: msg
+            });
             return res.status(403).json({
                 success: false,
                 action: "PARENT_OTP_NOT_VERIFIED",
-                message: "Parent OTP verification is incomplete.",
-                gatePass: buildGatePassResponse(
-                    gatePass,
-                    "PARENT_OTP_NOT_VERIFIED"
-                )
+                message: msg,
+                gatePass: buildGatePassResponse(enriched, { action: "PARENT_OTP_NOT_VERIFIED" })
             });
         }
 
-        // --------------------------------------------------
-        // RECTOR APPROVAL
-        // --------------------------------------------------
-
-        if (gatePass.rector !== "Approved") {
-            return res.status(403).json({
-                success: false,
-                message: "Gate Pass is not approved by Rector",
-                gatePass: buildGatePassResponse(gatePass)
+        if (enriched.rector !== "Approved") {
+            const msg =
+                enriched.rector === "Rejected"
+                    ? "Gate Pass has been rejected by the Rector."
+                    : "Gate Pass is not approved by Rector.";
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "DENIED",
+                verificationStatus: "RECTOR_NOT_APPROVED",
+                remarks: msg
             });
-        }
-
-        const indiaNow = getIndiaNowParts();
-        const currentDateTime = `${indiaNow.date} ${indiaNow.time}`;
-
-        // Exit is allowed only on the selected exit date. The selected
-        // exit TIME is informational; security may scan before or after it.
-        if (gatePass.security_exit !== "Yes") {
-            const exitDate = normalizeDatabaseDate(gatePass.out_date);
-
-            if (exitDate && indiaNow.date < exitDate) {
-                return res.status(403).json({
-                    success: false,
-                    action: "EXIT_NOT_STARTED",
-                    message: `Gate Pass exit is available on ${exitDate}.`,
-                    gatePass: buildGatePassResponse(gatePass, "EXIT_NOT_STARTED")
-                });
-            }
-
-            if (exitDate && indiaNow.date > exitDate) {
-                return res.status(403).json({
-                    success: false,
-                    action: "DENIED",
-                    message: "The selected exit date has passed. This gate pass cannot be used for exit.",
-                    gatePass: buildGatePassResponse(gatePass, "DENIED")
-                });
-            }
-        }
-
-        // --------------------------------------------------
-        // GATE PASS EXPIRY
-        // Gate pass remains valid until the end of return date.
-        // --------------------------------------------------
-
-        const returnEndDateTime = getReturnEndDateTime(
-            gatePass.return_date
-        );
-
-        if (
-            returnEndDateTime &&
-            currentDateTime > returnEndDateTime &&
-            gatePass.security_entry !== "Yes"
-        ) {
             return res.status(403).json({
                 success: false,
-                expired: true,
                 action: "DENIED",
-                message: "Gate Pass has expired",
-                gatePass: buildGatePassResponse(
-                    gatePass,
-                    "DENIED"
-                )
+                message: msg,
+                gatePass: buildGatePassResponse(enriched, { action: "DENIED" })
             });
         }
 
-        // --------------------------------------------------
-        // COMPLETED GATE PASS
-        // No more ENTRY / EXIT after both are completed.
-        // --------------------------------------------------
-
-        if (
-            gatePass.security_exit === "Yes" &&
-            gatePass.security_entry === "Yes"
-        ) {
+        // Completed gate pass cannot be reused for exit or entry
+        if (enriched.security_exit === "Yes" && enriched.security_entry === "Yes") {
+            const msg = "Gate Pass is already completed. No further entry or exit is allowed.";
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "DENIED",
+                verificationStatus: "ALREADY_COMPLETED",
+                remarks: msg
+            });
             return res.status(409).json({
                 success: false,
                 completed: true,
                 action: "DENIED",
-                message:
-                    "Gate Pass is already completed. No further entry or exit is allowed.",
-                gatePass: buildGatePassResponse(
-                    gatePass,
-                    "DENIED"
-                )
+                message: msg,
+                gatePass: buildGatePassResponse(enriched, { action: "DENIED" })
             });
         }
 
-        // --------------------------------------------------
-        // EXIT ACTION
-        // Student has not left the hostel yet.
-        // --------------------------------------------------
+        // ENTRY / RETURN SCAN:
+        // If student already exited and has not returned yet, ALWAYS allow return verification
+        // even after the scheduled return date/time has expired (late return supported).
+        if (enriched.security_exit === "Yes" && enriched.security_entry !== "Yes") {
+            const now = new Date();
+            const scheduledReturn = buildIstDate(
+                enriched.return_date,
+                enriched.return_time,
+                "23:59:59"
+            );
+            const lateMinutes = scheduledReturn ? computeMinuteDiff(now, scheduledReturn) : 0;
+            const isLateReturn = lateMinutes > 0;
+            const lateDurationText = isLateReturn ? formatDurationText(lateMinutes) : null;
 
-        if (gatePass.security_exit !== "Yes") {
-            return res.status(200).json({
-                success: true,
-                action: "EXIT",
-                message:
-                    "Gate Pass verified. Student is allowed to exit.",
-                gatePass: buildGatePassResponse(
-                    gatePass,
-                    "EXIT"
-                )
+            const entryToken = createReturnEntryToken({
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                verificationCode: enriched.verification_code,
+                exitTimestamp: enriched.exit_datetime
             });
-        }
 
-        // --------------------------------------------------
-        // ENTRY ACTION
-        // Student has already exited and has not returned.
-        // --------------------------------------------------
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "SCAN",
+                verificationStatus: isLateReturn ? "ENTRY_READY_LATE" : "ENTRY_READY",
+                isLateReturn,
+                lateDurationMinutes: isLateReturn ? lateMinutes : null,
+                remarks: isLateReturn
+                    ? `Overdue return-only verification (${lateDurationText})`
+                    : "Verified for hostel entry"
+            });
 
-        if (
-            gatePass.security_exit === "Yes" &&
-            gatePass.security_entry !== "Yes"
-        ) {
             return res.status(200).json({
                 success: true,
                 action: "ENTRY",
-                message:
-                    "Gate Pass verified. Student is allowed to enter.",
-                gatePass: buildGatePassResponse(
-                    gatePass,
-                    "ENTRY"
-                )
+                return_only: true,
+                entry_allowed: true,
+                exit_allowed: false,
+                entry_token: entryToken,
+                is_overdue: isLateReturn,
+                is_late_return: isLateReturn,
+                late_duration_minutes: lateMinutes,
+                late_duration_text: lateDurationText,
+                message: isLateReturn
+                    ? `Overdue gate pass verified for return-only entry (${lateDurationText} late).`
+                    : "Gate Pass verified. Student is allowed to enter.",
+                gatePass: buildGatePassResponse(enriched, {
+                    action: "ENTRY",
+                    return_only: true,
+                    entry_token: entryToken,
+                    is_late_return: isLateReturn,
+                    late_duration_minutes: lateMinutes,
+                    late_duration_text: lateDurationText
+                })
             });
         }
 
-        return res.status(400).json({
-            success: false,
-            action: "DENIED",
-            message: "Gate Pass cannot be processed.",
-            gatePass: buildGatePassResponse(
-                gatePass,
-                "DENIED"
-            )
+        // EXIT SCAN:
+        // Enforce strict exit date and scheduled return deadline; never extend exit authorization.
+        const now = new Date();
+        const indiaNow = getIndiaNowParts(now);
+        const exitDate = normalizeDateYmd(enriched.out_date);
+        const scheduledReturn = buildIstDate(
+            enriched.return_date,
+            enriched.return_time,
+            "23:59:59"
+        );
+        const nowMinute = Math.floor(now.getTime() / 60000);
+        const returnMinute = scheduledReturn ? Math.floor(scheduledReturn.getTime() / 60000) : null;
+
+        if (exitDate && indiaNow.date < exitDate) {
+            const msg = `Gate Pass exit is available on ${exitDate}.`;
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "DENIED",
+                verificationStatus: "EXIT_NOT_STARTED",
+                remarks: msg
+            });
+            return res.status(403).json({
+                success: false,
+                action: "EXIT_NOT_STARTED",
+                message: msg,
+                gatePass: buildGatePassResponse(enriched, { action: "EXIT_NOT_STARTED" })
+            });
+        }
+
+        if ((exitDate && indiaNow.date > exitDate) || (returnMinute !== null && nowMinute > returnMinute)) {
+            const msg = "Gate Pass has expired. Exit is not allowed after the scheduled window.";
+            await recordSecurityAuditLog(db, {
+                gatePassId: enriched.id,
+                studentId: enriched.student_id,
+                securityId,
+                scanAction: "DENIED",
+                verificationStatus: "EXPIRED_EXIT_BLOCKED",
+                remarks: msg
+            });
+            return res.status(403).json({
+                success: false,
+                expired: true,
+                action: "DENIED",
+                message: msg,
+                gatePass: buildGatePassResponse(enriched, { action: "DENIED" })
+            });
+        }
+
+        await recordSecurityAuditLog(db, {
+            gatePassId: enriched.id,
+            studentId: enriched.student_id,
+            securityId,
+            scanAction: "SCAN",
+            verificationStatus: "EXIT_READY",
+            remarks: "Verified for hostel exit"
         });
 
+        return res.status(200).json({
+            success: true,
+            action: "EXIT",
+            exit_allowed: true,
+            entry_allowed: false,
+            message: "Gate Pass verified. Student is allowed to exit.",
+            gatePass: buildGatePassResponse(enriched, { action: "EXIT" })
+        });
     } catch (error) {
         console.error("Scan Gate Pass Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Server error while scanning gate pass",
@@ -420,33 +358,44 @@ const scanGatePass = async (req, res) => {
 };
 
 // ======================================================
-// RECORD STUDENT EXIT
+// RECORD STUDENT EXIT (ATOMIC TRANSACTION)
+// PUT /api/security/gatepass/:id/exit
 // ======================================================
 
 const recordExit = async (req, res) => {
+    let connection;
     try {
         const { id } = req.params;
+        const securityId = req.user?.id || req.body?.security_id || null;
 
-        const [rows] = await db.query(
-            `
-            SELECT
-                id,
-                out_date,
-                out_time,
-                return_date,
-                rector,
-                parent_decision,
-                otp_verified,
-                security_exit,
-                security_entry
-            FROM gate_pass
-            WHERE id = ?
-            LIMIT 1
-            `,
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const [rows] = await connection.query(
+            `SELECT
+                gp.id,
+                gp.student_id,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                gp.rector,
+                gp.parent_decision,
+                gp.otp_verified,
+                gp.security_exit,
+                gp.security_entry,
+                gp.verification_code,
+                gp.qr_code
+             FROM gate_pass gp
+             INNER JOIN students s ON gp.student_id = s.id
+             WHERE gp.id = ?
+             LIMIT 1
+             FOR UPDATE`,
             [id]
         );
 
         if (rows.length === 0) {
+            await connection.rollback();
             return res.status(404).json({
                 success: false,
                 message: "Gate Pass not found"
@@ -455,7 +404,19 @@ const recordExit = async (req, res) => {
 
         const gatePass = rows[0];
 
+        if (req.body?.verification_code || req.body?.qr_code) {
+            const code = String(req.body.verification_code || req.body.qr_code).trim();
+            if (code !== gatePass.verification_code && code !== gatePass.qr_code) {
+                await connection.rollback();
+                return res.status(403).json({
+                    success: false,
+                    message: "QR identity verification mismatch."
+                });
+            }
+        }
+
         if (gatePass.parent_decision !== "Approved") {
+            await connection.rollback();
             return res.status(403).json({
                 success: false,
                 message: "Parent approval is required before student exit."
@@ -463,6 +424,7 @@ const recordExit = async (req, res) => {
         }
 
         if (gatePass.otp_verified !== "Yes") {
+            await connection.rollback();
             return res.status(403).json({
                 success: false,
                 message: "Parent OTP verification is incomplete."
@@ -470,106 +432,165 @@ const recordExit = async (req, res) => {
         }
 
         if (gatePass.rector !== "Approved") {
+            await connection.rollback();
             return res.status(403).json({
                 success: false,
                 message: "Gate Pass is not approved by Rector"
             });
         }
 
-        if (gatePass.security_exit === "Yes") {
-            return res.status(400).json({
-                success: false,
-                message: "Student has already exited"
-            });
-        }
-
         if (gatePass.security_entry === "Yes") {
+            await connection.rollback();
             return res.status(400).json({
                 success: false,
                 message: "Gate Pass is already completed"
             });
         }
 
-        const indiaNow = getIndiaNowParts();
-        const currentDateTime = `${indiaNow.date} ${indiaNow.time}`;
-        const exitDate = normalizeDatabaseDate(gatePass.out_date);
-
-        if (exitDate && indiaNow.date !== exitDate) {
-            return res.status(403).json({
+        if (gatePass.security_exit === "Yes") {
+            await connection.rollback();
+            return res.status(400).json({
                 success: false,
-                message: indiaNow.date < exitDate
-                    ? `Gate Pass exit is available on ${exitDate}.`
-                    : "The selected exit date has passed. This gate pass cannot be used for exit."
+                message: "Student has already exited"
             });
         }
 
-        // Exit time selected by student is informational.
-        // Security can scan before or after the selected time.
-        const now = currentDateTime;
-
-        const [result] = await db.query(
-            `
-            UPDATE gate_pass
-            SET
-                security_exit = 'Yes',
-                security_exit_time = ?
-            WHERE id = ?
-              AND security_exit = 'No'
-              AND security_entry = 'No'
-            `,
-            [now, id]
+        const now = new Date();
+        const indiaNow = getIndiaNowParts(now);
+        const exitDate = normalizeDateYmd(gatePass.out_date);
+        const scheduledReturn = buildIstDate(
+            gatePass.return_date,
+            gatePass.return_time,
+            "23:59:59"
         );
+        const nowMinute = Math.floor(now.getTime() / 60000);
+        const returnMinute = scheduledReturn ? Math.floor(scheduledReturn.getTime() / 60000) : null;
+
+        if (exitDate && indiaNow.date < exitDate) {
+            await connection.rollback();
+            return res.status(403).json({
+                success: false,
+                message: `Gate Pass exit is available on ${exitDate}.`
+            });
+        }
+
+        if ((exitDate && indiaNow.date > exitDate) || (returnMinute !== null && nowMinute > returnMinute)) {
+            await connection.rollback();
+            return res.status(403).json({
+                success: false,
+                expired: true,
+                message: "Gate Pass has expired. Exit is not allowed after the scheduled window."
+            });
+        }
+
+        const caps = await getGatePassSchemaCapabilities(connection);
+        const updateSql = caps.hasVerifiedByColumns
+            ? `UPDATE gate_pass
+               SET security_exit = 'Yes',
+                   exit_datetime = UTC_TIMESTAMP(),
+                   security_exit_time = UTC_TIMESTAMP(),
+                   exit_verified_by = ?
+               WHERE id = ?
+                 AND security_exit = 'No'
+                 AND security_entry = 'No'`
+            : `UPDATE gate_pass
+               SET security_exit = 'Yes',
+                   exit_datetime = UTC_TIMESTAMP(),
+                   security_exit_time = UTC_TIMESTAMP()
+               WHERE id = ?
+                 AND security_exit = 'No'
+                 AND security_entry = 'No'`;
+
+        const updateParams = caps.hasVerifiedByColumns ? [securityId, id] : [id];
+        const [result] = await connection.query(updateSql, updateParams);
 
         if (result.affectedRows === 0) {
+            await connection.rollback();
             return res.status(409).json({
                 success: false,
                 message: "Exit was already recorded or gate pass was completed."
             });
         }
 
+        const freshRaw = await getGatePassByIdInternal(id, connection);
+        const enriched = enrichGatePassRecord(freshRaw);
+
+        await recordSecurityAuditLog(connection, {
+            gatePassId: id,
+            studentId: gatePass.student_id,
+            securityId,
+            scanAction: "EXIT",
+            verificationStatus: "EXIT_RECORDED",
+            remarks: "Student hostel exit verified and recorded"
+        });
+
+        await connection.commit();
+
         return res.status(200).json({
             success: true,
             action: "EXIT",
             message: "Student exit recorded successfully",
-            exit_time: now
+            exit_time: enriched.exit_datetime,
+            gatePass: buildGatePassResponse(enriched, { action: "EXIT" })
         });
-
     } catch (error) {
+        if (connection) {
+            await connection.rollback().catch(() => {});
+        }
         console.error("Record Exit Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Server error while recording student exit",
             error: error.message
         });
+    } finally {
+        if (connection) {
+            connection.release();
+        }
     }
 };
 
 // ======================================================
-// RECORD STUDENT ENTRY
+// RECORD STUDENT ENTRY (ATOMIC TRANSACTION + LATE RETURN SUPPORT)
+// PUT /api/security/gatepass/:id/entry
 // ======================================================
 
 const recordEntry = async (req, res) => {
+    let connection;
     try {
         const { id } = req.params;
+        const securityId = req.user?.id || req.body?.security_id || null;
+        const entryToken = req.body?.entry_token ? String(req.body.entry_token).trim() : null;
 
-        const [rows] = await db.query(
-            `
-            SELECT
-                id,
-                rector,
-                parent_decision,
-                otp_verified,
-                security_exit,
-                security_entry
-            FROM gate_pass
-            WHERE id = ?
-            LIMIT 1
-            `,
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const [rows] = await connection.query(
+            `SELECT
+                gp.id,
+                gp.student_id,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
+                gp.rector,
+                gp.parent_decision,
+                gp.otp_verified,
+                gp.security_exit,
+                gp.security_entry,
+                gp.verification_code,
+                gp.qr_code
+             FROM gate_pass gp
+             INNER JOIN students s ON gp.student_id = s.id
+             WHERE gp.id = ?
+             LIMIT 1
+             FOR UPDATE`,
             [id]
         );
 
         if (rows.length === 0) {
+            await connection.rollback();
             return res.status(404).json({
                 success: false,
                 message: "Gate Pass not found"
@@ -578,7 +599,35 @@ const recordEntry = async (req, res) => {
 
         const gatePass = rows[0];
 
+        if (entryToken) {
+            const payload = verifyReturnEntryToken(entryToken);
+            if (
+                !payload ||
+                Number(payload.gatePassId) !== Number(gatePass.id) ||
+                Number(payload.studentId) !== Number(gatePass.student_id) ||
+                String(payload.verificationCode) !== String(gatePass.verification_code)
+            ) {
+                await connection.rollback();
+                return res.status(403).json({
+                    success: false,
+                    message: "Invalid or expired return verification token. Please rescan the QR code."
+                });
+            }
+        }
+
+        if (req.body?.verification_code || req.body?.qr_code) {
+            const code = String(req.body.verification_code || req.body.qr_code).trim();
+            if (code !== gatePass.verification_code && code !== gatePass.qr_code) {
+                await connection.rollback();
+                return res.status(403).json({
+                    success: false,
+                    message: "QR identity verification mismatch."
+                });
+            }
+        }
+
         if (gatePass.parent_decision !== "Approved") {
+            await connection.rollback();
             return res.status(403).json({
                 success: false,
                 message: "Parent approval is required before student entry."
@@ -586,6 +635,7 @@ const recordEntry = async (req, res) => {
         }
 
         if (gatePass.otp_verified !== "Yes") {
+            await connection.rollback();
             return res.status(403).json({
                 success: false,
                 message: "Parent OTP verification is incomplete."
@@ -593,6 +643,7 @@ const recordEntry = async (req, res) => {
         }
 
         if (gatePass.rector !== "Approved") {
+            await connection.rollback();
             return res.status(403).json({
                 success: false,
                 message: "Gate Pass is not approved by Rector"
@@ -600,69 +651,118 @@ const recordEntry = async (req, res) => {
         }
 
         if (gatePass.security_exit !== "Yes") {
+            await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message:
-                    "Student exit has not been recorded yet"
+                message: "Student exit has not been recorded yet"
             });
         }
 
         if (gatePass.security_entry === "Yes") {
-            return res.status(400).json({
+            await connection.rollback();
+            return res.status(409).json({
                 success: false,
-                message:
-                    "Student has already entered. Gate Pass is completed."
+                message: "Student has already entered. Gate Pass is completed."
             });
         }
 
-        const indiaNow = getIndiaNowParts();
-        const returnDate = normalizeDatabaseDate(gatePass.return_date);
+        const [[nowRow]] = await connection.query(
+            `SELECT DATE_FORMAT(UTC_TIMESTAMP(), '%Y-%m-%dT%H:%i:%sZ') AS utc_iso`
+        );
+        const serverNow = new Date(nowRow.utc_iso);
+        const scheduledReturn = buildIstDate(
+            gatePass.return_date,
+            gatePass.return_time,
+            "23:59:59"
+        );
+        const lateMinutes = scheduledReturn ? computeMinuteDiff(serverNow, scheduledReturn) : 0;
+        const isLateReturn = lateMinutes > 0;
+        const lateDurationText = isLateReturn ? formatDurationText(lateMinutes) : null;
 
-        if (returnDate && indiaNow.date > returnDate) {
-            return res.status(403).json({
-                success: false,
-                message: "The gate pass return date has passed. Entry cannot be recorded."
-            });
+        const caps = await getGatePassSchemaCapabilities(connection);
+
+        const setClauses = [
+            "security_entry = 'Yes'",
+            "entry_datetime = UTC_TIMESTAMP()",
+            "security_entry_time = UTC_TIMESTAMP()"
+        ];
+        const params = [];
+
+        if (caps.hasLateColumns) {
+            setClauses.push("is_late_return = ?");
+            setClauses.push("late_duration_minutes = ?");
+            setClauses.push("late_duration_text = ?");
+            params.push(isLateReturn ? 1 : 0, isLateReturn ? lateMinutes : null, lateDurationText);
         }
 
-        const now = `${indiaNow.date} ${indiaNow.time}`;
+        if (caps.hasVerifiedByColumns) {
+            setClauses.push("entry_verified_by = ?");
+            params.push(securityId);
+        }
 
-        const [result] = await db.query(
-            `
-            UPDATE gate_pass
-            SET
-                security_entry = 'Yes',
-                entry_datetime = ?
-            WHERE id = ?
-              AND security_exit = 'Yes'
-              AND security_entry = 'No'
-            `,
-            [now, id]
+        params.push(id);
+
+        const [result] = await connection.query(
+            `UPDATE gate_pass
+             SET ${setClauses.join(", ")}
+             WHERE id = ?
+               AND security_exit = 'Yes'
+               AND security_entry = 'No'`,
+            params
         );
 
         if (result.affectedRows === 0) {
+            await connection.rollback();
             return res.status(409).json({
                 success: false,
-                message:
-                    "Entry was already recorded or gate pass state changed."
+                message: "Entry was already recorded or gate pass state changed."
             });
         }
+
+        const freshRaw = await getGatePassByIdInternal(id, connection);
+        const enriched = enrichGatePassRecord(freshRaw);
+
+        await recordSecurityAuditLog(connection, {
+            gatePassId: id,
+            studentId: gatePass.student_id,
+            securityId,
+            scanAction: "ENTRY",
+            verificationStatus: isLateReturn ? "LATE_RETURN" : "SUCCESSFUL",
+            isLateReturn,
+            lateDurationMinutes: isLateReturn ? lateMinutes : null,
+            remarks: isLateReturn
+                ? `Late return recorded (${lateDurationText} after scheduled return)`
+                : "On-time hostel entry recorded"
+        });
+
+        await connection.commit();
 
         return res.status(200).json({
             success: true,
             action: "ENTRY",
-            message: "Student entry recorded successfully",
-            entry_time: now
+            message: isLateReturn
+                ? `Student entry recorded successfully (Late Return: ${lateDurationText}).`
+                : "Student entry recorded successfully",
+            entry_time: enriched.entry_datetime,
+            is_late_return: isLateReturn,
+            late_duration_minutes: lateMinutes,
+            late_duration_text: lateDurationText,
+            gatePass: buildGatePassResponse(enriched, { action: "ENTRY" })
         });
-
     } catch (error) {
+        if (connection) {
+            await connection.rollback().catch(() => {});
+        }
         console.error("Record Entry Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Server error while recording student entry",
             error: error.message
         });
+    } finally {
+        if (connection) {
+            connection.release();
+        }
     }
 };
 
@@ -672,6 +772,7 @@ const recordEntry = async (req, res) => {
 
 const getExitRecords = async (req, res) => {
     try {
+        const caps = await getGatePassSchemaCapabilities(db);
         const [rows] = await db.query(
             `
             SELECT
@@ -679,47 +780,44 @@ const getExitRecords = async (req, res) => {
                 gp.student_id,
                 gp.destination,
                 gp.purpose,
-                gp.out_date,
-                gp.return_date,
-                gp.exit_datetime,
-                gp.entry_datetime,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
+                ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
                 gp.security_exit,
                 gp.security_entry,
-
+                gp.rector,
+                gp.parent_decision,
+                gp.otp_verified,
+                ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
                 s.name,
                 s.mobile,
                 s.hostel,
                 s.photo,
-
-                r.room_no,
-                r.block
-
+                rm.room_no,
+                rm.block
             FROM gate_pass gp
-
-            INNER JOIN students s
-                ON gp.student_id = s.id
-
-            LEFT JOIN room_allocation ra
-                ON ra.student_id = s.id
-                AND ra.status = 'Allocated'
-
-            LEFT JOIN rooms r
-                ON ra.room_id = r.id
-
+            INNER JOIN students s ON gp.student_id = s.id
+            LEFT JOIN room_allocation ra ON ra.id = (
+                SELECT MAX(ra2.id)
+                FROM room_allocation ra2
+                WHERE ra2.student_id = s.id
+                  AND ra2.status = 'Allocated'
+            )
+            LEFT JOIN rooms rm ON ra.room_id = rm.id
             WHERE gp.security_exit = 'Yes'
-
-            ORDER BY gp.exit_datetime DESC
+            ORDER BY COALESCE(gp.exit_datetime, gp.security_exit_time) DESC, gp.id DESC
             `
         );
 
         return res.status(200).json({
             success: true,
-            records: rows
+            records: rows.map((r) => enrichGatePassRecord(r))
         });
-
     } catch (error) {
         console.error("Get Exit Records Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Server error",
@@ -734,6 +832,7 @@ const getExitRecords = async (req, res) => {
 
 const getEntryRecords = async (req, res) => {
     try {
+        const caps = await getGatePassSchemaCapabilities(db);
         const [rows] = await db.query(
             `
             SELECT
@@ -741,47 +840,44 @@ const getEntryRecords = async (req, res) => {
                 gp.student_id,
                 gp.destination,
                 gp.purpose,
-                gp.out_date,
-                gp.return_date,
-                gp.exit_datetime,
-                gp.entry_datetime,
+                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
+                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
+                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
+                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
+                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
+                ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
                 gp.security_exit,
                 gp.security_entry,
-
+                gp.rector,
+                gp.parent_decision,
+                gp.otp_verified,
+                ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
                 s.name,
                 s.mobile,
                 s.hostel,
                 s.photo,
-
-                r.room_no,
-                r.block
-
+                rm.room_no,
+                rm.block
             FROM gate_pass gp
-
-            INNER JOIN students s
-                ON gp.student_id = s.id
-
-            LEFT JOIN room_allocation ra
-                ON ra.student_id = s.id
-                AND ra.status = 'Allocated'
-
-            LEFT JOIN rooms r
-                ON ra.room_id = r.id
-
+            INNER JOIN students s ON gp.student_id = s.id
+            LEFT JOIN room_allocation ra ON ra.id = (
+                SELECT MAX(ra2.id)
+                FROM room_allocation ra2
+                WHERE ra2.student_id = s.id
+                  AND ra2.status = 'Allocated'
+            )
+            LEFT JOIN rooms rm ON ra.room_id = rm.id
             WHERE gp.security_entry = 'Yes'
-
-            ORDER BY gp.entry_datetime DESC
+            ORDER BY COALESCE(gp.entry_datetime, gp.security_entry_time) DESC, gp.id DESC
             `
         );
 
         return res.status(200).json({
             success: true,
-            records: rows
+            records: rows.map((r) => enrichGatePassRecord(r))
         });
-
     } catch (error) {
         console.error("Get Entry Records Error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Server error",
@@ -789,10 +885,6 @@ const getEntryRecords = async (req, res) => {
         });
     }
 };
-
-// ======================================================
-// EXPORTS
-// ======================================================
 
 module.exports = {
     scanGatePass,
