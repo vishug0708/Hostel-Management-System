@@ -54,6 +54,7 @@ const rectorGatePassRoutes = require("./routes/rectorGatePassRoutes");
 const rectorSalaryRoutes = require("./routes/rectorSalaryRoutes");
 const rectorComplaintRoutes = require("./routes/rectorComplaintRoutes");
 const rectorAnnouncementRoutes = require("./routes/rectorAnnouncementRoutes");
+const rectorVisitorRoutes = require("./routes/rectorVisitorRoutes");
 
 
 // =====================================================
@@ -68,6 +69,7 @@ const parentGatePassRoutes = require("./routes/parentGatePassRoutes");
 const studentComplaintRoutes = require("./routes/studentComplaintRoutes");
 const studentFeeRoutes = require("./routes/studentFeeRoutes");
 const studentAnnouncementRoutes = require("./routes/studentAnnouncementRoutes");
+const studentVisitorRoutes = require("./routes/studentVisitorRoutes");
 
 
 // =====================================================
@@ -89,6 +91,8 @@ const staffAnnouncementRoutes = require("./routes/staffAnnouncementRoutes");
 const securityAuthRoutes = require("./routes/securityAuthRoutes");
 const securityRoutes = require("./routes/securityRoutes");
 const securityGatePassRoutes = require("./routes/securityGatePassRoutes");
+const securityVisitorRoutes = require("./routes/securityVisitorRoutes");
+const visitorMediaRoutes = require("./routes/visitorMediaRoutes");
 
 
 
@@ -167,6 +171,8 @@ app.use(
     "/uploads",
     express.static(path.join(__dirname, "uploads"))
 );
+
+app.use("/api/visitor-media", visitorMediaRoutes);
 
 
 
@@ -281,6 +287,7 @@ app.use("/api/rector/salary", rectorSalaryRoutes);
 app.use("/api/rector", rectorComplaintRoutes);
 
 app.use("/api/rector/announcements", rectorAnnouncementRoutes);
+app.use("/api/rector/visitors", rectorVisitorRoutes);
 
 
 
@@ -328,6 +335,11 @@ app.use(
     studentAnnouncementRoutes
 );
 
+app.use(
+    "/api/student/visitors",
+    studentVisitorRoutes
+);
+
 
 // =====================================================
 // STAFF PROTECTED ROUTES
@@ -360,6 +372,7 @@ app.use(
 );
 
 app.use("/api/security/gatepass", securityGatePassRoutes);
+app.use("/api/security/visitors", securityVisitorRoutes);
 
 // =====================================================
 // SERVER

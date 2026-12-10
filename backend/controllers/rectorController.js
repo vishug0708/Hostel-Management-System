@@ -153,6 +153,20 @@ const getRectorDashboard = async (req, res) => {
             0
         );
 
+        let pendingVisitors = 0;
+        try {
+            const [visitorRows] = await db.query(
+                `SELECT COUNT(*) AS pendingVisitors
+                 FROM visitor_requests
+                 WHERE rector_status = 'Pending'`
+            );
+            pendingVisitors = Number(visitorRows[0]?.pendingVisitors || 0);
+        } catch (visErr) {
+            if (visErr.code !== "ER_NO_SUCH_TABLE" && visErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw visErr;
+            }
+        }
+
         return res.status(200).json({
             success: true,
             stats: {
@@ -161,7 +175,8 @@ const getRectorDashboard = async (req, res) => {
                 pendingComplaints,
                 pendingBookings,
                 allocatedRooms,
-                availableRooms
+                availableRooms,
+                pendingVisitors
             }
         });
 

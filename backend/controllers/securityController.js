@@ -117,6 +117,34 @@ const getSecurityDashboard = async (req, res) => {
              AND security_entry = 'Yes'`
         );
 
+        let visitorsInside = 0;
+        let activeVisitorPasses = 0;
+        try {
+            const [insideVisRows] = await db.query(
+                `SELECT COUNT(*) AS total
+                 FROM visitor_members vm
+                 INNER JOIN visitor_requests vr ON vm.visitor_request_id = vr.id
+                 WHERE vm.actual_entry_time IS NOT NULL
+                   AND vm.actual_exit_time IS NULL
+                   AND vr.rector_status = 'Approved'`
+            );
+            visitorsInside = Number(insideVisRows[0]?.total || 0);
+
+            const [activeVisRows] = await db.query(
+                `SELECT COUNT(*) AS total
+                 FROM visitor_members vm
+                 INNER JOIN visitor_requests vr ON vm.visitor_request_id = vr.id
+                 WHERE vr.rector_status = 'Approved'
+                   AND vm.actual_entry_time IS NULL
+                   AND (vr.qr_valid_until IS NULL OR vr.qr_valid_until >= UTC_TIMESTAMP())`
+            );
+            activeVisitorPasses = Number(activeVisRows[0]?.total || 0);
+        } catch (visErr) {
+            if (visErr.code !== "ER_NO_SUCH_TABLE" && visErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw visErr;
+            }
+        }
+
         res.json({
             success: true,
 
@@ -126,7 +154,9 @@ const getSecurityDashboard = async (req, res) => {
                 totalGatePasses: totalRows[0].total,
                 activeGatePasses: activeRows[0].total,
                 studentsOutside: outsideRows[0].total,
-                completedGatePasses: completedRows[0].total
+                completedGatePasses: completedRows[0].total,
+                visitorsInside,
+                activeVisitorPasses
             }
         });
 

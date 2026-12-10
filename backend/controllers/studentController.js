@@ -784,6 +784,65 @@ const getStudentDashboard = async (req, res) => {
             (n) => n.status === "Unread"
         ).length;
 
+        // Parent / Visitor requests (gracefully handle if visitor tables are not yet migrated)
+        let visitorRequestsRows = [];
+        let visitorMemberEvents = [];
+        try {
+            const [vrRows] = await db.query(
+                `SELECT
+                    id,
+                    request_code,
+                    total_visitors,
+                    DATE_FORMAT(visit_date, '%Y-%m-%d') AS visit_date,
+                    rector_status,
+                    visit_status,
+                    CASE WHEN approved_at IS NOT NULL THEN DATE_FORMAT(approved_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS approved_at,
+                    CASE WHEN rejected_at IS NOT NULL THEN DATE_FORMAT(rejected_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS rejected_at,
+                    CASE WHEN created_at IS NOT NULL THEN DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS created_at
+                 FROM visitor_requests
+                 WHERE student_id = ?
+                 ORDER BY id DESC
+                 LIMIT 15`,
+                [studentId]
+            );
+            visitorRequestsRows = vrRows;
+
+            if (vrRows.length > 0) {
+                const reqIds = vrRows.map((r) => r.id);
+                const placeholders = reqIds.map(() => "?").join(", ");
+                const [vmRows] = await db.query(
+                    `SELECT
+                        id,
+                        visitor_request_id,
+                        pass_code,
+                        full_name,
+                        visit_status,
+                        CASE WHEN actual_entry_time IS NOT NULL THEN DATE_FORMAT(actual_entry_time, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS actual_entry_time,
+                        CASE WHEN actual_exit_time IS NOT NULL THEN DATE_FORMAT(actual_exit_time, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS actual_exit_time
+                     FROM visitor_members
+                     WHERE visitor_request_id IN (${placeholders})`,
+                    reqIds
+                );
+                visitorMemberEvents = vmRows;
+            }
+        } catch (visErr) {
+            if (
+                visErr.code !== "ER_NO_SUCH_TABLE" &&
+                visErr.code !== "ER_BAD_FIELD_ERROR"
+            ) {
+                throw visErr;
+            }
+        }
+
+        const visitorSummary = {
+            total: visitorRequestsRows.length,
+            pending: visitorRequestsRows.filter((v) => v.rector_status === "Pending").length,
+            approved: visitorRequestsRows.filter((v) => v.rector_status === "Approved").length,
+            active: visitorRequestsRows.filter((v) =>
+                ["Awaiting Approval", "Awaiting Entry", "Partially Entered", "In Progress", "Partially Completed", "Overdue"].includes(v.visit_status)
+            ).length
+        };
+
         // Unified Activity Feed from actual verified database events only
         const activities = [];
 
@@ -1069,6 +1128,80 @@ const getStudentDashboard = async (req, res) => {
             });
         });
 
+        visitorRequestsRows.forEach((vr) => {
+            const createdTs = toIsoTimestamp(vr.created_at);
+            if (createdTs) {
+                activities.push({
+                    id: `vis-req-${vr.id}`,
+                    category: "visitor",
+                    title: "Visitor Request Submitted",
+                    description: `${vr.request_code} · ${vr.total_visitors} visitor(s) for ${formatShortDate(vr.visit_date)}`,
+                    status: vr.rector_status || "Pending",
+                    timestamp: createdTs,
+                    path: `/student/parent-visitor/view/${vr.id}`
+                });
+            }
+            if (vr.rector_status === "Approved" && vr.approved_at) {
+                const appTs = toIsoTimestamp(vr.approved_at);
+                if (appTs) {
+                    activities.push({
+                        id: `vis-app-${vr.id}`,
+                        category: "visitor",
+                        title: "Visitor Request Approved",
+                        description: `${vr.request_code} approved · QR passes ready`,
+                        status: "Approved",
+                        timestamp: appTs,
+                        path: `/student/parent-visitor/view/${vr.id}`
+                    });
+                }
+            }
+            if (vr.rector_status === "Rejected" && vr.rejected_at) {
+                const rejTs = toIsoTimestamp(vr.rejected_at);
+                if (rejTs) {
+                    activities.push({
+                        id: `vis-rej-${vr.id}`,
+                        category: "visitor",
+                        title: "Visitor Request Rejected",
+                        description: `${vr.request_code} was rejected by Rector`,
+                        status: "Rejected",
+                        timestamp: rejTs,
+                        path: `/student/parent-visitor/view/${vr.id}`
+                    });
+                }
+            }
+        });
+
+        visitorMemberEvents.forEach((vm) => {
+            if (vm.actual_entry_time) {
+                const inTs = toIsoTimestamp(vm.actual_entry_time);
+                if (inTs) {
+                    activities.push({
+                        id: `vis-in-${vm.id}`,
+                        category: "visitor",
+                        title: "Visitor Checked In",
+                        description: `${vm.full_name} (${vm.pass_code || "Pass"}) entered hostel`,
+                        status: "Inside Hostel",
+                        timestamp: inTs,
+                        path: `/student/parent-visitor/view/${vm.visitor_request_id}`
+                    });
+                }
+            }
+            if (vm.actual_exit_time) {
+                const outTs = toIsoTimestamp(vm.actual_exit_time);
+                if (outTs) {
+                    activities.push({
+                        id: `vis-out-${vm.id}`,
+                        category: "visitor",
+                        title: "Visitor Checked Out",
+                        description: `${vm.full_name} (${vm.pass_code || "Pass"}) exited hostel`,
+                        status: vm.visit_status || "Exited",
+                        timestamp: outTs,
+                        path: `/student/parent-visitor/view/${vm.visitor_request_id}`
+                    });
+                }
+            }
+        });
+
         activities.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 
         return res.json({
@@ -1080,7 +1213,8 @@ const getStudentDashboard = async (req, res) => {
                 leave: leaveSummary,
                 gatePass: gatePassSummary,
                 fees: feesSummary,
-                complaints: complaintSummary
+                complaints: complaintSummary,
+                visitor: visitorSummary
             },
             announcements: latestAnnouncements,
             unreadNotificationsCount,
