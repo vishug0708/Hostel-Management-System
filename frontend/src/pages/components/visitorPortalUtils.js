@@ -33,7 +33,7 @@ export function getVisitorBadgeClass(status) {
     .trim()
     .toLowerCase();
 
-  if (["approved", "completed", "exited", "sent"].includes(key)) {
+  if (["approved", "completed", "exited", "checked out", "sent"].includes(key)) {
     return "vp-badge vp-badge-green";
   }
   if (["pending", "awaiting approval", "pending approval", "awaiting entry"].includes(key)) {

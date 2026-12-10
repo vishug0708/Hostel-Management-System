@@ -671,10 +671,44 @@
   gap: 18px;
 }
 
+.vp-approval-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.vp-rejection-note {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
 .vp-member-cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
   gap: 18px;
+}
+
+.vp-subblock-label {
+  display: block;
+  margin: 4px 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: #0f766e;
+}
+
+.vp-overdue-note {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b91c1c;
 }
 
 .vp-member-card {
@@ -764,38 +798,6 @@
   word-break: break-word;
 }
 
-.vp-qr-box {
-  background: #f8fafc;
-  border: 1px dashed #94a3b8;
-  border-radius: 12px;
-  padding: 16px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.vp-qr-frame {
-  background: #ffffff;
-  padding: 10px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  display: inline-flex;
-}
-
-.vp-qr-code-label {
-  font-size: 14px;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: 0.5px;
-}
-
-.vp-qr-validity {
-  font-size: 12px;
-  color: #475569;
-}
-
 .vp-footer {
   margin-top: auto;
   padding: 16px 2px 4px;
@@ -817,7 +819,12 @@
 
   .vp-readonly-grid,
   .vp-visitors-form-grid,
-  .vp-details-grid {
+  .vp-details-grid,
+  .vp-approval-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vp-member-cards-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -831,7 +838,8 @@
     padding: 16px 16px 14px;
   }
 
-  .vp-apply-btn {
+  .vp-apply-btn,
+  .vp-back-btn {
     width: 100%;
   }
 
@@ -851,18 +859,5 @@
   .vp-footer {
     flex-direction: column;
     text-align: center;
-  }
-}
-
-@media print {
-  .vp-page aside,
-  .vp-no-print,
-  .vp-footer {
-    display: none !important;
-  }
-  .vp-main {
-    width: 100% !important;
-    margin-left: 0 !important;
-    padding: 0 !important;
   }
 }

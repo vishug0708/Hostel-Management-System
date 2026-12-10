@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { QRCodeSVG } from "qrcode.react";
 import StudentSidebar from "../../components/student/StudentSidebar";
 import StudentMobileHeader from "../../components/student/StudentMobileHeader";
-import StudentHeaderActions from "../../components/student/StudentHeaderActions";
 import VisitorAvatar from "../../components/VisitorAvatar";
 import {
   clearStudentSession,
@@ -24,6 +22,28 @@ const ACTIVE_POLL_STATES = new Set([
   "Overdue"
 ]);
 
+function formatVisitorDisplayStatus(member, rectorStatus) {
+  if (rectorStatus === "Rejected" || member.visit_status === "Rejected") {
+    return "Rejected";
+  }
+  if (member.visit_status === "Expired") {
+    return "Expired";
+  }
+  if (member.visit_status === "Overdue" || member.is_overdue) {
+    return "Overdue";
+  }
+  if (member.visit_status === "Exited" || member.visit_status === "Late Exit") {
+    return "Checked Out";
+  }
+  if (member.visit_status === "Inside Hostel") {
+    return "Inside Hostel";
+  }
+  if (rectorStatus === "Pending" || member.visit_status === "Pending Approval") {
+    return "Pending";
+  }
+  return "Awaiting Entry";
+}
+
 const ViewVisitor = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -33,7 +53,6 @@ const ViewVisitor = () => {
   const [request, setRequest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [downloadingPass, setDownloadingPass] = useState(false);
 
   const fetchRequestDetail = useCallback(async (showSpinner = false) => {
     const token = getStudentToken();
@@ -84,33 +103,24 @@ const ViewVisitor = () => {
     return () => window.clearInterval(timer);
   }, [request, fetchRequestDetail]);
 
-  const triggerProtectedDownload = async (endpoint, filename) => {
-    const token = getStudentToken();
-    if (!token) return;
-    try {
-      setDownloadingPass(true);
-      const res = await fetch(`${API_URL}${endpoint}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.message || "Download failed.");
-      }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(err.message || "Unable to download visitor pass.");
-    } finally {
-      setDownloadingPass(false);
-    }
-  };
+  const rectorStatus = request?.rector_status || "Pending";
+  const reviewedBy =
+    rectorStatus === "Approved"
+      ? request?.approved_by_rector_name || "Hostel Rector"
+      : rectorStatus === "Rejected"
+        ? request?.rejected_by_rector_name || "Hostel Rector"
+        : "Pending Review";
+
+  const decisionTimestamp =
+    rectorStatus === "Approved"
+      ? request?.approved_at
+        ? `${request.approved_at_ist} IST`
+        : "Approved"
+      : rectorStatus === "Rejected"
+        ? request?.rejected_at
+          ? `${request.rejected_at_ist} IST`
+          : "Rejected"
+        : "Pending";
 
   return (
     <div className="vp-page">
@@ -126,50 +136,25 @@ const ViewVisitor = () => {
           student={student}
         />
 
-        <header className="vp-topbar vp-no-print">
+        <header className="vp-topbar">
           <div className="vp-heading">
-            <span className="vp-eyebrow">PARENT / VISITOR PASS DETAILS</span>
-            <h1>{request?.request_code || "Visitor Request Details"}</h1>
-            <p>Track Rector approval, individual visitor QR passes, and Security gate scans.</p>
+            <span className="vp-eyebrow">PARENT / VISITOR</span>
+            <h1>Visitor Details</h1>
+            <p>View visitor information, approval status and security entry/exit details.</p>
           </div>
           <div className="vp-header-right">
             <button
               type="button"
-              className="vp-secondary-btn"
+              className="vp-secondary-btn vp-back-btn"
               onClick={() => navigate("/student/parent-visitor")}
             >
-              ← My Visitor Requests
+              ← Back to My Visitor Requests
             </button>
-            {request?.rector_status === "Approved" && (
-              <>
-                <button
-                  type="button"
-                  className="vp-primary-btn"
-                  disabled={downloadingPass}
-                  onClick={() =>
-                    triggerProtectedDownload(
-                      `/api/student/visitors/${request.id}/pass`,
-                      `${request.request_code}-visitor-pass.html`
-                    )
-                  }
-                >
-                  {downloadingPass ? "Preparing..." : "⬇ Download Pass"}
-                </button>
-                <button
-                  type="button"
-                  className="vp-secondary-btn"
-                  onClick={() => window.print()}
-                >
-                  🖨️ Print
-                </button>
-              </>
-            )}
-            <StudentHeaderActions student={student} />
           </div>
         </header>
 
         {error && (
-          <div className="vp-error-banner vp-no-print" role="alert">
+          <div className="vp-error-banner" role="alert">
             <span>{error}</span>
             <button type="button" onClick={() => fetchRequestDetail(true)}>
               Retry
@@ -184,133 +169,71 @@ const ViewVisitor = () => {
           </section>
         ) : request ? (
           <>
-            <section className="vp-hero-banner">
-              <div>
-                <small>{request.hostel_name || "Hostel"} · HOSTEL MANAGEMENT SYSTEM</small>
-                <h2>
-                  {request.request_code} — {request.total_visitors} Visitor
-                  {request.total_visitors > 1 ? "s" : ""}
-                </h2>
-                <p>
-                  Scheduled {request.visit_date_display} · {request.scheduled_entry_display} to{" "}
-                  {request.scheduled_exit_display} IST
-                </p>
-              </div>
-              <div className="vp-hero-badges">
-                <span className={getVisitorBadgeClass(request.rector_status)}>
-                  Rector: {request.rector_status}
-                </span>
-                <span className={getVisitorBadgeClass(request.visit_status)}>
-                  Status: {request.visit_status}
-                </span>
-              </div>
-            </section>
-
-            {request.rector_status === "Rejected" && (
-              <div className="vp-error-banner" role="status">
-                <div>
-                  <strong>Request Rejected:</strong>{" "}
-                  {request.rejection_reason || "No rejection reason specified."}
-                </div>
-              </div>
-            )}
-
-            <div className="vp-details-grid">
-              <section className="vp-section-card">
-                <div className="vp-section-title">
-                  <div>
-                    <span className="vp-card-eyebrow">VISIT SCHEDULE</span>
-                    <h2>Student &amp; Timing Details</h2>
-                  </div>
-                </div>
-                <div className="vp-kv-list">
-                  <div className="vp-kv">
-                    <span>Student Name</span>
-                    <strong>{request.student_name || "—"}</strong>
-                  </div>
-                  <div className="vp-kv">
-                    <span>Hostel &amp; Room</span>
-                    <strong>
-                      {request.hostel_name}
-                      {request.room_no ? ` · Room ${request.room_no}` : ""}
-                      {request.block ? ` (${request.block})` : ""}
-                    </strong>
-                  </div>
-                  <div className="vp-kv">
-                    <span>Entry Date &amp; Time</span>
-                    <strong>
-                      {request.visit_date_display}, {request.scheduled_entry_display} IST
-                    </strong>
-                  </div>
-                  <div className="vp-kv">
-                    <span>Exit Date &amp; Time</span>
-                    <strong>
-                      {request.visit_date_display}, {request.scheduled_exit_display} IST
-                    </strong>
-                  </div>
-                  <div className="vp-kv" style={{ gridColumn: "1 / -1" }}>
-                    <span>Maximum Permitted Visit Limit</span>
-                    <strong>11:30 PM on {request.visit_date_display} (Same Calendar Day)</strong>
-                  </div>
-                  <div className="vp-kv" style={{ gridColumn: "1 / -1" }}>
-                    <span>Purpose of Visit</span>
-                    <strong>{request.purpose || "—"}</strong>
-                  </div>
-                </div>
-              </section>
-
-              <section className="vp-section-card">
-                <div className="vp-section-title">
-                  <div>
-                    <span className="vp-card-eyebrow">RECTOR APPROVAL</span>
-                    <h2>Verification Summary</h2>
-                  </div>
-                </div>
-                <div className="vp-kv-list">
-                  <div className="vp-kv">
-                    <span>Rector Decision</span>
-                    <strong>{request.rector_status || "Pending"}</strong>
-                  </div>
-                  <div className="vp-kv">
-                    <span>Reviewed By</span>
-                    <strong>
-                      {request.approved_by_rector_name ||
-                        request.rejected_by_rector_name ||
-                        "Awaiting Rector Review"}
-                    </strong>
-                  </div>
-                  <div className="vp-kv">
-                    <span>Decision Time (IST)</span>
-                    <strong>
-                      {request.approved_at_ist !== "—"
-                        ? request.approved_at_ist
-                        : request.rejected_at_ist}
-                    </strong>
-                  </div>
-                  <div className="vp-kv">
-                    <span>Rector Mobile</span>
-                    <strong>{request.approved_by_rector_phone || "—"}</strong>
-                  </div>
-                </div>
-              </section>
-            </div>
-
+            {/* COMPACT RECTOR APPROVAL CARD */}
             <section className="vp-section-card">
               <div className="vp-section-title">
                 <div>
-                  <span className="vp-card-eyebrow">INDIVIDUAL VISITOR PASSES</span>
-                  <h2>Visitors &amp; Security Check-In / Check-Out Status</h2>
+                  <span className="vp-card-eyebrow">RECTOR APPROVAL DETAILS</span>
+                  <h2>Approval Summary</h2>
+                </div>
+                {request.request_code && (
+                  <span className="vp-badge vp-badge-gray">
+                    Request: {request.request_code}
+                  </span>
+                )}
+              </div>
+
+              <div className="vp-approval-grid">
+                <div className="vp-kv">
+                  <span>Approval Status</span>
+                  <div style={{ marginTop: "6px" }}>
+                    <span className={getVisitorBadgeClass(rectorStatus)}>
+                      {rectorStatus}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="vp-kv">
+                  <span>Reviewed By</span>
+                  <strong>{reviewedBy}</strong>
+                </div>
+
+                <div className="vp-kv">
+                  <span>Approval / Rejection Date &amp; Time</span>
+                  <strong>{decisionTimestamp}</strong>
+                </div>
+              </div>
+
+              {rectorStatus === "Rejected" && (
+                <div className="vp-rejection-note" role="status">
+                  <strong>Rejection Reason:</strong>{" "}
+                  {request.rejection_reason || "No rejection reason specified."}
+                </div>
+              )}
+            </section>
+
+            {/* INDIVIDUAL VISITOR INFORMATION & ENTRY/EXIT CARDS */}
+            <section className="vp-section-card">
+              <div className="vp-section-title">
+                <div>
+                  <span className="vp-card-eyebrow">VISITOR INFORMATION &amp; GATE TRACKING</span>
+                  <h2>
+                    {request.total_visitors > 1 ? "Registered Visitors" : "Visitor Profile"}
+                  </h2>
                 </div>
               </div>
 
               <div className="vp-member-cards-grid">
                 {(request.visitors || []).map((member) => {
-                  const qrActive =
-                    request.rector_status === "Approved" &&
-                    member.qr_payload &&
-                    !["Expired", "Exited", "Late Exit", "Rejected"].includes(
-                      member.visit_status
-                    );
+                  const displayStatus = formatVisitorDisplayStatus(member, rectorStatus);
+                  const actualEntryText = member.actual_entry_time
+                    ? `${member.actual_entry_time_ist} IST`
+                    : "Pending";
+                  const actualExitText = member.actual_exit_time
+                    ? `${member.actual_exit_time_ist} IST${
+                        member.late_exit_text ? ` (Late ${member.late_exit_text})` : ""
+                      }`
+                    : "Pending";
 
                   return (
                     <article key={member.id} className="vp-member-card">
@@ -322,83 +245,80 @@ const ViewVisitor = () => {
                             <span>
                               Visitor {member.visitor_number} · {member.relationship}
                             </span>
-                            {member.pass_code && (
-                              <span style={{ color: "#0f766e", fontWeight: 700 }}>
-                                Pass ID: {member.pass_code}
-                              </span>
-                            )}
+                            <span style={{ color: "#0f766e", fontWeight: 700 }}>
+                              Pass ID: {member.pass_code || "Pending Approval"}
+                            </span>
                           </div>
                         </div>
-                        <span className={getVisitorBadgeClass(member.visit_status)}>
-                          {member.visit_status === "Overdue" || member.is_overdue
-                            ? `Overdue${member.overdue_text ? ` (${member.overdue_text})` : ""}`
-                            : member.visit_status}
+                        <span className={getVisitorBadgeClass(displayStatus)}>
+                          {displayStatus}
                         </span>
                       </div>
 
-                      <div className="vp-kv-list">
-                        <div className="vp-kv">
-                          <span>Mobile</span>
-                          <strong>{member.phone}</strong>
-                        </div>
-                        <div className="vp-kv">
-                          <span>Email</span>
-                          <strong>{member.email}</strong>
-                        </div>
-                        <div className="vp-kv">
-                          <span>Security Entry (IST)</span>
-                          <strong>{member.actual_entry_time_ist || "Pending"}</strong>
-                        </div>
-                        <div className="vp-kv">
-                          <span>Security Exit (IST)</span>
-                          <strong>
-                            {member.actual_exit_time_ist || "Pending"}
-                            {member.late_exit_text ? ` (Late ${member.late_exit_text})` : ""}
-                          </strong>
+                      <div>
+                        <span className="vp-subblock-label">Visitor Information</span>
+                        <div className="vp-kv-list">
+                          <div className="vp-kv">
+                            <span>Visitor Pass ID</span>
+                            <strong>{member.pass_code || "Pending Approval"}</strong>
+                          </div>
+                          <div className="vp-kv">
+                            <span>Relationship</span>
+                            <strong>{member.relationship || "—"}</strong>
+                          </div>
+                          <div className="vp-kv">
+                            <span>Mobile Number</span>
+                            <strong>{member.phone || "—"}</strong>
+                          </div>
+                          <div className="vp-kv">
+                            <span>Email Address</span>
+                            <strong>{member.email || "—"}</strong>
+                          </div>
+                          <div className="vp-kv" style={{ gridColumn: "1 / -1" }}>
+                            <span>Purpose of Visit</span>
+                            <strong>{request.purpose || "—"}</strong>
+                          </div>
                         </div>
                       </div>
 
-                      {request.rector_status === "Approved" && (
-                        <div className="vp-qr-box">
-                          {qrActive ? (
-                            <>
-                              <div className="vp-qr-frame">
-                                <QRCodeSVG
-                                  value={member.qr_payload}
-                                  size={168}
-                                  level="M"
-                                />
-                              </div>
-                              <div className="vp-qr-code-label">{member.pass_code}</div>
-                              <div className="vp-qr-validity">
-                                Valid {request.scheduled_entry_display} – {request.scheduled_exit_display} IST on{" "}
-                                {request.visit_date_display} (Max exit limit: 11:30 PM)
-                              </div>
-                              <button
-                                type="button"
-                                className="vp-secondary-btn vp-no-print"
-                                onClick={() =>
-                                  triggerProtectedDownload(
-                                    `/api/student/visitors/${request.id}/members/${member.id}/qr.png`,
-                                    `${member.pass_code || `VP-${request.id}`}-qr.png`
-                                  )
-                                }
-                              >
-                                ⬇ Download QR Image
-                              </button>
-                            </>
-                          ) : (
-                            <div className="vp-qr-validity">
-                              <strong>Pass Status: {member.visit_status}</strong>
-                              <p style={{ margin: "6px 0 0" }}>
-                                {member.visit_status === "Expired"
-                                  ? "Scheduled exit time elapsed without check-in. QR code is inactive."
-                                  : "Visit check-in & check-out have been completed."}
-                              </p>
+                      <div>
+                        <span className="vp-subblock-label">Visitor Entry &amp; Exit Details</span>
+                        <div className="vp-kv-list">
+                          <div className="vp-kv">
+                            <span>Scheduled Entry</span>
+                            <strong>
+                              {request.visit_date_display}, {request.scheduled_entry_display} IST
+                            </strong>
+                          </div>
+                          <div className="vp-kv">
+                            <span>Scheduled Exit</span>
+                            <strong>
+                              {request.visit_date_display}, {request.scheduled_exit_display} IST
+                            </strong>
+                          </div>
+                          <div className="vp-kv">
+                            <span>Actual Security Entry</span>
+                            <strong>{actualEntryText}</strong>
+                          </div>
+                          <div className="vp-kv">
+                            <span>Actual Security Exit</span>
+                            <strong>{actualExitText}</strong>
+                          </div>
+                          <div className="vp-kv" style={{ gridColumn: "1 / -1" }}>
+                            <span>Current Visitor Status</span>
+                            <div style={{ marginTop: "6px" }}>
+                              <span className={getVisitorBadgeClass(displayStatus)}>
+                                {displayStatus}
+                              </span>
+                              {member.is_overdue && member.overdue_text && (
+                                <span className="vp-overdue-note">
+                                  Overdue by {member.overdue_text}
+                                </span>
+                              )}
                             </div>
-                          )}
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </article>
                   );
                 })}
