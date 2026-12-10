@@ -1,6 +1,7 @@
 const { transporter } = require("./emailService");
 const { generateQrPngBuffer } = require("../utils/qrCodeGenerator");
 const {
+    MAX_VISITOR_EXIT_LABEL,
     buildQrPayloadForMember,
     formatIstDateDisplay,
     formatIstTimeDisplay
@@ -59,14 +60,16 @@ const sendIndividualVisitorApprovalEmail = async ({ request, member, student }) 
         `Visitor Name: ${member.full_name} (${member.relationship})`,
         `Visiting Student: ${student.name || request.student_name}`,
         `Hostel & Room: ${request.hostel_name} · ${roomStr}`,
-        `Visit Date: ${visitDateStr}`,
-        `Scheduled Window: ${entryStr} to ${exitStr} IST`,
+        `Entry Date & Time: ${visitDateStr}, ${entryStr} IST`,
+        `Exit Date & Time: ${visitDateStr}, ${exitStr} IST`,
+        `QR Valid Until: ${visitDateStr}, ${exitStr} IST`,
         `Purpose: ${request.purpose}`,
         "",
         "IMPORTANT SECURITY INSTRUCTIONS:",
-        "1. This QR code is strictly personal to you and must be presented at the Security Gate for BOTH Entry and Exit.",
-        "2. Carry a valid original Government Photo ID for gate verification.",
-        `3. Entry is only permitted on ${visitDateStr} before ${exitStr} IST. Exits after ${exitStr} IST will be recorded as Late Exit.`,
+        `1. Maximum permitted visiting time is ${MAX_VISITOR_EXIT_LABEL} on the same calendar day (${visitDateStr}).`,
+        "2. This QR code is strictly personal to you and must be presented at the Security Gate for BOTH Entry and Exit.",
+        "3. Carry a valid original Government Photo ID for gate verification.",
+        `4. Entry is only allowed between ${entryStr} and ${exitStr} IST on ${visitDateStr} (never after ${MAX_VISITOR_EXIT_LABEL}). Exits after ${exitStr} IST will be recorded as Late Exit.`,
         "",
         `${safeHostel} — Hostel Management System`
     ].join("\n");
@@ -98,16 +101,17 @@ const sendIndividualVisitorApprovalEmail = async ({ request, member, student }) 
             <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Visitor Name</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${safeVisitorName} (${safeRelation})</td></tr>
             <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Student</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${safeStudentName}</td></tr>
             <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Hostel &amp; Room</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${safeHostel} · ${safeRoom}</td></tr>
-            <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Visit Date</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${escapeHtml(visitDateStr)}</td></tr>
-            <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Scheduled Time</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${escapeHtml(entryStr)} – ${escapeHtml(exitStr)} IST</td></tr>
+            <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Entry Date &amp; Time</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${escapeHtml(visitDateStr)}, ${escapeHtml(entryStr)} IST</td></tr>
+            <tr><td style="padding:8px 0;color:#64748b;border-bottom:1px solid #e2e8f0;">Exit Date &amp; Time</td><td style="padding:8px 0;font-weight:700;text-align:right;border-bottom:1px solid #e2e8f0;">${escapeHtml(visitDateStr)}, ${escapeHtml(exitStr)} IST</td></tr>
             <tr><td style="padding:8px 0;color:#64748b;">Purpose</td><td style="padding:8px 0;font-weight:600;text-align:right;">${safePurpose}</td></tr>
           </table>
 
           <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px 16px;font-size:12.5px;color:#92400e;line-height:1.6;">
             <strong>Security &amp; Gate Guidelines:</strong><br/>
+            • Maximum permitted visiting time is <strong>${escapeHtml(MAX_VISITOR_EXIT_LABEL)}</strong> on the same calendar day (${escapeHtml(visitDateStr)}).<br/>
             • Carry your original Government Photo ID.<br/>
             • Do not share this QR code with other visitors; each visitor has their own individual QR pass.<br/>
-            • Scan at Security Gate on entry and again upon leaving the hostel.
+            • Entry is allowed only between <strong>${escapeHtml(entryStr)}</strong> and <strong>${escapeHtml(exitStr)} IST</strong>. Scan again upon leaving the hostel.
           </div>
         </div>
         <div style="padding:14px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;">

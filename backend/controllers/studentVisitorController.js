@@ -6,9 +6,10 @@ const {
     VISITOR_UTC_SQL,
     VISITOR_DATE_SQL,
     VISITOR_TIME_SQL,
+    MAX_VISITOR_EXIT_TIME,
+    MAX_VISITOR_EXIT_LABEL,
     getVisitingHoursConfig,
-    getIndiaNowParts,
-    istDateTimeToUtcDate,
+    validateVisitorScheduleWindow,
     toMysqlUtcDatetime,
     formatIstDateDisplay,
     formatIstTimeDisplay,
@@ -189,6 +190,8 @@ const getStudentVisitorEligibility = async (req, res) => {
             visiting_hours: {
                 start: hours.start,
                 end: hours.end,
+                max_exit_time: MAX_VISITOR_EXIT_TIME,
+                max_exit_display: MAX_VISITOR_EXIT_LABEL,
                 start_display: formatIstTimeDisplay(hours.startHms),
                 end_display: formatIstTimeDisplay(hours.endHms)
             },
@@ -263,78 +266,29 @@ const createStudentVisitorRequest = async (req, res) => {
             });
         }
 
-        const visitDate = String(req.body?.visit_date || "").trim();
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) {
+        const entryDateInput = req.body?.entry_date || req.body?.visit_date || "";
+        const exitDateInput = req.body?.exit_date;
+        const entryTimeRaw = req.body?.scheduled_entry_time || "";
+        const exitTimeRaw = req.body?.scheduled_exit_time || "";
+
+        const scheduleCheck = validateVisitorScheduleWindow({
+            entryDate: entryDateInput,
+            exitDate: exitDateInput,
+            entryTime: entryTimeRaw,
+            exitTime: exitTimeRaw,
+            now: new Date(),
+            checkNotPastToday: true
+        });
+
+        if (!scheduleCheck.valid) {
             await conn.rollback();
             return res.status(400).json({
                 success: false,
-                message: "Please select a valid visit date (YYYY-MM-DD)."
+                message: scheduleCheck.message
             });
         }
 
-        const entryTimeRaw = String(req.body?.scheduled_entry_time || "").trim();
-        const exitTimeRaw = String(req.body?.scheduled_exit_time || "").trim();
-        const entryTimeMatch = entryTimeRaw.match(/^(\d{2}):(\d{2})(?::\d{2})?$/);
-        const exitTimeMatch = exitTimeRaw.match(/^(\d{2}):(\d{2})(?::\d{2})?$/);
-
-        if (!entryTimeMatch || !exitTimeMatch) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: "Please select valid scheduled entry and exit times."
-            });
-        }
-
-        const entryHm = `${entryTimeMatch[1]}:${entryTimeMatch[2]}`;
-        const exitHm = `${exitTimeMatch[1]}:${exitTimeMatch[2]}`;
-        const entryHms = `${entryHm}:00`;
-        const exitHms = `${exitHm}:00`;
-
-        const entryUtc = istDateTimeToUtcDate(visitDate, entryHms);
-        const exitUtc = istDateTimeToUtcDate(visitDate, exitHms);
-        if (!entryUtc || !exitUtc) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: "Invalid visit date or time."
-            });
-        }
-
-        const now = new Date();
-        const indiaNow = getIndiaNowParts(now);
-
-        if (visitDate < indiaNow.date) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: "Past dates are not allowed for visitor requests."
-            });
-        }
-
-        if (exitHms <= entryHms) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: "Scheduled exit time must be strictly after scheduled entry time."
-            });
-        }
-
-        const hours = getVisitingHoursConfig();
-        if (entryHms < hours.startHms || exitHms > hours.endHms) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: `Visits are allowed only during hostel visiting hours (${formatIstTimeDisplay(hours.startHms)} to ${formatIstTimeDisplay(hours.endHms)}).`
-            });
-        }
-
-        if (visitDate === indiaNow.date && entryUtc.getTime() < now.getTime()) {
-            await conn.rollback();
-            return res.status(400).json({
-                success: false,
-                message: "Scheduled entry time cannot be in the past for today's visit."
-            });
-        }
+        const { visitDate, entryHms, exitHms, exitUtc } = scheduleCheck;
 
         const purpose = sanitizeText(req.body?.purpose, 300);
         if (purpose.length < 3) {
@@ -906,12 +860,12 @@ const downloadStudentVisitorPass = async (req, res) => {
       <div><span>Student Name</span><strong>${esc(request.student_name)}</strong></div>
       <div><span>Room &amp; Block</span><strong>${esc(request.room_no || "N/A")}${request.block ? ` (${esc(request.block)})` : ""}</strong></div>
       <div><span>Approved By</span><strong>${esc(request.approved_by_rector_name || "Hostel Rector")}</strong></div>
-      <div><span>Visit Date</span><strong>${esc(formatIstDateDisplay(request.visit_date))}</strong></div>
-      <div><span>Scheduled Window</span><strong>${esc(formatIstTimeDisplay(request.scheduled_entry_time))} – ${esc(formatIstTimeDisplay(request.scheduled_exit_time))} IST</strong></div>
+      <div><span>Entry Date &amp; Time</span><strong>${esc(formatIstDateDisplay(request.visit_date))}, ${esc(formatIstTimeDisplay(request.scheduled_entry_time))} IST</strong></div>
+      <div><span>Exit Date &amp; Time</span><strong>${esc(formatIstDateDisplay(request.visit_date))}, ${esc(formatIstTimeDisplay(request.scheduled_exit_time))} IST</strong></div>
       <div><span>Purpose</span><strong>${esc(request.purpose)}</strong></div>
     </div>
     <div class="grid">${cardsHtml}</div>
-    <div class="foot">Carry an original photo ID. Present each individual QR code to hostel security at entry and exit.</div>
+    <div class="foot">Carry an original photo ID. Maximum permitted visiting time is ${esc(MAX_VISITOR_EXIT_LABEL)} on the same day. Present each individual QR code to hostel security at entry and exit.</div>
   </div>
 </body>
 </html>`;

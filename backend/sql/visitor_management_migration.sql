@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS visitor_members (
         'Pending Approval',
         'Awaiting Entry',
         'Inside Hostel',
+        'Overdue',
         'Exited',
         'Late Exit',
         'Expired',

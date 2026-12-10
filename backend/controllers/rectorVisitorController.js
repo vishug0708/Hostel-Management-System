@@ -4,7 +4,11 @@ const {
     VISITOR_UTC_SQL,
     VISITOR_DATE_SQL,
     VISITOR_TIME_SQL,
+    MAX_VISITOR_EXIT_TIME_HMS,
+    MAX_VISITOR_EXIT_LABEL,
     normalizeHostelKey,
+    normalizeTimeHms,
+    istDateTimeToUtcDate,
     formatIstDateDisplay,
     formatIstTimeDisplay,
     sanitizeText,
@@ -346,8 +350,27 @@ const approveRectorVisitorRequest = async (req, res) => {
             });
         }
 
+        const entryHms = normalizeTimeHms(requestRow.scheduled_entry_time);
+        const exitHms = normalizeTimeHms(requestRow.scheduled_exit_time);
+        if (!entryHms || !exitHms || exitHms > MAX_VISITOR_EXIT_TIME_HMS) {
+            await conn.rollback();
+            return res.status(400).json({
+                success: false,
+                message: `Cannot approve request: Visitor exit time cannot be later than ${MAX_VISITOR_EXIT_LABEL}.`
+            });
+        }
+
+        if (exitHms <= entryHms) {
+            await conn.rollback();
+            return res.status(400).json({
+                success: false,
+                message: "Cannot approve request: Scheduled exit time must be after scheduled entry time."
+            });
+        }
+
         const now = new Date();
-        const scheduledExitUtc = getScheduledExitUtcDate(requestRow);
+        // Keep exact student-selected scheduled exit date/time (do not inflate earlier exit times to 11:30 PM)
+        const scheduledExitUtc = istDateTimeToUtcDate(requestRow.visit_date, exitHms) || getScheduledExitUtcDate(requestRow);
         if (scheduledExitUtc && now.getTime() > scheduledExitUtc.getTime()) {
             await conn.rollback();
             return res.status(400).json({

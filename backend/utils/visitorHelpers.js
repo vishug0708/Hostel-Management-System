@@ -1,6 +1,9 @@
 const crypto = require("crypto");
 
 const INDIA_TIME_ZONE = "Asia/Kolkata";
+const MAX_VISITOR_EXIT_TIME = "23:30";
+const MAX_VISITOR_EXIT_TIME_HMS = "23:30:00";
+const MAX_VISITOR_EXIT_LABEL = "11:30 PM";
 
 const ACTIVE_REQUEST_STATUSES = [
     "Awaiting Approval",
@@ -46,15 +49,103 @@ const getMediaSecret = () =>
     crypto.createHash("sha256").update(`visitor-media-hmac:${getVisitorSecret()}`).digest();
 
 const getVisitingHoursConfig = () => {
-    const startRaw = String(process.env.VISITOR_HOURS_START || "09:00").trim();
-    const endRaw = String(process.env.VISITOR_HOURS_END || "20:00").trim();
-    const startHms = normalizeTimeHms(startRaw, "09:00:00");
-    const endHms = normalizeTimeHms(endRaw, "20:00:00");
+    const startRaw = String(process.env.VISITOR_HOURS_START || "00:00").trim();
+    const envEndRaw = String(process.env.VISITOR_HOURS_END || MAX_VISITOR_EXIT_TIME).trim();
+    const startHms = normalizeTimeHms(startRaw, "00:00:00");
+    const parsedEndHms = normalizeTimeHms(envEndRaw, MAX_VISITOR_EXIT_TIME_HMS);
+    const endHms = parsedEndHms > MAX_VISITOR_EXIT_TIME_HMS ? MAX_VISITOR_EXIT_TIME_HMS : parsedEndHms;
     return {
         start: startHms.slice(0, 5),
         end: endHms.slice(0, 5),
+        maxExit: MAX_VISITOR_EXIT_TIME,
+        maxExitHms: MAX_VISITOR_EXIT_TIME_HMS,
+        maxExitDisplay: MAX_VISITOR_EXIT_LABEL,
         startHms,
         endHms
+    };
+};
+
+const validateVisitorScheduleWindow = ({
+    entryDate,
+    exitDate = null,
+    entryTime,
+    exitTime,
+    now = new Date(),
+    checkNotPastToday = true
+}) => {
+    const cleanEntryDate = String(entryDate || "").trim();
+    const cleanExitDate = exitDate !== undefined && exitDate !== null && String(exitDate).trim() !== ""
+        ? String(exitDate).trim()
+        : cleanEntryDate;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanEntryDate)) {
+        return { valid: false, message: "Please select a valid visit entry date (YYYY-MM-DD)." };
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanExitDate)) {
+        return { valid: false, message: "Please select a valid visit exit date (YYYY-MM-DD)." };
+    }
+
+    if (cleanExitDate !== cleanEntryDate) {
+        return {
+            valid: false,
+            message: "Entry date and exit date must be identical. Overnight visitor stays are not allowed."
+        };
+    }
+
+    const entryHms = normalizeTimeHms(entryTime);
+    const exitHms = normalizeTimeHms(exitTime);
+    if (!entryHms || !exitHms) {
+        return { valid: false, message: "Please select valid scheduled entry and exit times." };
+    }
+
+    const hours = getVisitingHoursConfig();
+    if (exitHms > MAX_VISITOR_EXIT_TIME_HMS || exitHms > hours.endHms) {
+        return {
+            valid: false,
+            message: `Visitor exit time cannot be later than ${MAX_VISITOR_EXIT_LABEL}.`
+        };
+    }
+
+    if (exitHms <= entryHms) {
+        return {
+            valid: false,
+            message: "Scheduled exit time must be strictly after scheduled entry time."
+        };
+    }
+
+    if (hours.startHms > "00:00:00" && entryHms < hours.startHms) {
+        return {
+            valid: false,
+            message: `Scheduled entry time cannot be earlier than ${formatIstTimeDisplay(hours.startHms)}.`
+        };
+    }
+
+    const indiaNow = getIndiaNowParts(now);
+    if (cleanEntryDate < indiaNow.date) {
+        return { valid: false, message: "Past dates are not allowed for visitor requests." };
+    }
+
+    const entryUtc = istDateTimeToUtcDate(cleanEntryDate, entryHms);
+    const exitUtc = istDateTimeToUtcDate(cleanEntryDate, exitHms);
+    if (!entryUtc || !exitUtc) {
+        return { valid: false, message: "Invalid visit date or time." };
+    }
+
+    if (checkNotPastToday && cleanEntryDate === indiaNow.date && entryUtc.getTime() < now.getTime()) {
+        return {
+            valid: false,
+            message: "Scheduled entry time cannot be in the past for today's visit."
+        };
+    }
+
+    return {
+        valid: true,
+        visitDate: cleanEntryDate,
+        entryHms,
+        exitHms,
+        entryUtc,
+        exitUtc
     };
 };
 
@@ -152,6 +243,9 @@ const toIsoUtcString = (value) => {
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(str)) {
         return str;
     }
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(str)) {
+        return `${str.replace(" ", "T")}Z`;
+    }
     const parsed = new Date(str);
     return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 };
@@ -182,7 +276,7 @@ const formatIstDateTimeDisplay = (utcIsoOrDate) => {
     if (!utcIsoOrDate) return "—";
     const d = utcIsoOrDate instanceof Date ? utcIsoOrDate : new Date(utcIsoOrDate);
     if (Number.isNaN(d.getTime())) return "—";
-    return d.toLocaleString("en-GB", {
+    const formatted = d.toLocaleString("en-GB", {
         timeZone: INDIA_TIME_ZONE,
         day: "2-digit",
         month: "short",
@@ -191,6 +285,7 @@ const formatIstDateTimeDisplay = (utcIsoOrDate) => {
         minute: "2-digit",
         hour12: true
     });
+    return formatted.replace(/\b(am|pm)\b/gi, (m) => m.toUpperCase());
 };
 
 const computeMinuteDiff = (laterDate, earlierDate) => {
@@ -350,13 +445,32 @@ const buildSignedPhotoUrl = (memberId) => {
     return `/api/visitor-media/photo/${memberId}?exp=${exp}&sig=${encodeURIComponent(sig)}`;
 };
 
+const getScheduledEntryUtcDate = (request) => {
+    if (!request) return null;
+    return istDateTimeToUtcDate(request.visit_date, request.scheduled_entry_time);
+};
+
+const getMaxCeilingUtcDate = (ymdValue) => {
+    const clean = normalizeDateYmd(ymdValue);
+    if (!clean) return null;
+    return istDateTimeToUtcDate(clean, MAX_VISITOR_EXIT_TIME_HMS);
+};
+
 const getScheduledExitUtcDate = (request) => {
     if (!request) return null;
+    let scheduled = null;
     if (request.qr_valid_until) {
         const d = new Date(toIsoUtcString(request.qr_valid_until) || request.qr_valid_until);
-        if (!Number.isNaN(d.getTime())) return d;
+        if (!Number.isNaN(d.getTime())) scheduled = d;
     }
-    return istDateTimeToUtcDate(request.visit_date, request.scheduled_exit_time);
+    if (!scheduled) {
+        scheduled = istDateTimeToUtcDate(request.visit_date, request.scheduled_exit_time);
+    }
+    const maxCeiling = getMaxCeilingUtcDate(request.visit_date);
+    if (scheduled && maxCeiling && scheduled.getTime() > maxCeiling.getTime()) {
+        return maxCeiling;
+    }
+    return scheduled;
 };
 
 const computeEffectiveMemberStatus = (member, rectorStatus, scheduledExitUtcDate, now = new Date()) => {
@@ -372,6 +486,9 @@ const computeEffectiveMemberStatus = (member, rectorStatus, scheduledExitUtcDate
             : "Exited";
     }
     if (member.actual_entry_time) {
+        if (scheduledExitUtcDate && now.getTime() > scheduledExitUtcDate.getTime()) {
+            return "Overdue";
+        }
         return "Inside Hostel";
     }
     if (member.visit_status === "Expired") {
@@ -396,14 +513,14 @@ const computeEffectiveRequestStatus = (request, members, now = new Date()) => {
         return request.visit_status || "Awaiting Entry";
     }
 
-    const insideCount = statuses.filter((s) => s === "Inside Hostel").length;
+    const insideCount = statuses.filter((s) => s === "Inside Hostel" || s === "Overdue").length;
     const awaitingCount = statuses.filter((s) => s === "Awaiting Entry").length;
     const doneCount = statuses.filter((s) => s === "Exited" || s === "Late Exit").length;
     const expiredCount = statuses.filter((s) => s === "Expired").length;
 
     const isPastExit = exitUtc ? now.getTime() > exitUtc.getTime() : false;
 
-    if (insideCount > 0 && isPastExit) {
+    if (insideCount > 0 && (isPastExit || statuses.includes("Overdue"))) {
         return "Overdue";
     }
     if (insideCount > 0 && awaitingCount === 0 && doneCount === 0) {
@@ -462,6 +579,16 @@ const syncVisitorRequestStateInExecutor = async (executor, requestId, now = new 
                 [m.id]
             );
             m.visit_status = "Expired";
+        } else if (eff === "Overdue" && m.visit_status !== "Overdue") {
+            try {
+                await executor.query(
+                    `UPDATE visitor_members SET visit_status = 'Overdue' WHERE id = ?`,
+                    [m.id]
+                );
+                m.visit_status = "Overdue";
+            } catch {
+                // Keep existing ENUM compatibility if pre-migration schema lacks 'Overdue' on visitor_members
+            }
         }
     }
 
@@ -495,7 +622,9 @@ const formatMemberForResponse = (
         now
     );
     const isPastExit = exitUtc ? now.getTime() > exitUtc.getTime() : false;
-    const isOverdueInside = effectiveStatus === "Inside Hostel" && isPastExit;
+    const isOverdueInside =
+        effectiveStatus === "Overdue" ||
+        (Boolean(member.actual_entry_time) && !member.actual_exit_time && isPastExit);
     const overdueMinutes = isOverdueInside ? computeMinuteDiff(now, exitUtc) : 0;
 
     let photoUrl = null;
@@ -606,17 +735,23 @@ const insertStudentNotificationSafe = async (executor, { studentId, title, messa
 
 module.exports = {
     INDIA_TIME_ZONE,
+    MAX_VISITOR_EXIT_TIME,
+    MAX_VISITOR_EXIT_TIME_HMS,
+    MAX_VISITOR_EXIT_LABEL,
     ACTIVE_REQUEST_STATUSES,
     ACTIVE_REQUEST_STATUS_SET,
     VISITOR_UTC_SQL,
     VISITOR_DATE_SQL,
     VISITOR_TIME_SQL,
     getVisitingHoursConfig,
+    validateVisitorScheduleWindow,
     normalizeHostelKey,
     normalizeDateYmd,
     normalizeTimeHms,
     getIndiaNowParts,
     istDateTimeToUtcDate,
+    getScheduledEntryUtcDate,
+    getMaxCeilingUtcDate,
     toMysqlUtcDatetime,
     toIsoUtcString,
     formatIstDateDisplay,

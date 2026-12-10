@@ -3,8 +3,12 @@ const {
     VISITOR_UTC_SQL,
     VISITOR_DATE_SQL,
     VISITOR_TIME_SQL,
+    MAX_VISITOR_EXIT_TIME_HMS,
+    MAX_VISITOR_EXIT_LABEL,
     normalizeHostelKey,
     getIndiaNowParts,
+    getScheduledEntryUtcDate,
+    getMaxCeilingUtcDate,
     formatIstDateDisplay,
     formatIstDateTimeDisplay,
     computeMinuteDiff,
@@ -281,7 +285,9 @@ const verifyVisitorQr = async (req, res) => {
 
         const now = new Date();
         const visitorPayload = buildSecurityVisitorPayload(row, now);
+        const entryUtc = getScheduledEntryUtcDate(row);
         const exitUtc = getScheduledExitUtcDate(row);
+        const maxTodayUtc = getMaxCeilingUtcDate(row.visit_date);
         const indiaNow = getIndiaNowParts(now);
 
         if (row.rector_status === "Rejected") {
@@ -377,8 +383,39 @@ const verifyVisitorQr = async (req, res) => {
             });
         }
 
-        // Case 3: Not entered yet -> Check expiry or wrong visit date
-        if (exitUtc && now.getTime() > exitUtc.getTime()) {
+        // Case 3: Not entered yet -> Enforce exact approved visit window & strict 11:30 PM cutoff
+        if (indiaNow.date === row.visit_date && indiaNow.time > MAX_VISITOR_EXIT_TIME_HMS) {
+            await syncVisitorRequestStateInExecutor(db, row.request_id, now);
+            const expiredPayload = buildSecurityVisitorPayload(
+                { ...row, member_visit_status: "Expired" },
+                now
+            );
+
+            await recordVisitorScanLog(db, {
+                visitorRequestId: row.request_id,
+                visitorMemberId: row.member_id,
+                passCode: row.pass_code,
+                securityId: req.security.id,
+                scanAction: "DENIED",
+                verificationStatus: "Past 11:30 PM Cutoff",
+                ipAddress: req.ip,
+                remarks: `New entry disallowed after ${MAX_VISITOR_EXIT_LABEL}.`
+            });
+
+            return res.status(400).json({
+                success: false,
+                allowed: false,
+                eligibleAction: null,
+                scanState: "EXPIRED",
+                message: `Entry denied — Maximum hostel visiting time (${MAX_VISITOR_EXIT_LABEL}) has passed.`,
+                visitor: expiredPayload
+            });
+        }
+
+        if (
+            (exitUtc && now.getTime() > exitUtc.getTime()) ||
+            (maxTodayUtc && now.getTime() > maxTodayUtc.getTime())
+        ) {
             await syncVisitorRequestStateInExecutor(db, row.request_id, now);
             const expiredPayload = buildSecurityVisitorPayload(
                 { ...row, member_visit_status: "Expired" },
@@ -426,6 +463,28 @@ const verifyVisitorQr = async (req, res) => {
                     row.visit_date > indiaNow.date
                         ? `Pass is valid only on ${visitorPayload.visit_date_display} (scheduled for a future date).`
                         : `Pass expired — visit date (${visitorPayload.visit_date_display}) has passed.`,
+                visitor: visitorPayload
+            });
+        }
+
+        if (entryUtc && now.getTime() < entryUtc.getTime()) {
+            await recordVisitorScanLog(db, {
+                visitorRequestId: row.request_id,
+                visitorMemberId: row.member_id,
+                passCode: row.pass_code,
+                securityId: req.security.id,
+                scanAction: "DENIED",
+                verificationStatus: "Before Approved Entry Window",
+                ipAddress: req.ip,
+                remarks: `Visitor arrived before ${visitorPayload.scheduled_entry_display}.`
+            });
+
+            return res.status(400).json({
+                success: false,
+                allowed: false,
+                eligibleAction: null,
+                scanState: "BEFORE_WINDOW",
+                message: `Entry allowed only within the approved visit window (${visitorPayload.scheduled_entry_display} – ${visitorPayload.scheduled_exit_display} IST on ${visitorPayload.visit_date_display}).`,
                 visitor: visitorPayload
             });
         }
@@ -528,7 +587,21 @@ const confirmVisitorEntry = async (req, res) => {
 
         const now = new Date();
         const indiaNow = getIndiaNowParts(now);
+        const entryUtc = getScheduledEntryUtcDate(row);
         const exitUtc = getScheduledExitUtcDate(row);
+        const maxTodayUtc = getMaxCeilingUtcDate(row.visit_date);
+
+        if (
+            (indiaNow.date === row.visit_date && indiaNow.time > MAX_VISITOR_EXIT_TIME_HMS) ||
+            (maxTodayUtc && now.getTime() > maxTodayUtc.getTime())
+        ) {
+            await syncVisitorRequestStateInExecutor(conn, row.request_id, now);
+            await conn.commit();
+            return res.status(400).json({
+                success: false,
+                message: `Entry denied — Maximum hostel visiting time (${MAX_VISITOR_EXIT_LABEL}) has passed.`
+            });
+        }
 
         if (exitUtc && now.getTime() > exitUtc.getTime()) {
             await syncVisitorRequestStateInExecutor(conn, row.request_id, now);
@@ -544,6 +617,14 @@ const confirmVisitorEntry = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: `Entry is permitted only on scheduled visit date (${formatIstDateDisplay(row.visit_date)}).`
+            });
+        }
+
+        if (entryUtc && now.getTime() < entryUtc.getTime()) {
+            await conn.rollback();
+            return res.status(400).json({
+                success: false,
+                message: `Entry allowed only within the approved visit window starting at ${formatIstDateTimeDisplay(entryUtc)}.`
             });
         }
 
@@ -677,7 +758,8 @@ const confirmVisitorExit = async (req, res) => {
              SET actual_exit_time = UTC_TIMESTAMP(),
                  exit_verified_by = ?,
                  visit_status = ?,
-                 late_exit_minutes = ?
+                 late_exit_minutes = ?,
+                 qr_token_encrypted = NULL
              WHERE id = ?`,
             [req.security.id, nextMemberStatus, lateExitMinutes, row.member_id]
         );
