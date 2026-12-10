@@ -149,11 +149,18 @@ router.put(
 );
 
 // ===============================
-// STUDENT ROOM
+// STUDENT ROOM (AUTHENTICATED)
 // ===============================
 
 router.get(
+    "/room",
+    authMiddleware,
+    getStudentRoom
+);
+
+router.get(
     "/room/:id",
+    authMiddleware,
     getStudentRoom
 );
 

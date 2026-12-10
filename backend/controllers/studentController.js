@@ -1093,11 +1093,26 @@ const getStudentDashboard = async (req, res) => {
 
 
 // ===============================
-// GET STUDENT ROOM + ROOMMATES
+// GET STUDENT ROOM + ROOMMATES (AUTHENTICATED)
 // ===============================
 const getStudentRoom = async (req, res) => {
     try {
-        const studentId = req.params.id;
+        const authStudentId = getAuthenticatedStudentId(req);
+        if (!authStudentId) {
+            return res.status(401).json({
+                success: false,
+                message: "Student authentication required."
+            });
+        }
+
+        if (req.params.id && Number(req.params.id) !== authStudentId) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You can only view your own room details."
+            });
+        }
+
+        const studentId = authStudentId;
 
         const [roomRows] = await db.query(
             `SELECT
@@ -1110,7 +1125,8 @@ const getStudentRoom = async (req, res) => {
                 r.room_no,
                 r.block,
                 r.total_beds,
-                r.hostel
+                r.hostel,
+                r.status AS room_status
              FROM room_allocation ra
              INNER JOIN rooms r ON ra.room_id = r.id
              WHERE ra.student_id = ?
@@ -1131,27 +1147,60 @@ const getStudentRoom = async (req, res) => {
 
         const room = roomRows[0];
 
-        const [roommateRows] = await db.query(
+        const [allocRows] = await db.query(
             `SELECT
+                ra.id AS allocation_id,
+                ra.student_id,
+                ra.bed_no,
+                ra.allocation_date,
+                ra.status,
                 s.id,
                 s.name,
                 s.email,
                 s.mobile,
-                s.photo,
-                ra.bed_no,
-                ra.allocation_date,
-                ra.status
+                s.photo
              FROM room_allocation ra
              INNER JOIN students s
                 ON ra.student_id = s.id
              WHERE ra.room_id = ?
              AND ra.status = 'Allocated'
-             AND ra.student_id != ?
-             ORDER BY ra.bed_no ASC`,
-            [room.room_id, studentId]
+             ORDER BY ra.bed_no ASC, ra.id DESC`,
+            [room.room_id]
         );
 
-        res.json({
+        // Deduplicate by student_id to guard against duplicate allocation rows
+        const uniqueActiveStudents = new Map();
+        for (const row of allocRows) {
+            if (!uniqueActiveStudents.has(row.id)) {
+                uniqueActiveStudents.set(row.id, row);
+            }
+        }
+
+        const occupiedBeds = uniqueActiveStudents.size;
+        const roommateRows = [];
+        for (const [sid, occupant] of uniqueActiveStudents.entries()) {
+            if (Number(sid) === Number(studentId)) continue;
+            roommateRows.push({
+                id: occupant.id,
+                name: occupant.name,
+                email: occupant.email,
+                mobile: occupant.mobile,
+                photo: occupant.photo,
+                bed_no: occupant.bed_no,
+                allocation_date: occupant.allocation_date,
+                status: occupant.status
+            });
+        }
+
+        const totalBeds = Number(room.total_beds || 0);
+        const roomType =
+            totalBeds === 1
+                ? "Single Seater"
+                : totalBeds > 1
+                  ? `${totalBeds}-Sharing Room`
+                  : null;
+
+        return res.json({
             success: true,
             room: {
                 allocation_id: room.allocation_id,
@@ -1160,21 +1209,22 @@ const getStudentRoom = async (req, res) => {
                 bed_no: room.bed_no,
                 allocation_date: room.allocation_date,
                 status: room.status,
+                room_status: room.room_status,
                 room_no: room.room_no,
                 block: room.block,
-                total_beds: room.total_beds,
+                total_beds: totalBeds,
+                occupied_beds: occupiedBeds,
+                room_type: roomType,
                 hostel: room.hostel,
                 roommates: roommateRows
             }
         });
-
     } catch (error) {
         console.error("Get Student Room Error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
-            message: "Failed to fetch room details.",
-            error: error.message
+            message: "Failed to fetch room details."
         });
     }
 };
