@@ -160,6 +160,9 @@ const AllowExit = () => {
                     <button className="active" onClick={() => navigate("/security/gatepass/scan")}>📷 Scan Gate Pass</button>
                     <button onClick={() => navigate("/security/gatepass/exit-records")}>🚪 Exit Records</button>
                     <button onClick={() => navigate("/security/gatepass/entry-records")}>🏠 Entry Records</button>
+                    <button onClick={() => navigate("/security/visitor-scanner")}>🪪 Visitor Scanner</button>
+                    <button onClick={() => navigate("/security/visitors-inside")}>👥 Visitors Inside</button>
+                    <button onClick={() => navigate("/security/visitor-history")}>📋 Visitor History</button>
                     <button onClick={() => navigate("/security/profile")}>👤 Profile</button>
                 </nav>
                 <div className="security-exit-bottom">

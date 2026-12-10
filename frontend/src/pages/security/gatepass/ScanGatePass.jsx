@@ -376,6 +376,15 @@ const ScanGatePass = () => {
                     <button onClick={() => navigate("/security/gatepass/entry-records")}>
                         🏠 Entry Records
                     </button>
+                    <button onClick={() => navigate("/security/visitor-scanner")}>
+                        🪪 Visitor Scanner
+                    </button>
+                    <button onClick={() => navigate("/security/visitors-inside")}>
+                        👥 Visitors Inside
+                    </button>
+                    <button onClick={() => navigate("/security/visitor-history")}>
+                        📋 Visitor History
+                    </button>
                     <button onClick={() => navigate("/security/profile")}>
                         👤 Profile
                     </button>

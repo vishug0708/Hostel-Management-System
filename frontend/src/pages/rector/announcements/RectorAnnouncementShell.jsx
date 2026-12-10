@@ -96,6 +96,9 @@ function RectorAnnouncementShell({ children }) {
                     <button type="button" onClick={() => goTo("/rector/gatepass")}>
                         <span>🎫</span>Gate Pass
                     </button>
+                    <button type="button" onClick={() => goTo("/rector/parent-visitor")}>
+                        <span>👥</span>Parent / Visitor
+                    </button>
                     <button type="button" onClick={() => goTo("/rector/complaints")}>
                         <span>🛠️</span>Complaints
                     </button>

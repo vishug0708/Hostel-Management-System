@@ -167,6 +167,36 @@ const SecurityDashboard = () => {
                     <button
                         className="security-nav-item"
                         onClick={() =>
+                            navigate("/security/visitor-scanner")
+                        }
+                    >
+                        🪪
+                        <span>Visitor Scanner</span>
+                    </button>
+
+                    <button
+                        className="security-nav-item"
+                        onClick={() =>
+                            navigate("/security/visitors-inside")
+                        }
+                    >
+                        👥
+                        <span>Visitors Inside</span>
+                    </button>
+
+                    <button
+                        className="security-nav-item"
+                        onClick={() =>
+                            navigate("/security/visitor-history")
+                        }
+                    >
+                        📋
+                        <span>Visitor History</span>
+                    </button>
+
+                    <button
+                        className="security-nav-item"
+                        onClick={() =>
                             navigate("/security/profile")
                         }
                     >
@@ -440,6 +470,60 @@ const SecurityDashboard = () => {
 
                             <span>→</span>
 
+                        </button>
+
+                        <button
+                            className="security-action-card"
+                            onClick={() =>
+                                navigate("/security/visitor-scanner")
+                            }
+                        >
+                            <div className="security-action-icon">
+                                🪪
+                            </div>
+                            <div>
+                                <h3>Visitor Scanner</h3>
+                                <p>
+                                    Verify parent &amp; visitor QR passes.
+                                </p>
+                            </div>
+                            <span>→</span>
+                        </button>
+
+                        <button
+                            className="security-action-card"
+                            onClick={() =>
+                                navigate("/security/visitors-inside")
+                            }
+                        >
+                            <div className="security-action-icon">
+                                👥
+                            </div>
+                            <div>
+                                <h3>Visitors Inside</h3>
+                                <p>
+                                    Monitor visitors currently inside hostel.
+                                </p>
+                            </div>
+                            <span>→</span>
+                        </button>
+
+                        <button
+                            className="security-action-card"
+                            onClick={() =>
+                                navigate("/security/visitor-history")
+                            }
+                        >
+                            <div className="security-action-icon">
+                                📋
+                            </div>
+                            <div>
+                                <h3>Visitor History</h3>
+                                <p>
+                                    View completed visitor entries &amp; exits.
+                                </p>
+                            </div>
+                            <span>→</span>
                         </button>
 
                     </div>

@@ -160,6 +160,16 @@ function RectorDashboard() {
                         🎫 Gate Pass
                     </button>
 
+                    <button
+                        onClick={() =>
+                            navigate(
+                                "/rector/parent-visitor"
+                            )
+                        }
+                    >
+                        👥 Parent / Visitor
+                    </button>
+
 
                     <button
                         onClick={() =>
@@ -490,6 +500,33 @@ function RectorDashboard() {
                         </button>
 
 
+
+                        <button
+                            onClick={() =>
+                                navigate(
+                                    "/rector/parent-visitor"
+                                )
+                            }
+                        >
+                            <span>
+                                👥
+                            </span>
+
+                            <div>
+                                <strong>
+                                    Parent / Visitor
+                                </strong>
+
+                                <small>
+                                    Approve parent &amp;
+                                    visitor passes
+                                </small>
+                            </div>
+
+                            <b>
+                                →
+                            </b>
+                        </button>
 
                         <button
                             onClick={() =>

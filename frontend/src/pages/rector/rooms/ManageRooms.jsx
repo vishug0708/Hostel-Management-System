@@ -220,6 +220,16 @@ const ManageRooms = () => {
                     <button
                         onClick={() =>
                             navigate(
+                                "/rector/parent-visitor"
+                            )
+                        }
+                    >
+                        👥 Parent / Visitor
+                    </button>
+
+                    <button
+                        onClick={() =>
+                            navigate(
                                 "/rector/leaves"
                             )
                         }

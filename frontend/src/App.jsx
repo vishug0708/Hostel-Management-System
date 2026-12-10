@@ -60,6 +60,8 @@ import GatePass from "./pages/rector/gatepass/GatePass";
 import RectorComplaints from "./pages/rector/complaints/Complaints";
 import RectorAnnouncements from "./pages/rector/announcements/Announcements";
 import RectorViewAnnouncement from "./pages/rector/announcements/ViewAnnouncement";
+import RectorVisitors from "./pages/rector/visitor/RectorVisitors";
+import RectorViewVisitor from "./pages/rector/visitor/RectorViewVisitor";
 
 // =====================================================
 // STUDENTS
@@ -87,6 +89,8 @@ import StudentMyLeave from "./pages/student/leave/MyLeave";
 import StudentApplyLeave from "./pages/student/leave/ApplyLeave";
 import StudentNotifications from "./pages/student/notifications/Notifications";
 import StudentParentVisitor from "./pages/student/services/ParentVisitor";
+import StudentApplyVisitor from "./pages/student/visitor/ApplyVisitor";
+import StudentViewVisitor from "./pages/student/visitor/ViewVisitor";
 import StudentHostelCancellation from "./pages/student/services/HostelCancellation";
 
 // =====================================================
@@ -122,6 +126,9 @@ import SecurityDashboard from "./pages/security/SecurityDashboard";
 import ScanGatePass from "./pages/security/gatepass/ScanGatePass";
 import AllowExit from "./pages/security/gatepass/AllowExit";
 import AllowEntry from "./pages/security/gatepass/AllowEntry";
+import VisitorScanner from "./pages/security/visitor/VisitorScanner";
+import VisitorsInside from "./pages/security/visitor/VisitorsInside";
+import VisitorHistory from "./pages/security/visitor/VisitorHistory";
 
 import MySalary from "./pages/salary/MySalary";
 import ComplaintRating from "./pages/complaints/ComplaintRating";
@@ -280,6 +287,8 @@ function App() {
         <Route path="/rector/salary" element={<MySalary />} />
         <Route path="/rector/announcements" element={<RectorAnnouncements />} />
         <Route path="/rector/announcements/view/:id" element={<RectorViewAnnouncement />} />
+        <Route path="/rector/parent-visitor" element={<RectorVisitors />} />
+        <Route path="/rector/parent-visitor/view/:id" element={<RectorViewVisitor />} />
 
         {/* =========================================
                     STUDENT DASHBOARD
@@ -323,6 +332,8 @@ function App() {
         <Route path="/student/leave/apply" element={<StudentApplyLeave />} />
         <Route path="/student/notifications" element={<StudentNotifications />} />
         <Route path="/student/parent-visitor" element={<StudentParentVisitor />} />
+        <Route path="/student/parent-visitor/apply" element={<StudentApplyVisitor />} />
+        <Route path="/student/parent-visitor/view/:id" element={<StudentViewVisitor />} />
         <Route path="/student/hostel-cancellation" element={<StudentHostelCancellation />} />
         <Route path="/student/gatepass" element={<MyGatePass />} />
 
@@ -397,6 +408,9 @@ function App() {
 
         <Route path="/security/gatepass/exit" element={<AllowExit />} />
         <Route path="/security/gatepass/entry" element={<AllowEntry />} />
+        <Route path="/security/visitor-scanner" element={<VisitorScanner />} />
+        <Route path="/security/visitors-inside" element={<VisitorsInside />} />
+        <Route path="/security/visitor-history" element={<VisitorHistory />} />
 
 
 

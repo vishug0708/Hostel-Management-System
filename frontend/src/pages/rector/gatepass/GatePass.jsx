@@ -348,6 +348,17 @@ const GatePass = () => {
                     <button
                         onClick={() =>
                             navigate(
+                                "/rector/parent-visitor"
+                            )
+                        }
+                    >
+                        <span>👥</span>
+                        Parent / Visitor
+                    </button>
+
+                    <button
+                        onClick={() =>
+                            navigate(
                                 "/rector/rooms"
                             )
                         }

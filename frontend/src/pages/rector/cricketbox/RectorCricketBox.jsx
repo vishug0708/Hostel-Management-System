@@ -139,6 +139,15 @@ function RectorCricketBox() {
 
           <button
             onClick={() => {
+              navigate("/rector/parent-visitor");
+              closeMobileMenu();
+            }}
+          >
+            👥 Parent / Visitor
+          </button>
+
+          <button
+            onClick={() => {
               navigate("/rector/leaves");
               closeMobileMenu();
             }}

@@ -13,6 +13,12 @@
     flex-direction: column;
     background: #102f4d;
     color: #fff;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.security-entry-sidebar::-webkit-scrollbar {
+    display: none;
 }
 .security-entry-brand {
     display: flex;

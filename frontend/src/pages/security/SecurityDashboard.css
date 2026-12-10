@@ -19,6 +19,13 @@
     padding: 22px 16px;
     background: #0d172a;
     color: white;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.security-sidebar::-webkit-scrollbar {
+    display: none;
 }
 
 .security-sidebar-brand {

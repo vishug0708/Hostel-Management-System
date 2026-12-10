@@ -14,6 +14,12 @@
     background: #102f4d;
     color: #fff;
     z-index: 100;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.security-gatepass-sidebar::-webkit-scrollbar {
+    display: none;
 }
 .security-gatepass-brand {
     display: flex;
