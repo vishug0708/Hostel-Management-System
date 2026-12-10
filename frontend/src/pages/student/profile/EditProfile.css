@@ -593,13 +593,35 @@
     .editprofile-main {
         width: 100%;
         margin-left: 0;
-        padding: 18px 16px 26px;
+        padding: 18px 16px 24px;
     }
 }
 
 @media (max-width: 767px) {
+    .editprofile-header {
+        display: block;
+    }
+
+    .editprofile-header-actions {
+        display: none;
+    }
+
+    .editprofile-header-text {
+        min-width: 0;
+    }
+
     .editprofile-header-text h1 {
+        margin: 4px 0 4px;
         font-size: 26px;
+    }
+
+    .editprofile-error-banner {
+        flex-wrap: wrap;
+    }
+
+    .editprofile-card {
+        padding: 20px;
+        min-width: 0;
     }
 
     .editprofile-photo-card {
@@ -613,8 +635,17 @@
         display: none;
     }
 
+    .editprofile-selected-file {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
     .editprofile-inputs-grid {
         grid-template-columns: 1fr;
+    }
+
+    .editprofile-field {
+        min-width: 0;
     }
 
     .editprofile-form-actions {
@@ -624,5 +655,10 @@
 
     .editprofile-btn {
         width: 100%;
+    }
+
+    .editprofile-footer {
+        flex-wrap: wrap;
+        gap: 8px;
     }
 }

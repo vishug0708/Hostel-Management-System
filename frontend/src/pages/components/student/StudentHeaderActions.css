@@ -180,13 +180,8 @@
     background: #e2e8f0;
 }
 
-@media (max-width: 479px) {
-    .student-header-meta {
+@media (max-width: 767px) {
+    .student-header-actions {
         display: none;
-    }
-
-    .student-header-profile-trigger {
-        padding: 5px 8px 5px 5px;
-        gap: 6px;
     }
 }

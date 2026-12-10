@@ -737,7 +737,7 @@
     .myroom-main {
         width: 100%;
         margin-left: 0;
-        padding: 18px 16px 26px;
+        padding: 18px 16px 24px;
     }
 
     .myroom-banner-illustration {
@@ -746,6 +746,18 @@
 }
 
 @media (max-width: 767px) {
+    .myroom-header {
+        display: block;
+    }
+
+    .myroom-header .student-header-actions {
+        display: none;
+    }
+
+    .myroom-header-left {
+        min-width: 0;
+    }
+
     .myroom-header-left h1 {
         font-size: 26px;
     }
@@ -763,8 +775,32 @@
         gap: 10px;
     }
 
+    .myroom-panel {
+        padding: 18px 16px;
+    }
+
+    .myroom-panel-head {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
     .myroom-roommates-grid {
         grid-template-columns: 1fr;
+    }
+
+    .myroom-detail-row {
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        min-width: 0;
+    }
+
+    .myroom-detail-row strong {
+        overflow-wrap: anywhere;
+    }
+
+    .myroom-footer {
+        flex-wrap: wrap;
+        gap: 8px;
     }
 }
 
