@@ -30,7 +30,7 @@ const OTP_MAX_RESENDS_PER_HOUR = 6;
 const REFUND_METHOD_LABEL = "Razorpay — Original Payment Method (Test Mode)";
 
 const fetchStudentProfileAndRoom = async (executor, studentId) => {
-    const [[studentRows], [roomRows]] = await Promise.all([
+    const [[coreRows], [roomRows]] = await Promise.all([
         executor.query(
             `SELECT
                 id,
@@ -41,13 +41,7 @@ const fetchStudentProfileAndRoom = async (executor, studentId) => {
                 parent_email,
                 college,
                 course,
-                hostel,
-                permanent_address,
-                status,
-                admission_status,
-                portal_restricted,
-                session_version,
-                ${HC_UTC_SQL("cancelled_at", "cancelled_at")}
+                hostel
              FROM students
              WHERE id = ?
              LIMIT 1`,
@@ -72,8 +66,41 @@ const fetchStudentProfileAndRoom = async (executor, studentId) => {
         )
     ]);
 
-    const student = studentRows[0] || null;
+    const student = coreRows[0] || null;
     if (!student) return null;
+
+    let ext = {
+        permanent_address: "",
+        status: "Active",
+        admission_status: "Active",
+        portal_restricted: 0,
+        session_version: 1,
+        cancelled_at: null
+    };
+
+    try {
+        const [extRows] = await executor.query(
+            `SELECT
+                permanent_address,
+                status,
+                admission_status,
+                portal_restricted,
+                session_version,
+                ${HC_UTC_SQL("cancelled_at", "cancelled_at")}
+             FROM students
+             WHERE id = ?
+             LIMIT 1`,
+            [studentId]
+        );
+        if (extRows[0]) {
+            ext = { ...ext, ...extRows[0] };
+        }
+    } catch (extErr) {
+        if (extErr.code !== "ER_BAD_FIELD_ERROR") {
+            throw extErr;
+        }
+    }
+
     const room = roomRows[0] || null;
 
     return {
@@ -93,11 +120,11 @@ const fetchStudentProfileAndRoom = async (executor, studentId) => {
         email: student.email || "",
         parent_email: student.parent_email || "",
         masked_parent_email: maskEmail(student.parent_email || ""),
-        permanent_address: student.permanent_address || "",
-        status: student.status || "Active",
-        admission_status: student.admission_status || "Active",
-        portal_restricted: Boolean(student.portal_restricted),
-        cancelled_at: student.cancelled_at
+        permanent_address: ext.permanent_address || "",
+        status: ext.status || "Active",
+        admission_status: ext.admission_status || "Active",
+        portal_restricted: Boolean(ext.portal_restricted),
+        cancelled_at: ext.cancelled_at || null
     };
 };
 
@@ -238,13 +265,29 @@ const hydrateRequestForStudent = async (executor, reqRow) => {
 const getStudentPortalRestrictionState = async (req, res) => {
     try {
         const studentId = Number(req.student?.id || req.user?.student_id || req.user?.id || 0);
-        const [rows] = await db.query(
-            `SELECT id, status, admission_status, portal_restricted
-             FROM students
-             WHERE id = ?
-             LIMIT 1`,
-            [studentId]
-        );
+        if (!Number.isInteger(studentId) || studentId <= 0) {
+            return res.status(401).json({ success: false, message: "Student authentication required." });
+        }
+
+        let rows;
+        let migrationPending = false;
+        try {
+            [rows] = await db.query(
+                `SELECT id, status, admission_status, portal_restricted
+                 FROM students
+                 WHERE id = ?
+                 LIMIT 1`,
+                [studentId]
+            );
+        } catch (colErr) {
+            if (colErr.code !== "ER_BAD_FIELD_ERROR") throw colErr;
+            migrationPending = true;
+            [rows] = await db.query(
+                `SELECT id FROM students WHERE id = ? LIMIT 1`,
+                [studentId]
+            );
+        }
+
         if (rows.length === 0) {
             return res.status(401).json({ success: false, message: "Student not found." });
         }
@@ -254,10 +297,15 @@ const getStudentPortalRestrictionState = async (req, res) => {
             success: true,
             status: st.status || "Active",
             admission_status: st.admission_status || "Active",
-            portal_restricted: Boolean(st.portal_restricted)
+            portal_restricted: Boolean(st.portal_restricted),
+            migration_pending: migrationPending
         });
     } catch (err) {
-        return res.status(500).json({ success: false, message: err.message });
+        console.error("Get Student Portal State Error:", err.code || err.message);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to verify student portal status."
+        });
     }
 };
 
@@ -265,30 +313,49 @@ const getStudentPortalRestrictionState = async (req, res) => {
 const getStudentCancellationOverview = async (req, res) => {
     try {
         const studentId = Number(req.student?.id || req.user?.student_id || req.user?.id || 0);
+        if (!Number.isInteger(studentId) || studentId <= 0) {
+            return res.status(401).json({ success: false, message: "Student authentication required." });
+        }
+
         const profile = await fetchStudentProfileAndRoom(db, studentId);
         if (!profile) {
             return res.status(404).json({ success: false, message: "Student record not found." });
         }
 
-        const [requests] = await db.query(
-            `SELECT hc.*,
-                    ${HC_DATE_SQL("hc.expected_leaving_date", "expected_leaving_date")},
-                    ${HC_UTC_SQL("hc.parent_verified_at", "parent_verified_at")},
-                    ${HC_UTC_SQL("hc.rector_action_at", "rector_action_at")},
-                    ${HC_UTC_SQL("hc.rejected_at", "rejected_at")},
-                    ${HC_UTC_SQL("hc.admin_approved_at", "admin_approved_at")},
-                    ${HC_UTC_SQL("hc.portal_restricted_at", "portal_restricted_at")},
-                    ${HC_UTC_SQL("hc.finalized_at", "finalized_at")},
-                    ${HC_UTC_SQL("hc.created_at", "created_at")},
-                    rec.name AS rector_name,
-                    adm.name AS admin_name
-             FROM hostel_cancellation_requests hc
-             LEFT JOIN rectors rec ON rec.id = hc.rector_id
-             LEFT JOIN admins adm ON adm.id = hc.admin_id
-             WHERE hc.student_id = ?
-             ORDER BY hc.id DESC`,
-            [studentId]
-        );
+        let requests = [];
+        try {
+            const [reqRows] = await db.query(
+                `SELECT hc.*,
+                        ${HC_DATE_SQL("hc.expected_leaving_date", "expected_leaving_date")},
+                        ${HC_UTC_SQL("hc.parent_verified_at", "parent_verified_at")},
+                        ${HC_UTC_SQL("hc.rector_action_at", "rector_action_at")},
+                        ${HC_UTC_SQL("hc.rejected_at", "rejected_at")},
+                        ${HC_UTC_SQL("hc.admin_approved_at", "admin_approved_at")},
+                        ${HC_UTC_SQL("hc.portal_restricted_at", "portal_restricted_at")},
+                        ${HC_UTC_SQL("hc.finalized_at", "finalized_at")},
+                        ${HC_UTC_SQL("hc.created_at", "created_at")},
+                        rec.name AS rector_name,
+                        adm.name AS admin_name
+                 FROM hostel_cancellation_requests hc
+                 LEFT JOIN rectors rec ON rec.id = hc.rector_id
+                 LEFT JOIN admins adm ON adm.id = hc.admin_id
+                 WHERE hc.student_id = ?
+                 ORDER BY hc.id DESC`,
+                [studentId]
+            );
+            requests = reqRows;
+        } catch (tblErr) {
+            if (tblErr.code === "ER_NO_SUCH_TABLE" || tblErr.code === "ER_BAD_FIELD_ERROR") {
+                console.error("Hostel Cancellation Schema Not Migrated:", tblErr.code, tblErr.message);
+                return res.status(503).json({
+                    success: false,
+                    code: "MIGRATION_REQUIRED",
+                    message:
+                        "Hostel Cancellation database tables are not initialized yet. Please run hostel_cancellation_migration_fixed.sql on the database."
+                });
+            }
+            throw tblErr;
+        }
 
         // If any refund is currently Processing, reconcile opportunistically when student refreshes tracking
         const activeOrCompleted =
