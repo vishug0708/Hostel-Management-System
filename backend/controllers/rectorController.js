@@ -167,6 +167,21 @@ const getRectorDashboard = async (req, res) => {
             }
         }
 
+        let pendingCancellations = 0;
+        try {
+            const [cancelRows] = await db.query(
+                `SELECT COUNT(*) AS pendingCancellations
+                 FROM hostel_cancellation_requests
+                 WHERE rector_approval_status = 'Pending'
+                   AND final_cancellation_status = 'In Progress'`
+            );
+            pendingCancellations = Number(cancelRows[0]?.pendingCancellations || 0);
+        } catch (hcErr) {
+            if (hcErr.code !== "ER_NO_SUCH_TABLE" && hcErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw hcErr;
+            }
+        }
+
         return res.status(200).json({
             success: true,
             stats: {
@@ -176,7 +191,8 @@ const getRectorDashboard = async (req, res) => {
                 pendingBookings,
                 allocatedRooms,
                 availableRooms,
-                pendingVisitors
+                pendingVisitors,
+                pendingCancellations
             }
         });
 

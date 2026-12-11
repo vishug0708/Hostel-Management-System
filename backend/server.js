@@ -37,6 +37,7 @@ const adminStaffRoutes = require("./routes/adminStaffRoutes");
 const adminRectorRoutes = require("./routes/adminRectorRoutes");
 const adminSalaryRoutes = require("./routes/adminSalaryRoutes");
 const adminAnnouncementRoutes = require("./routes/adminAnnouncementRoutes");
+const adminCancellationRoutes = require("./routes/adminCancellationRoutes");
 
 
 
@@ -55,6 +56,7 @@ const rectorSalaryRoutes = require("./routes/rectorSalaryRoutes");
 const rectorComplaintRoutes = require("./routes/rectorComplaintRoutes");
 const rectorAnnouncementRoutes = require("./routes/rectorAnnouncementRoutes");
 const rectorVisitorRoutes = require("./routes/rectorVisitorRoutes");
+const rectorCancellationRoutes = require("./routes/rectorCancellationRoutes");
 
 
 // =====================================================
@@ -70,6 +72,7 @@ const studentComplaintRoutes = require("./routes/studentComplaintRoutes");
 const studentFeeRoutes = require("./routes/studentFeeRoutes");
 const studentAnnouncementRoutes = require("./routes/studentAnnouncementRoutes");
 const studentVisitorRoutes = require("./routes/studentVisitorRoutes");
+const studentCancellationRoutes = require("./routes/studentCancellationRoutes");
 
 
 // =====================================================
@@ -92,6 +95,7 @@ const securityAuthRoutes = require("./routes/securityAuthRoutes");
 const securityRoutes = require("./routes/securityRoutes");
 const securityGatePassRoutes = require("./routes/securityGatePassRoutes");
 const securityVisitorRoutes = require("./routes/securityVisitorRoutes");
+const securityCancellationRoutes = require("./routes/securityCancellationRoutes");
 const visitorMediaRoutes = require("./routes/visitorMediaRoutes");
 
 
@@ -106,7 +110,15 @@ const app = express();
 
 app.use(cors());
 
-app.use(express.json());
+app.use(
+    express.json({
+        verify: (req, _res, buf) => {
+            if (req.originalUrl && req.originalUrl.startsWith("/api/webhooks")) {
+                req.rawBody = buf;
+            }
+        }
+    })
+);
 
 app.use(
     express.urlencoded({
@@ -248,6 +260,8 @@ app.use("/api/admin/salary-accounts", salaryAccountRoutes);
 
 app.use("/api/admin/announcements", adminAnnouncementRoutes);
 
+app.use("/api/admin/hostel-cancellation", adminCancellationRoutes);
+
 // =====================================================
 // RECTOR PROTECTED ROUTES
 // =====================================================
@@ -288,6 +302,7 @@ app.use("/api/rector", rectorComplaintRoutes);
 
 app.use("/api/rector/announcements", rectorAnnouncementRoutes);
 app.use("/api/rector/visitors", rectorVisitorRoutes);
+app.use("/api/rector/hostel-cancellation", rectorCancellationRoutes);
 
 
 
@@ -340,6 +355,11 @@ app.use(
     studentVisitorRoutes
 );
 
+app.use(
+    "/api/student/hostel-cancellation",
+    studentCancellationRoutes
+);
+
 
 // =====================================================
 // STAFF PROTECTED ROUTES
@@ -373,6 +393,7 @@ app.use(
 
 app.use("/api/security/gatepass", securityGatePassRoutes);
 app.use("/api/security/visitors", securityVisitorRoutes);
+app.use("/api/security/hostel-checkout", securityCancellationRoutes);
 
 // =====================================================
 // SERVER

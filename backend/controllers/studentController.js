@@ -1250,6 +1250,44 @@ const getStudentDashboard = async (req, res) => {
             }
         });
 
+        // Hostel Cancellation verified activity events (graceful if cancellation tables not yet migrated)
+        try {
+            const [hcLogs] = await db.query(
+                `SELECT
+                    l.id,
+                    l.cancellation_id,
+                    l.event_key,
+                    l.title,
+                    l.description,
+                    l.status_badge,
+                    CASE WHEN l.created_at IS NOT NULL THEN DATE_FORMAT(l.created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS timestamp,
+                    r.cancellation_code
+                 FROM hostel_cancellation_activity_logs l
+                 INNER JOIN hostel_cancellation_requests r ON r.id = l.cancellation_id
+                 WHERE r.student_id = ?
+                 ORDER BY l.id DESC
+                 LIMIT 20`,
+                [studentId]
+            );
+            hcLogs.forEach((hcLog) => {
+                const ts = toIsoTimestamp(hcLog.timestamp);
+                if (!ts) return;
+                activities.push({
+                    id: `hc-log-${hcLog.id}`,
+                    category: "cancellation",
+                    title: hcLog.title || "Hostel Cancellation Update",
+                    description: `${hcLog.cancellation_code ? `${hcLog.cancellation_code} · ` : ""}${hcLog.description || ""}`,
+                    status: hcLog.status_badge || "Updated",
+                    timestamp: ts,
+                    path: "/student/hostel-cancellation"
+                });
+            });
+        } catch (hcErr) {
+            if (hcErr.code !== "ER_NO_SUCH_TABLE" && hcErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw hcErr;
+            }
+        }
+
         activities.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 
         return res.json({

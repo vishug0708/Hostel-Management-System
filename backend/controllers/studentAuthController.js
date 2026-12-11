@@ -13,21 +13,45 @@ const studentLogin = async (req, res) => {
             });
         }
 
-        const [students] = await db.query(
-            `
-            SELECT
-                id,
-                name,
-                email,
-                password,
-                mobile,
-                photo
-            FROM students
-            WHERE email = ?
-            LIMIT 1
-            `,
-            [email.trim()]
-        );
+        let students;
+        try {
+            [students] = await db.query(
+                `
+                SELECT
+                    id,
+                    name,
+                    email,
+                    password,
+                    mobile,
+                    photo,
+                    status,
+                    admission_status,
+                    portal_restricted,
+                    session_version
+                FROM students
+                WHERE email = ?
+                LIMIT 1
+                `,
+                [email.trim()]
+            );
+        } catch (colErr) {
+            if (colErr.code !== "ER_BAD_FIELD_ERROR") throw colErr;
+            [students] = await db.query(
+                `
+                SELECT
+                    id,
+                    name,
+                    email,
+                    password,
+                    mobile,
+                    photo
+                FROM students
+                WHERE email = ?
+                LIMIT 1
+                `,
+                [email.trim()]
+            );
+        }
 
         if (students.length === 0) {
             return res.status(401).json({
@@ -37,6 +61,18 @@ const studentLogin = async (req, res) => {
         }
 
         const student = students[0];
+
+        if (
+            String(student.status || "").toLowerCase() === "cancelled" ||
+            String(student.admission_status || "").toLowerCase() === "cancelled"
+        ) {
+            return res.status(403).json({
+                success: false,
+                code: "ACCOUNT_DEACTIVATED",
+                message:
+                    "Your hostel admission has been successfully cancelled. Your student hostel portal account is no longer active."
+            });
+        }
 
         if (
             student.status &&
@@ -64,11 +100,14 @@ const studentLogin = async (req, res) => {
             process.env.JWT_SECRET ||
             "hostel_management_secret";
 
+        const sessionVersion = Number(student.session_version || 1);
+
         const token = jwt.sign(
             {
                 id: student.id,
                 student_id: student.id,
-                role: "student"
+                role: "student",
+                session_version: sessionVersion
             },
             secret,
             {
@@ -86,7 +125,10 @@ const studentLogin = async (req, res) => {
                 email: student.email,
                 mobile: student.mobile,
                 photo: student.photo,
-                role: "student"
+                role: "student",
+                status: student.status || "Active",
+                admission_status: student.admission_status || "Active",
+                portal_restricted: Boolean(student.portal_restricted)
             }
         });
 

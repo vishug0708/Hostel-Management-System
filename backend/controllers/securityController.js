@@ -145,6 +145,23 @@ const getSecurityDashboard = async (req, res) => {
             }
         }
 
+        let pendingHostelCheckouts = 0;
+        try {
+            const [hcRows] = await db.query(
+                `SELECT COUNT(*) AS total
+                 FROM hostel_cancellation_checkout chk
+                 INNER JOIN hostel_cancellation_requests hc ON hc.id = chk.cancellation_id
+                 WHERE chk.qr_status = 'Active'
+                   AND hc.security_checkout_status = 'Awaiting Checkout'
+                   AND hc.admin_approval_status = 'Approved'`
+            );
+            pendingHostelCheckouts = Number(hcRows[0]?.total || 0);
+        } catch (hcErr) {
+            if (hcErr.code !== "ER_NO_SUCH_TABLE" && hcErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw hcErr;
+            }
+        }
+
         res.json({
             success: true,
 
@@ -156,7 +173,8 @@ const getSecurityDashboard = async (req, res) => {
                 studentsOutside: outsideRows[0].total,
                 completedGatePasses: completedRows[0].total,
                 visitorsInside,
-                activeVisitorPasses
+                activeVisitorPasses,
+                pendingHostelCheckouts
             }
         });
 

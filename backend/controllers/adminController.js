@@ -511,6 +511,38 @@ const getAdminDashboard = async (req, res) => {
             });
         }
 
+        try {
+            const [hcEvents] = await db.query(`
+                SELECT
+                    l.id,
+                    l.title,
+                    l.description,
+                    l.status_badge,
+                    l.created_at AS timestamp,
+                    r.cancellation_code,
+                    s.name AS student_name
+                FROM hostel_cancellation_activity_logs l
+                INNER JOIN hostel_cancellation_requests r ON r.id = l.cancellation_id
+                LEFT JOIN students s ON s.id = r.student_id
+                ORDER BY l.id DESC
+                LIMIT 15
+            `);
+            for (const row of hcEvents) {
+                pushActivity({
+                    id: `hc-event-${row.id}`,
+                    type: "hostel_cancellation",
+                    title: row.title || "Hostel Cancellation Event",
+                    description: `${row.student_name || "Student"} (${row.cancellation_code}) · ${row.description || ""}`,
+                    meta: row.status_badge || row.cancellation_code,
+                    timestamp: row.timestamp
+                });
+            }
+        } catch (hcErr) {
+            if (hcErr.code !== "ER_NO_SUCH_TABLE" && hcErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw hcErr;
+            }
+        }
+
         activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
         return res.status(200).json({

@@ -44,13 +44,25 @@ const requireStudent = async (req, res, next) => {
             });
         }
 
-        const [rows] = await db.query(
-            `SELECT id, name, email, mobile, hostel, photo
-             FROM students
-             WHERE id = ?
-             LIMIT 1`,
-            [studentId]
-        );
+        let rows;
+        try {
+            [rows] = await db.query(
+                `SELECT id, name, email, mobile, hostel, photo, status, admission_status, portal_restricted, session_version
+                 FROM students
+                 WHERE id = ?
+                 LIMIT 1`,
+                [studentId]
+            );
+        } catch (colErr) {
+            if (colErr.code !== "ER_BAD_FIELD_ERROR") throw colErr;
+            [rows] = await db.query(
+                `SELECT id, name, email, mobile, hostel, photo
+                 FROM students
+                 WHERE id = ?
+                 LIMIT 1`,
+                [studentId]
+            );
+        }
 
         if (rows.length === 0) {
             return res.status(401).json({
@@ -59,8 +71,48 @@ const requireStudent = async (req, res, next) => {
             });
         }
 
+        const student = rows[0];
+
+        if (
+            String(student.status || "").toLowerCase() === "cancelled" ||
+            String(student.admission_status || "").toLowerCase() === "cancelled" ||
+            (student.status && String(student.status).toLowerCase() !== "active")
+        ) {
+            return res.status(401).json({
+                success: false,
+                code: "ACCOUNT_DEACTIVATED",
+                message:
+                    "Your hostel admission has been successfully cancelled. Your student hostel portal account is no longer active."
+            });
+        }
+
+        if (
+            decoded.session_version !== undefined &&
+            Number(decoded.session_version) !== Number(student.session_version || 1)
+        ) {
+            return res.status(401).json({
+                success: false,
+                code: "ACCOUNT_DEACTIVATED",
+                message: "Session expired or invalidated."
+            });
+        }
+
+        const urlPath = String(req.originalUrl || "");
+        const isCancellationOrAuth =
+            urlPath.startsWith("/api/student/hostel-cancellation") ||
+            urlPath.startsWith("/api/student/auth");
+
+        if (Boolean(student.portal_restricted) && urlPath.startsWith("/api/student") && !isCancellationOrAuth) {
+            return res.status(403).json({
+                success: false,
+                code: "PORTAL_RESTRICTED",
+                message:
+                    "Your hostel cancellation is approved for final checkout. Only Hostel Cancellation tracking and Logout are accessible."
+            });
+        }
+
         req.user = decoded;
-        req.student = rows[0];
+        req.student = student;
         return next();
     } catch {
         return res.status(401).json({
