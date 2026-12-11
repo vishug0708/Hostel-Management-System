@@ -79,6 +79,10 @@ export const resolveStudentPhotoUrl = (photoValue) => {
     return `${API_URL}/${normalized}`;
   }
 
+  if (normalized.startsWith("students/")) {
+    return `${API_URL}/uploads/${normalized}`;
+  }
+
   return `${API_URL}/uploads/students/${normalized}`;
 };
 

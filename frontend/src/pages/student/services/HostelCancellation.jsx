@@ -55,6 +55,7 @@ const HostelCancellation = () => {
 
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState(null);
+  const [photoError, setPhotoError] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -82,7 +83,10 @@ const HostelCancellation = () => {
     }
 
     try {
-      if (!silent) setLoading(true);
+      if (!silent) {
+        setLoading(true);
+        setError("");
+      }
       const res = await fetch(`${API_URL}/api/student/hostel-cancellation`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -98,6 +102,8 @@ const HostelCancellation = () => {
       }
 
       setOverview(data);
+      setPhotoError(false);
+      setError("");
       if (data.student) {
         syncStudentPortalFlags({
           portal_restricted: Boolean(data.student.portal_restricted),
@@ -334,9 +340,11 @@ const HostelCancellation = () => {
   };
 
   const studentInfo = overview?.student || {};
+  const isStudentDataReady = Boolean(overview && overview.student);
   const activeApp = overview?.active_application || null;
   const rejectedHistory = overview?.rejected_history || [];
-  const photoUrl = resolveStudentPhotoUrl(studentInfo.photo || storedStudent?.photo);
+  const rawPhotoUrl = isStudentDataReady ? resolveStudentPhotoUrl(studentInfo.photo) : "";
+  const photoUrl = !photoError ? rawPhotoUrl : "";
   const initials = getStudentInitials(studentInfo.full_name || storedStudent?.name);
 
   return (
@@ -390,6 +398,25 @@ const HostelCancellation = () => {
         {loading ? (
           <section className="hc-card">
             <p className="hc-help">Loading hostel cancellation details...</p>
+          </section>
+        ) : !isStudentDataReady ? (
+          <section className="hc-card">
+            <div className="hc-card-header">
+              <div>
+                <h2>Unable to Load Hostel Cancellation</h2>
+                <span>Student and hostel cancellation records could not be retrieved</span>
+              </div>
+            </div>
+            <p className="hc-help" style={{ marginBottom: 16 }}>
+              {error || "Unable to connect to the server or load student cancellation details."}
+            </p>
+            <button
+              type="button"
+              className="hc-btn-primary"
+              onClick={() => loadOverview()}
+            >
+              Retry
+            </button>
           </section>
         ) : activeApp ? (
           <>
@@ -644,7 +671,15 @@ const HostelCancellation = () => {
             <section className="hc-card">
               <div className="hc-profile-strip">
                 <div className="hc-avatar">
-                  {photoUrl ? <img src={photoUrl} alt={studentInfo.full_name} /> : initials}
+                  {photoUrl ? (
+                    <img
+                      src={photoUrl}
+                      alt={studentInfo.full_name || "Student"}
+                      onError={() => setPhotoError(true)}
+                    />
+                  ) : (
+                    initials
+                  )}
                 </div>
                 <div className="hc-profile-strip-info">
                   <h2>{studentInfo.full_name || "Student"}</h2>
@@ -802,7 +837,7 @@ const HostelCancellation = () => {
                   <button
                     type="button"
                     className="hc-btn-secondary"
-                    disabled={otpSending || cooldownSeconds > 0 || !studentInfo.masked_parent_email}
+                    disabled={!isStudentDataReady || otpSending || cooldownSeconds > 0 || !studentInfo.masked_parent_email}
                     onClick={handleSendOtp}
                   >
                     {otpSending
@@ -854,7 +889,7 @@ const HostelCancellation = () => {
                   <button
                     type="submit"
                     className="hc-btn-primary"
-                    disabled={!otpVerified || !studentConfirmed || submitting}
+                    disabled={!isStudentDataReady || !otpVerified || !studentConfirmed || submitting}
                   >
                     {submitting ? "Submitting Request..." : "Submit Cancellation Request"}
                   </button>

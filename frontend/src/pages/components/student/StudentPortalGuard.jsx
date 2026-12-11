@@ -26,8 +26,14 @@ const StudentPortalGuard = ({ children, allowWhenRestricted = false }) => {
         const data = await res.json().catch(() => ({}));
         if (!active) return;
 
-        if (res.status === 401 || res.status === 403 || data?.code === "ACCOUNT_DEACTIVATED") {
+        if (res.status === 401 || data?.code === "ACCOUNT_DEACTIVATED") {
           triggerStudentDeactivatedLogout(navigate, data?.message);
+          return;
+        }
+
+        if (res.status === 403 && data?.code === "PORTAL_RESTRICTED") {
+          setRestricted(true);
+          syncStudentPortalFlags({ portal_restricted: true });
           return;
         }
 

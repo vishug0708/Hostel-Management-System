@@ -619,10 +619,14 @@
 }
 
 @media (max-width: 1023px) {
+  .hc-shell-page {
+    flex-direction: column;
+  }
+
   .hc-shell-main {
     width: 100%;
     margin-left: 0;
-    padding: 78px 16px 24px;
+    padding: 4px 16px 24px;
   }
 
   .hc-kv-grid,
