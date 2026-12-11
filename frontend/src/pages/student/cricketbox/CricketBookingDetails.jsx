@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import StudentSidebar from "../../components/student/StudentSidebar";
@@ -162,7 +162,14 @@ function CricketBookingDetails() {
     const [loading, setLoading] = useState(true);
     const [paymentLoading, setPaymentLoading] = useState(false);
     const [paymentMessage, setPaymentMessage] = useState("");
-    const [error, setError] = useState("");
+    const [loadError, setLoadError] = useState(null);
+    const [actionError, setActionError] = useState("");
+    const loadErrorRef = useRef(null);
+
+    const setLoadErrorSynced = useCallback((errObj) => {
+        loadErrorRef.current = errObj;
+        setLoadError(errObj);
+    }, []);
 
     const fetchBookingDetails = useCallback(async (showSpinner = false) => {
         const token = getStudentToken();
@@ -173,7 +180,7 @@ function CricketBookingDetails() {
 
         try {
             if (showSpinner) setLoading(true);
-            setError("");
+            setLoadErrorSynced(null);
 
             const response = await fetch(`${API_URL}/api/student/cricket/bookings/${id}`, {
                 headers: {
@@ -181,24 +188,46 @@ function CricketBookingDetails() {
                 }
             });
 
-            if (response.status === 401 || response.status === 403) {
+            if (response.status === 401) {
                 clearStudentSession();
                 navigate("/student/login", { replace: true });
                 return;
             }
 
             const contentType = response.headers.get("content-type") || "";
-            if (!contentType.includes("application/json")) {
-                throw new Error(`Unexpected response from server (HTTP ${response.status}).`);
+            const isJson = contentType.includes("application/json");
+            const data = isJson ? await response.json() : null;
+
+            if (response.status === 404) {
+                setBooking(null);
+                setLoadErrorSynced({
+                    kind: "not_found",
+                    message: data?.message || "Booking Not Found."
+                });
+                return;
             }
 
-            const data = await response.json();
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || "Unable to load booking details.");
+            if (response.status === 403) {
+                setBooking(null);
+                setLoadErrorSynced({
+                    kind: "forbidden",
+                    message: data?.message || "Access Denied. You do not have permission to view this booking."
+                });
+                return;
+            }
+
+            if (!response.ok || !isJson || !data?.success) {
+                setBooking(null);
+                setLoadErrorSynced({
+                    kind: "server",
+                    message: "Unable to load booking details. Please try again."
+                });
+                return;
             }
 
             const bookingData = data.booking || data.data;
             setBooking(bookingData);
+            setActionError("");
             setPlayers(
                 Array.isArray(data.players)
                     ? data.players
@@ -207,17 +236,29 @@ function CricketBookingDetails() {
                     : []
             );
             setQr(data.qr || null);
-        } catch (err) {
-            setError(err.message || "Unable to load booking details.");
+        } catch {
+            setBooking(null);
+            setLoadErrorSynced({
+                kind: "network",
+                message: "Connection error. Unable to reach the server. Please try again."
+            });
         } finally {
             setLoading(false);
         }
-    }, [id, navigate]);
+    }, [id, navigate, setLoadErrorSynced]);
 
     useEffect(() => {
         const initTimer = setTimeout(() => fetchBookingDetails(true), 0);
-        const intervalId = setInterval(() => fetchBookingDetails(false), 15000);
-        const onFocus = () => fetchBookingDetails(false);
+        const intervalId = setInterval(() => {
+            if (!loadErrorRef.current) {
+                fetchBookingDetails(false);
+            }
+        }, 15000);
+        const onFocus = () => {
+            if (!loadErrorRef.current) {
+                fetchBookingDetails(false);
+            }
+        };
         window.addEventListener("focus", onFocus);
         return () => {
             clearTimeout(initTimer);
@@ -258,10 +299,10 @@ function CricketBookingDetails() {
         }
 
         setPaymentMessage("");
-        setError("");
+        setActionError("");
 
         if (booking.booking_status !== "Confirmed") {
-            setError("Payment is available only after Rector approval.");
+            setActionError("Payment is available only after Rector approval.");
             return;
         }
 
@@ -330,7 +371,7 @@ function CricketBookingDetails() {
                         setPaymentMessage("Payment verified successfully.");
                         await fetchBookingDetails(false);
                     } catch (verifyError) {
-                        setError(verifyError.message || "Payment verification failed.");
+                        setActionError(verifyError.message || "Payment verification failed.");
                     } finally {
                         setPaymentLoading(false);
                     }
@@ -346,11 +387,11 @@ function CricketBookingDetails() {
             const razorpayCheckout = new window.Razorpay(options);
             razorpayCheckout.on("payment.failed", (response) => {
                 setPaymentLoading(false);
-                setError(response?.error?.description || "Razorpay payment failed.");
+                setActionError(response?.error?.description || "Razorpay payment failed.");
             });
             razorpayCheckout.open();
         } catch (paymentError) {
-            setError(paymentError.message || "Unable to start Razorpay payment.");
+            setActionError(paymentError.message || "Unable to start Razorpay payment.");
             setPaymentLoading(false);
         }
     };
@@ -554,10 +595,10 @@ function CricketBookingDetails() {
                         </button>
                     </div>
 
-                    {error && (
+                    {actionError && booking && (
                         <div className="cricketbookingdetails-error" role="alert">
                             <DetailsIcon name="alert" />
-                            <span>{error}</span>
+                            <span>{actionError}</span>
                         </div>
                     )}
 
@@ -567,20 +608,49 @@ function CricketBookingDetails() {
                             <span>Loading booking details...</span>
                         </div>
                     ) : !booking ? (
-                        <div className="cricketbookingdetails-empty">
+                        <div className="cricketbookingdetails-empty" role="alert">
                             <div className="empty-details-icon">
-                                <DetailsIcon name="cricket" />
+                                <DetailsIcon
+                                    name={
+                                        loadError?.kind === "not_found"
+                                            ? "cricket"
+                                            : loadError?.kind === "forbidden"
+                                            ? "lock"
+                                            : "alert"
+                                    }
+                                />
                             </div>
-                            <h3>Booking Not Found</h3>
-                            <p>We could not find this cricket box booking.</p>
-                            <button
-                                type="button"
-                                className="details-back-btn"
-                                onClick={() => navigate("/student/cricket-box/bookings")}
-                            >
-                                <DetailsIcon name="arrow-left" />
-                                <span>Back to My Bookings</span>
-                            </button>
+                            <h3>
+                                {loadError?.kind === "forbidden"
+                                    ? "Access Denied"
+                                    : loadError?.kind === "server"
+                                    ? "Unable to Load Booking Details"
+                                    : loadError?.kind === "network"
+                                    ? "Connection Error"
+                                    : "Booking Not Found"}
+                            </h3>
+                            <p>
+                                {loadError?.message || "We could not find this cricket box booking."}
+                            </p>
+                            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", justifyContent: "center" }}>
+                                {(loadError?.kind === "server" || loadError?.kind === "network") && (
+                                    <button
+                                        type="button"
+                                        className="cricket-pay-now-btn"
+                                        onClick={() => fetchBookingDetails(true)}
+                                    >
+                                        Try Again
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    className="details-back-btn"
+                                    onClick={() => navigate("/student/cricket-box/bookings")}
+                                >
+                                    <DetailsIcon name="arrow-left" />
+                                    <span>Back to My Bookings</span>
+                                </button>
+                            </div>
                         </div>
                     ) : (
                         <>

@@ -37,6 +37,7 @@ export default function StaffCricketProfile() {
 
     const [photoFile, setPhotoFile] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
+    const [photoError, setPhotoError] = useState(false);
     const [profileSuccess, setProfileSuccess] = useState("");
     const [profileError, setProfileError] = useState("");
 
@@ -88,6 +89,7 @@ export default function StaffCricketProfile() {
                 assigned_grounds: Array.isArray(s.assigned_grounds) ? s.assigned_grounds : []
             });
             setPhotoPreview(resolveStaffPhotoUrl(s.photo));
+            setPhotoError(false);
             saveStoredStaff(s);
         } catch (err) {
             setProfileError(err.message || "Unable to fetch profile.");
@@ -116,6 +118,7 @@ export default function StaffCricketProfile() {
         }
         setPhotoFile(file);
         setPhotoPreview(URL.createObjectURL(file));
+        setPhotoError(false);
     };
 
     const handleSaveProfile = async (e) => {
@@ -259,8 +262,12 @@ export default function StaffCricketProfile() {
                         <div className="scb-card-body">
                             <div className="scb-profile-hero">
                                 <div className="scb-avatar-lg">
-                                    {photoPreview ? (
-                                        <img src={photoPreview} alt={profile.name || "Staff"} />
+                                    {photoPreview && !photoError ? (
+                                        <img
+                                            src={photoPreview}
+                                            alt={profile.name || "Staff"}
+                                            onError={() => setPhotoError(true)}
+                                        />
                                     ) : (
                                         (profile.name || "CB").slice(0, 2).toUpperCase()
                                     )}

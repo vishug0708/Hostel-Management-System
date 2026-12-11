@@ -35,12 +35,21 @@ function StaffDashboard() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadAnnouncements, setUnreadAnnouncements] = useState(0);
+  const [photoError, setPhotoError] = useState(false);
+
+  const isCricketStaff =
+    Boolean(staff?.is_cricket_box_staff) || isCricketBoxStaffRole(staff?.role);
 
   useEffect(() => {
     const token = sessionStorage.getItem("staffToken") || localStorage.getItem("staffToken");
 
     if (!token) {
       navigate("/staff/login", { replace: true });
+      return;
+    }
+
+    if (isCricketStaff) {
+      navigate("/staff/cricket-box", { replace: true });
       return;
     }
 
@@ -136,9 +145,15 @@ function StaffDashboard() {
   };
 
   const profilePhoto =
-    getPhotoUrl(staff?.photo) ||
-    sessionStorage.getItem("staffPhoto") ||
-    localStorage.getItem("staffPhoto");
+    !photoError
+      ? getPhotoUrl(staff?.photo) ||
+        sessionStorage.getItem("staffPhoto") ||
+        localStorage.getItem("staffPhoto")
+      : "";
+
+  if (isCricketStaff) {
+    return null;
+  }
 
   return (
     <div className="staff-dashboard-page">
@@ -244,7 +259,7 @@ function StaffDashboard() {
             onClick={() => navigate("/staff/profile")}
           >
             {profilePhoto ? (
-              <img src={profilePhoto} alt="Staff profile" />
+              <img src={profilePhoto} alt="Staff profile" onError={() => setPhotoError(true)} />
             ) : (
               "👤"
             )}
@@ -262,7 +277,7 @@ function StaffDashboard() {
             onClick={() => navigate("/staff/profile")}
           >
             {profilePhoto ? (
-              <img src={profilePhoto} alt="Staff profile" />
+              <img src={profilePhoto} alt="Staff profile" onError={() => setPhotoError(true)} />
             ) : (
               "👤"
             )}

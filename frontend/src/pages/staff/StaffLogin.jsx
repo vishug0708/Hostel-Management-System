@@ -19,22 +19,48 @@ function StaffLogin() {
 
     useEffect(() => {
         const token = sessionStorage.getItem("staffToken") || localStorage.getItem("staffToken");
+        if (!token) return;
 
-        if (token) {
-            let role = "";
-            try {
-                const rawStaff = sessionStorage.getItem("staff") || localStorage.getItem("staff");
-                if (rawStaff) {
-                    role = JSON.parse(rawStaff)?.role || "";
-                }
-            } catch {
-                // Keep empty role fallback
-            }
-            navigate(
-                isCricketBoxStaffRole(role) ? "/staff/cricket-box" : "/staff/dashboard",
-                { replace: true }
-            );
+        let parsed = null;
+        try {
+            const rawStaff = sessionStorage.getItem("staff") || localStorage.getItem("staff");
+            if (rawStaff) parsed = JSON.parse(rawStaff);
+        } catch {
+            parsed = null;
         }
+
+        if (parsed && (parsed.role || typeof parsed.is_cricket_box_staff === "boolean")) {
+            const isCb = Boolean(parsed.is_cricket_box_staff) || isCricketBoxStaffRole(parsed.role);
+            navigate(isCb ? "/staff/cricket-box" : "/staff/dashboard", { replace: true });
+            return;
+        }
+
+        let cancelled = false;
+        fetch(`${API_URL}/api/staff/profile`, {
+            headers: { Authorization: `Bearer ${token}` }
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (cancelled) return;
+                if (data?.success && data.staff) {
+                    sessionStorage.setItem("staff", JSON.stringify(data.staff));
+                    localStorage.setItem("staff", JSON.stringify(data.staff));
+                    const isCb =
+                        Boolean(data.staff.is_cricket_box_staff) ||
+                        isCricketBoxStaffRole(data.staff.role);
+                    navigate(isCb ? "/staff/cricket-box" : "/staff/dashboard", { replace: true });
+                } else {
+                    ["staffToken", "staff", "staffPhoto", "currentStaffId"].forEach((k) => {
+                        sessionStorage.removeItem(k);
+                        localStorage.removeItem(k);
+                    });
+                }
+            })
+            .catch(() => {});
+
+        return () => {
+            cancelled = true;
+        };
     }, [navigate]);
 
     const handleChange = (event) => {
@@ -112,9 +138,11 @@ function StaffLogin() {
 
             setSuccess("Staff login successful! Redirecting...");
 
-            const targetRoute = isCricketBoxStaffRole(data.staff?.role)
-                ? "/staff/cricket-box"
-                : "/staff/dashboard";
+            const targetRoute =
+                Boolean(data.staff?.is_cricket_box_staff) ||
+                isCricketBoxStaffRole(data.staff?.role)
+                    ? "/staff/cricket-box"
+                    : "/staff/dashboard";
 
             // Instant navigation to role-specific dashboard
             navigate(targetRoute, {

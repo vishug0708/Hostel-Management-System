@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
     API_URL,
     parseJsonSafe,
     resolveProfilePhotoUrl
 } from "../../components/announcements/announcementHelpers";
+import { isCricketBoxStaffRole } from "../../components/cricketPortalUtils";
 import "./Announcements.css";
 
 function StaffAnnouncementShell({ children }) {
     const navigate = useNavigate();
+    const location = useLocation();
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
 
@@ -20,6 +22,15 @@ function StaffAnnouncementShell({ children }) {
             return null;
         }
     });
+
+    const isCricketStaff =
+        Boolean(staff?.is_cricket_box_staff) || isCricketBoxStaffRole(staff?.role);
+
+    useEffect(() => {
+        if (!isCricketStaff) return;
+        const target = location.pathname.replace(/^\/staff\/announcements/, "/staff/cricket-box/announcements");
+        navigate(target, { replace: true });
+    }, [isCricketStaff, location.pathname, navigate]);
 
     const fetchUnread = useCallback(async () => {
         const token = sessionStorage.getItem("staffToken") || localStorage.getItem("staffToken");
@@ -100,9 +111,6 @@ function StaffAnnouncementShell({ children }) {
                     </button>
                     <button type="button" onClick={() => goTo("/staff/complaints")}>
                         <span>📝</span>Complaints
-                    </button>
-                    <button type="button" onClick={() => goTo("/staff/cricket-box")}>
-                        <span>🏏</span>Cricket Box
                     </button>
                     <button type="button" className="active" onClick={() => goTo("/staff/announcements")}>
                         <span>📢</span>

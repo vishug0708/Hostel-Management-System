@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getStoredStaff, isCricketBoxStaffRole } from "../components/cricketPortalUtils";
 import "./StaffChangePassword.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -7,6 +8,15 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 function StaffChangePassword() {
 
     const navigate = useNavigate();
+    const storedStaff = getStoredStaff();
+    const isCricketStaff =
+        Boolean(storedStaff?.is_cricket_box_staff) || isCricketBoxStaffRole(storedStaff?.role);
+
+    useEffect(() => {
+        if (isCricketStaff) {
+            navigate("/staff/cricket-box/profile", { replace: true });
+        }
+    }, [isCricketStaff, navigate]);
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
