@@ -270,15 +270,10 @@ export default function AdminCancellationDetails() {
                   <span className="hc-kv-label">Room Inspection &amp; Key</span>
                   <strong>{detail.room_inspection_status} · Key {detail.key_submission_status}</strong>
                 </div>
-                <div className="hc-kv-item">
-                  <span className="hc-kv-label">Recommended Damage Charges</span>
-                  <strong>{formatINR(detail.inspection?.recommended_damage_charges || 0)}</strong>
-                </div>
                 <div className="hc-kv-item hc-col-full">
                   <span className="hc-kv-label">Reason &amp; Inspection Notes</span>
                   <strong>
                     {detail.cancellation_reason}
-                    {detail.inspection?.damage_details ? ` · Damage Notes: ${detail.inspection.damage_details}` : ""}
                     {detail.inspection?.inspection_remarks ? ` · Inspection Remarks: ${detail.inspection.inspection_remarks}` : ""}
                   </strong>
                 </div>
