@@ -2,12 +2,140 @@ const db = require("../config/database");
 const bcrypt = require("bcryptjs");
 const fs = require("fs");
 const path = require("path");
+const {
+    canonicalizeStaffRole,
+    formatStaffRoleLabel,
+    isCricketBoxStaffRole
+} = require("../utils/cricketHelpers");
 
 const allowedStatuses = ["active", "inactive"];
 
 const normalizeStatus = (status) => {
     const value = String(status || "active").trim().toLowerCase();
     return allowedStatuses.includes(value) ? value : "active";
+};
+
+const parseGroundIdsInput = (raw) => {
+    if (raw === undefined || raw === null || raw === "") return [];
+    let values = raw;
+    if (typeof raw === "string") {
+        const trimmed = raw.trim();
+        if (!trimmed) return [];
+        try {
+            const parsed = JSON.parse(trimmed);
+            values = Array.isArray(parsed) ? parsed : [parsed];
+        } catch {
+            values = trimmed.split(",");
+        }
+    } else if (!Array.isArray(raw)) {
+        values = [raw];
+    }
+
+    const uniqueIds = new Set();
+    for (const item of values) {
+        const num = Number(item);
+        if (Number.isInteger(num) && num > 0) {
+            uniqueIds.add(num);
+        }
+    }
+    return Array.from(uniqueIds);
+};
+
+const loadAssignedGroundsMap = async (staffIds = []) => {
+    if (!Array.isArray(staffIds) || staffIds.length === 0) return new Map();
+    try {
+        const [rows] = await db.query(
+            `SELECT
+                csg.staff_id,
+                cg.id,
+                cg.name,
+                cg.location,
+                cg.status
+             FROM cricket_staff_grounds csg
+             INNER JOIN cricket_grounds cg
+                 ON cg.id = csg.ground_id
+             WHERE csg.staff_id IN (?)
+             ORDER BY cg.name ASC`,
+            [staffIds]
+        );
+        const map = new Map();
+        for (const row of rows) {
+            const key = Number(row.staff_id);
+            if (!map.has(key)) map.set(key, []);
+            map.get(key).push({
+                id: Number(row.id),
+                name: row.name,
+                location: row.location || "",
+                status: row.status || "Active"
+            });
+        }
+        return map;
+    } catch (error) {
+        if (error && (error.code === "ER_NO_SUCH_TABLE" || error.code === "ER_BAD_FIELD_ERROR")) {
+            return new Map();
+        }
+        throw error;
+    }
+};
+
+const enrichStaffRecord = (row, groundsMap) => {
+    if (!row) return null;
+    const assignedGrounds = groundsMap.get(Number(row.id)) || [];
+    return {
+        ...row,
+        role_label: formatStaffRoleLabel(row.role),
+        is_cricket_box_staff: isCricketBoxStaffRole(row.role),
+        assigned_grounds: assignedGrounds,
+        assigned_ground_ids: assignedGrounds.map((g) => g.id)
+    };
+};
+
+const syncStaffGroundAssignments = async (connection, staffId, role, rawGroundIds, adminId = null) => {
+    try {
+        const [tblCheck] = await connection.query(
+            `SELECT COUNT(*) AS cnt
+             FROM INFORMATION_SCHEMA.TABLES
+             WHERE TABLE_SCHEMA = DATABASE()
+               AND TABLE_NAME = 'cricket_staff_grounds'`
+        );
+        if (Number(tblCheck[0]?.cnt || 0) === 0) {
+            return;
+        }
+
+        await connection.query(
+            `DELETE FROM cricket_staff_grounds WHERE staff_id = ?`,
+            [staffId]
+        );
+
+        if (!isCricketBoxStaffRole(role)) {
+            return;
+        }
+
+        const groundIds = parseGroundIdsInput(rawGroundIds);
+        if (groundIds.length === 0) {
+            return;
+        }
+
+        const [validGrounds] = await connection.query(
+            `SELECT id FROM cricket_grounds WHERE id IN (?)`,
+            [groundIds]
+        );
+        const validIds = validGrounds.map((g) => Number(g.id));
+        if (validIds.length === 0) {
+            return;
+        }
+
+        const values = validIds.map((gid) => [staffId, gid, adminId || null]);
+        await connection.query(
+            `INSERT INTO cricket_staff_grounds (staff_id, ground_id, assigned_by) VALUES ?`,
+            [values]
+        );
+    } catch (error) {
+        if (error && error.code === "ER_NO_SUCH_TABLE") {
+            return;
+        }
+        throw error;
+    }
 };
 
 const getStaffById = async (id) => {
@@ -19,17 +147,22 @@ const getStaffById = async (id) => {
         [id]
     );
 
-    return rows[0] || null;
+    if (!rows[0]) return null;
+    const map = await loadAssignedGroundsMap([Number(rows[0].id)]);
+    return enrichStaffRecord(rows[0], map);
 };
 
 // GET /api/admin/staff
 const getStaff = async (req, res) => {
     try {
-        const [staff] = await db.query(
+        const [rows] = await db.query(
             `SELECT id, staff_id, name, email, mobile, role, status, photo, salary, created_at
              FROM staff
              ORDER BY id DESC`
         );
+
+        const map = await loadAssignedGroundsMap(rows.map((r) => Number(r.id)));
+        const staff = rows.map((row) => enrichStaffRecord(row, map));
 
         return res.status(200).json({
             success: true,
@@ -75,6 +208,7 @@ const getStaffByIdController = async (req, res) => {
 
 // POST /api/admin/staff
 const addStaff = async (req, res) => {
+    let connection;
     try {
         const {
             staff_id,
@@ -84,7 +218,8 @@ const addStaff = async (req, res) => {
             password,
             role,
             status,
-            salary
+            salary,
+            assigned_ground_ids
         } = req.body;
 
         if (
@@ -106,7 +241,7 @@ const addStaff = async (req, res) => {
         const cleanName = String(name).trim();
         const cleanEmail = String(email).trim().toLowerCase();
         const cleanMobile = mobile ? String(mobile).trim() : null;
-        const cleanRole = String(role).trim();
+        const cleanRole = canonicalizeStaffRole(role);
         const cleanStatus = normalizeStatus(status);
         const cleanSalary = Number(salary);
 
@@ -141,7 +276,10 @@ const addStaff = async (req, res) => {
             ? `staff/${req.file.filename}`
             : null;
 
-        const [result] = await db.query(
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const [result] = await connection.query(
             `INSERT INTO staff
              (staff_id, name, email, mobile, password, role, status, photo, salary)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -158,6 +296,19 @@ const addStaff = async (req, res) => {
             ]
         );
 
+        const adminId = req.user?.id || null;
+        await syncStaffGroundAssignments(
+            connection,
+            result.insertId,
+            cleanRole,
+            assigned_ground_ids,
+            adminId
+        );
+
+        await connection.commit();
+        connection.release();
+        connection = null;
+
         const staff = await getStaffById(result.insertId);
 
         return res.status(201).json({
@@ -166,6 +317,10 @@ const addStaff = async (req, res) => {
             staff
         });
     } catch (error) {
+        if (connection) {
+            try { await connection.rollback(); } catch {}
+            connection.release();
+        }
         console.error("Add Staff Error:", error);
 
         if (req.file) {
@@ -192,6 +347,7 @@ const addStaff = async (req, res) => {
 
 // PUT /api/admin/staff/:id
 const updateStaff = async (req, res) => {
+    let connection;
     try {
         const { id } = req.params;
 
@@ -212,7 +368,8 @@ const updateStaff = async (req, res) => {
             password,
             role,
             status,
-            salary
+            salary,
+            assigned_ground_ids
         } = req.body;
 
         if (
@@ -233,7 +390,7 @@ const updateStaff = async (req, res) => {
         const cleanName = String(name).trim();
         const cleanEmail = String(email).trim().toLowerCase();
         const cleanMobile = mobile ? String(mobile).trim() : null;
-        const cleanRole = String(role).trim();
+        const cleanRole = canonicalizeStaffRole(role);
         const cleanStatus = normalizeStatus(status);
         const cleanSalary = Number(salary);
 
@@ -259,7 +416,11 @@ const updateStaff = async (req, res) => {
             });
         }
 
-        let newPassword = existingStaff.password;
+        const [pwRows] = await db.query(
+            `SELECT password FROM staff WHERE id = ? LIMIT 1`,
+            [id]
+        );
+        let newPassword = pwRows[0]?.password || "";
 
         if (password && String(password).trim()) {
             newPassword = await bcrypt.hash(
@@ -274,7 +435,10 @@ const updateStaff = async (req, res) => {
             newPhoto = `staff/${req.file.filename}`;
         }
 
-        await db.query(
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        await connection.query(
             `UPDATE staff
              SET staff_id = ?,
                  name = ?,
@@ -299,6 +463,20 @@ const updateStaff = async (req, res) => {
                 id
             ]
         );
+
+        if (assigned_ground_ids !== undefined || !isCricketBoxStaffRole(cleanRole)) {
+            await syncStaffGroundAssignments(
+                connection,
+                Number(id),
+                cleanRole,
+                assigned_ground_ids,
+                req.user?.id || null
+            );
+        }
+
+        await connection.commit();
+        connection.release();
+        connection = null;
 
         if (req.file && existingStaff.photo) {
             const oldPhotoName = String(existingStaff.photo)
@@ -330,6 +508,10 @@ const updateStaff = async (req, res) => {
             staff
         });
     } catch (error) {
+        if (connection) {
+            try { await connection.rollback(); } catch {}
+            connection.release();
+        }
         console.error("Update Staff Error:", error);
 
         if (req.file) {

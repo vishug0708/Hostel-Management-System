@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const db = require("../config/database");
 const { getRecipientFeed, getRecipientUnreadCount } = require("../services/announcementService");
+const { evaluateBookingLifecycle } = require("../utils/cricketHelpers");
 
 const RESTRICTED_PROFILE_FIELDS = [
     "id",
@@ -633,18 +634,23 @@ const getStudentDashboard = async (req, res) => {
             db.query(
                 `SELECT
                     cb.id,
-                    cb.booking_date,
-                    cb.start_time,
-                    cb.end_time,
+                    DATE_FORMAT(cb.booking_date, '%Y-%m-%d') AS booking_date,
+                    TIME_FORMAT(cb.start_time, '%H:%i:%s') AS start_time,
+                    TIME_FORMAT(cb.end_time, '%H:%i:%s') AS end_time,
                     cb.total_amount,
                     cb.booking_status,
                     cb.payment_status,
-                    cb.approved_at,
-                    cb.rejected_at,
-                    cb.created_at,
-                    cg.name AS ground_name
+                    CASE WHEN cb.approved_at IS NOT NULL THEN DATE_FORMAT(cb.approved_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS approved_at,
+                    CASE WHEN cb.rejected_at IS NOT NULL THEN DATE_FORMAT(cb.rejected_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS rejected_at,
+                    CASE WHEN cb.created_at IS NOT NULL THEN DATE_FORMAT(cb.created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS created_at,
+                    cg.name AS ground_name,
+                    CASE WHEN cp.paid_at IS NOT NULL THEN DATE_FORMAT(cp.paid_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS paid_at,
+                    q.qr_status,
+                    CASE WHEN q.used_at IS NOT NULL THEN DATE_FORMAT(q.used_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS used_at
                  FROM cricket_bookings cb
                  LEFT JOIN cricket_grounds cg ON cg.id = cb.ground_id
+                 LEFT JOIN cricket_payments cp ON cp.booking_id = cb.id
+                 LEFT JOIN cricket_booking_qr q ON q.booking_id = cb.id
                  WHERE cb.student_id = ?
                  ORDER BY cb.id DESC
                  LIMIT 15`,
@@ -1049,19 +1055,22 @@ const getStudentDashboard = async (req, res) => {
             });
         });
 
+        const nowForCricket = new Date();
         cricketRows.forEach((cb) => {
+            const groundLabel = cb.ground_name || "Cricket Ground";
+            const dateLabel = formatShortDate(cb.booking_date);
+            const lifecycle = evaluateBookingLifecycle(cb, nowForCricket);
+
             const bookedTs = toIsoTimestamp(cb.created_at);
             if (bookedTs) {
                 activities.push({
                     id: `cricket-book-${cb.id}`,
                     category: "cricket",
                     title: "Cricket Box Booked",
-                    description: `${cb.ground_name || "Cricket Ground"} on ${formatShortDate(
-                        cb.booking_date
-                    )}`,
+                    description: `${groundLabel} on ${dateLabel}`,
                     status: cb.booking_status || "Pending Approval",
                     timestamp: bookedTs,
-                    path: `/student/cricket-box/bookings/${cb.id}`
+                    path: lifecycle.is_verified ? "/student/cricket-box/bookings" : `/student/cricket-box/bookings/${cb.id}`
                 });
             }
 
@@ -1072,11 +1081,52 @@ const getStudentDashboard = async (req, res) => {
                         id: `cricket-app-${cb.id}`,
                         category: "cricket",
                         title: "Cricket Booking Confirmed",
-                        description: `${cb.ground_name || "Cricket Ground"} on ${formatShortDate(
-                            cb.booking_date
-                        )}`,
+                        description: `${groundLabel} on ${dateLabel}`,
                         status: "Confirmed",
                         timestamp: appTs,
+                        path: lifecycle.is_verified ? "/student/cricket-box/bookings" : `/student/cricket-box/bookings/${cb.id}`
+                    });
+                }
+            }
+
+            if (cb.payment_status === "Paid" && cb.paid_at) {
+                const payTs = toIsoTimestamp(cb.paid_at);
+                if (payTs) {
+                    activities.push({
+                        id: `cricket-pay-${cb.id}`,
+                        category: "cricket",
+                        title: "Cricket Payment Successful",
+                        description: `${groundLabel} · ₹${Number(cb.total_amount || 0).toLocaleString("en-IN")}`,
+                        status: "Paid",
+                        timestamp: payTs,
+                        path: lifecycle.is_verified ? "/student/cricket-box/bookings" : `/student/cricket-box/bookings/${cb.id}`
+                    });
+                }
+            }
+
+            if (lifecycle.qr_state === "USED" && cb.used_at) {
+                const verTs = toIsoTimestamp(cb.used_at);
+                if (verTs) {
+                    activities.push({
+                        id: `cricket-ver-${cb.id}`,
+                        category: "cricket",
+                        title: "Cricket Booking Verified by Staff",
+                        description: `${groundLabel} on ${dateLabel}`,
+                        status: "Verified",
+                        timestamp: verTs,
+                        path: "/student/cricket-box/bookings"
+                    });
+                }
+            } else if (lifecycle.qr_state === "EXPIRED" && lifecycle.expires_at) {
+                const expTs = toIsoTimestamp(lifecycle.expires_at);
+                if (expTs) {
+                    activities.push({
+                        id: `cricket-exp-${cb.id}`,
+                        category: "cricket",
+                        title: "Cricket Booking Expired Unused",
+                        description: `${groundLabel} on ${dateLabel} (QR unused)`,
+                        status: "Expired",
+                        timestamp: expTs,
                         path: `/student/cricket-box/bookings/${cb.id}`
                     });
                 }
@@ -1089,9 +1139,7 @@ const getStudentDashboard = async (req, res) => {
                         id: `cricket-rej-${cb.id}`,
                         category: "cricket",
                         title: "Cricket Booking Rejected",
-                        description: `${cb.ground_name || "Cricket Ground"} on ${formatShortDate(
-                            cb.booking_date
-                        )}`,
+                        description: `${groundLabel} on ${dateLabel}`,
                         status: "Rejected",
                         timestamp: rejTs,
                         path: `/student/cricket-box/bookings/${cb.id}`
