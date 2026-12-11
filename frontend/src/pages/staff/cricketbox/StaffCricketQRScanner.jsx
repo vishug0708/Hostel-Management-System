@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import {
@@ -6,7 +6,7 @@ import {
     formatCurrencyINR,
     formatCricketDateIST,
     formatCricketDateTimeIST,
-    formatCricketSlotRange,
+    formatCricketTime12h,
     getStaffToken
 } from "../../components/cricketPortalUtils";
 import { CricketStaffIcon } from "./CricketStaffIcons";
@@ -14,12 +14,171 @@ import CricketStaffLayout from "./CricketStaffLayout";
 import "./StaffCricketPortal.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const SCANNER_ELEMENT_ID = "scb-qr-reader";
+
+const getCameraErrorName = (err) => {
+    if (!err) return "";
+    if (typeof err === "object" && err.name) return String(err.name);
+    const text = String(err?.message || err);
+    const match = text.match(/\b(NotAllowedError|PermissionDeniedError|NotFoundError|DevicesNotFoundError|NotReadableError|TrackStartError|OverconstrainedError|AbortError|SecurityError)\b/i);
+    return match ? match[1] : "";
+};
+
+const mapCameraError = (err) => {
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+        return "Camera access requires HTTPS. Please open the Cricket Box portal over a secure HTTPS connection.";
+    }
+
+    const name = getCameraErrorName(err).toLowerCase();
+    const msg = String(err?.message || err || "").toLowerCase();
+
+    if (
+        name === "notallowederror" ||
+        name === "permissiondeniederror" ||
+        msg.includes("permission denied") ||
+        msg.includes("permission dismissed") ||
+        msg.includes("not allowed")
+    ) {
+        return "Camera permission denied. Please allow camera access in your browser settings and try again.";
+    }
+
+    if (
+        name === "notfounderror" ||
+        name === "devicesnotfounderror" ||
+        msg.includes("no camera") ||
+        msg.includes("requested device not found")
+    ) {
+        return "Camera not available. No working camera was detected on this device.";
+    }
+
+    if (
+        name === "notreadableerror" ||
+        name === "trackstarterror" ||
+        msg.includes("in use") ||
+        msg.includes("could not start video source") ||
+        msg.includes("device in use")
+    ) {
+        return "Camera already in use by another app or tab. Close other camera apps and try again.";
+    }
+
+    if (name === "securityerror" || msg.includes("https") || msg.includes("secure context")) {
+        return "Camera access requires HTTPS. Please open the Cricket Box portal over a secure HTTPS connection.";
+    }
+
+    if (msg.includes("not available in this browser") || msg.includes("mediadevices")) {
+        return "Camera access is not available in this browser.";
+    }
+
+    return "Camera initialization failed. Please check camera permissions or use Manual QR Token Lookup below.";
+};
+
+const isRecoverableConstraintError = (err) => {
+    const name = getCameraErrorName(err).toLowerCase();
+    const msg = String(err?.message || err || "").toLowerCase();
+    if (
+        name === "notallowederror" ||
+        name === "permissiondeniederror" ||
+        name === "notreadableerror" ||
+        name === "trackstarterror" ||
+        name === "securityerror" ||
+        msg.includes("permission") ||
+        msg.includes("in use")
+    ) {
+        return false;
+    }
+    return true;
+};
+
+const forceStopVideoElementTracks = (containerEl) => {
+    if (!containerEl) return;
+    const videos = containerEl.querySelectorAll("video");
+    videos.forEach((video) => {
+        try {
+            const stream = video.srcObject;
+            if (stream && typeof stream.getTracks === "function") {
+                stream.getTracks().forEach((track) => {
+                    try {
+                        track.enabled = false;
+                        track.stop();
+                    } catch {
+                        // ignore individual track stop failure
+                    }
+                });
+            }
+            video.pause();
+            video.srcObject = null;
+        } catch {
+            // ignore DOM cleanup failure
+        }
+    });
+};
+
+const configureScannerVideoElement = (containerEl) => {
+    const video = containerEl?.querySelector("video") || null;
+    if (!video) return null;
+
+    video.playsInline = true;
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.muted = true;
+    video.setAttribute("muted", "true");
+    video.autoplay = true;
+    video.setAttribute("autoplay", "true");
+    video.style.width = "100%";
+    video.style.height = "100%";
+    video.style.display = "block";
+    video.style.objectFit = "cover";
+    video.style.transform = "none";
+    return video;
+};
+
+const waitForActiveVideoPlayback = async (video, shouldAbort) => {
+    if (!video) return false;
+    try {
+        if (video.paused) {
+            await video.play();
+        }
+    } catch {
+        // Browsers may reject redundant play calls while already starting
+    }
+
+    const deadline = Date.now() + 3500;
+    while (Date.now() < deadline) {
+        if (shouldAbort()) return false;
+        const hasLiveTrack = Boolean(
+            video.srcObject &&
+            typeof video.srcObject.getVideoTracks === "function" &&
+            video.srcObject.getVideoTracks().some((t) => t.readyState === "live")
+        );
+        if (
+            hasLiveTrack &&
+            !video.paused &&
+            video.readyState >= 2 &&
+            video.videoWidth > 0 &&
+            video.videoHeight > 0
+        ) {
+            return true;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+
+    return Boolean(
+        video.srcObject &&
+        video.videoWidth > 0 &&
+        video.videoHeight > 0 &&
+        !video.paused
+    );
+};
 
 export default function StaffCricketQRScanner() {
     const navigate = useNavigate();
     const scannerRef = useRef(null);
+    const readerHostRef = useRef(null);
     const isScanningRef = useRef(false);
     const processingRef = useRef(false);
+    const mountedRef = useRef(true);
+    const startAttemptRef = useRef(0);
+    const lastSourceRef = useRef("manual");
 
     const [cameraReady, setCameraReady] = useState(false);
     const [startingCamera, setStartingCamera] = useState(false);
@@ -32,31 +191,57 @@ export default function StaffCricketQRScanner() {
     const [verifiedResult, setVerifiedResult] = useState(null);
     const [error, setError] = useState("");
 
-    const stopScanner = async () => {
-        try {
-            if (scannerRef.current && isScanningRef.current) {
-                await scannerRef.current.stop();
-            }
-        } catch {
-            // ignore stop errors
-        }
-        try {
-            if (scannerRef.current) {
-                await scannerRef.current.clear();
-            }
-        } catch {
-            // ignore clear errors
-        }
+    const cleanupScannerInstance = useCallback(async () => {
+        const currentScanner = scannerRef.current;
         scannerRef.current = null;
         isScanningRef.current = false;
-        setCameraReady(false);
-    };
+
+        if (currentScanner) {
+            try {
+                await currentScanner.stop();
+            } catch {
+                // ignore stop errors when already stopped
+            }
+            try {
+                await currentScanner.clear();
+            } catch {
+                // ignore clear errors
+            }
+        }
+
+        forceStopVideoElementTracks(readerHostRef.current);
+    }, []);
+
+    const stopScanner = useCallback(async () => {
+        startAttemptRef.current += 1;
+        await cleanupScannerInstance();
+        if (mountedRef.current) {
+            setCameraReady(false);
+            setStartingCamera(false);
+        }
+    }, [cleanupScannerInstance]);
 
     useEffect(() => {
-        return () => {
+        mountedRef.current = true;
+        const handleVisibilityOrExit = () => {
+            if (document.visibilityState === "hidden") {
+                stopScanner();
+            }
+        };
+        const handlePageHide = () => {
             stopScanner();
         };
-    }, []);
+
+        document.addEventListener("visibilitychange", handleVisibilityOrExit);
+        window.addEventListener("pagehide", handlePageHide);
+
+        return () => {
+            mountedRef.current = false;
+            document.removeEventListener("visibilitychange", handleVisibilityOrExit);
+            window.removeEventListener("pagehide", handlePageHide);
+            stopScanner();
+        };
+    }, [stopScanner]);
 
     const previewToken = async (rawValue) => {
         const cleanToken = String(rawValue || "").trim();
@@ -109,58 +294,171 @@ export default function StaffCricketQRScanner() {
     };
 
     const startScanner = async () => {
-        if (startingCamera || cameraReady) return;
+        if (startingCamera || cameraReady || isScanningRef.current) return;
+
+        const attemptId = ++startAttemptRef.current;
+        const isStaleAttempt = () =>
+            !mountedRef.current || attemptId !== startAttemptRef.current;
+
         setError("");
+        setPreviewData(null);
         setVerifiedResult(null);
+        setScannedToken("");
+        processingRef.current = false;
 
         try {
             setStartingCamera(true);
+
+            if (typeof window !== "undefined" && window.isSecureContext === false) {
+                throw Object.assign(new Error("HTTPS required"), { name: "SecurityError" });
+            }
+
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 throw new Error("Camera access is not available in this browser.");
             }
 
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "environment" }
-            });
-            stream.getTracks().forEach((track) => track.stop());
+            await cleanupScannerInstance();
+            if (isStaleAttempt()) return;
 
-            const cameras = await Html5Qrcode.getCameras();
-            if (!cameras || cameras.length === 0) {
-                throw new Error("No camera device was detected.");
+            const baseScanConfig = {
+                fps: 10,
+                qrbox: (viewfinderWidth, viewfinderHeight) => {
+                    const maxW = Math.max(120, Math.floor(viewfinderWidth || 300));
+                    const maxH = Math.max(120, Math.floor(viewfinderHeight || 300));
+                    const safeSide = Math.min(250, Math.floor(Math.min(maxW, maxH) * 0.72));
+                    const clamped = Math.max(110, Math.min(safeSide, maxW - 16, maxH - 16));
+                    return { width: clamped, height: clamped };
+                }
+            };
+
+            const onDecodedSuccess = async (decodedText) => {
+                if (processingRef.current || isStaleAttempt()) return;
+                const value = String(decodedText || "").trim();
+                if (!value) return;
+
+                processingRef.current = true;
+                lastSourceRef.current = "camera";
+                await stopScanner();
+                await previewToken(value);
+                processingRef.current = false;
+            };
+
+            const runStartAttempt = async (cameraIdOrConfig, extraConfig = {}) => {
+                await cleanupScannerInstance();
+                if (isStaleAttempt()) return false;
+
+                const scanner = new Html5Qrcode(SCANNER_ELEMENT_ID, { verbose: false });
+                scannerRef.current = scanner;
+
+                await scanner.start(
+                    cameraIdOrConfig,
+                    { ...baseScanConfig, ...extraConfig },
+                    onDecodedSuccess,
+                    () => {}
+                );
+
+                if (isStaleAttempt()) {
+                    await cleanupScannerInstance();
+                    return false;
+                }
+
+                const videoEl = configureScannerVideoElement(readerHostRef.current);
+                const videoPlaying = await waitForActiveVideoPlayback(videoEl, isStaleAttempt);
+                if (!videoPlaying || isStaleAttempt()) {
+                    await cleanupScannerInstance();
+                    if (!isStaleAttempt()) {
+                        throw new Error("Camera video stream did not produce live frames.");
+                    }
+                    return false;
+                }
+
+                return true;
+            };
+
+            let started = false;
+            let lastErr = null;
+
+            // Attempt 1: Prefer environment/rear camera via MediaTrackConstraints while allowing browser fallback to available webcam on desktops
+            try {
+                started = await runStartAttempt(
+                    { facingMode: "environment" },
+                    {
+                        videoConstraints: {
+                            facingMode: { ideal: "environment" },
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        }
+                    }
+                );
+            } catch (firstErr) {
+                lastErr = firstErr;
+                if (!isRecoverableConstraintError(firstErr) || isStaleAttempt()) {
+                    throw firstErr;
+                }
             }
 
-            const rear = cameras.find((cam) => {
-                const lbl = String(cam.label || "").toLowerCase();
-                return lbl.includes("back") || lbl.includes("rear") || lbl.includes("environment");
-            });
-            const selectedCamera = rear || cameras[0];
+            // Attempt 2: Retry without resolution/facingMode constraints for restrictive laptop drivers
+            if (!started && !isStaleAttempt()) {
+                try {
+                    started = await runStartAttempt(
+                        { facingMode: "environment" },
+                        {
+                            videoConstraints: {
+                                facingMode: { ideal: "environment" }
+                            }
+                        }
+                    );
+                } catch (secondErr) {
+                    lastErr = secondErr;
+                    if (!isRecoverableConstraintError(secondErr) || isStaleAttempt()) {
+                        throw secondErr;
+                    }
+                }
+            }
 
-            const scanner = new Html5Qrcode("scb-qr-reader");
-            scannerRef.current = scanner;
+            // Attempt 3: Explicit camera enumeration fallback picking rear label first, otherwise default available camera
+            if (!started && !isStaleAttempt()) {
+                const cameras = await Html5Qrcode.getCameras();
+                if (!cameras || cameras.length === 0) {
+                    throw Object.assign(new Error("No camera device was detected."), {
+                        name: "NotFoundError"
+                    });
+                }
+                const rearCam = cameras.find((cam) => {
+                    const label = String(cam.label || "").toLowerCase();
+                    return (
+                        label.includes("back") ||
+                        label.includes("rear") ||
+                        label.includes("environment")
+                    );
+                });
+                const chosenCam = rearCam || cameras[0];
+                started = await runStartAttempt(chosenCam.id);
+            }
 
-            await scanner.start(
-                selectedCamera.id,
-                { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1 },
-                async (decodedText) => {
-                    if (processingRef.current) return;
-                    const value = String(decodedText || "").trim();
-                    if (!value) return;
+            if (!started) {
+                if (!isStaleAttempt()) {
+                    throw lastErr || new Error("Unable to start camera preview.");
+                }
+                return;
+            }
 
-                    processingRef.current = true;
-                    await stopScanner();
-                    await previewToken(value);
-                    processingRef.current = false;
-                },
-                () => {}
-            );
-
-            isScanningRef.current = true;
-            setCameraReady(true);
+            if (!isStaleAttempt()) {
+                isScanningRef.current = true;
+                setCameraReady(true);
+            }
         } catch (err) {
-            await stopScanner();
-            setError(err.message || "Unable to access camera.");
+            await cleanupScannerInstance();
+            if (!isStaleAttempt()) {
+                setCameraReady(false);
+                setError(mapCameraError(err));
+            }
         } finally {
-            setStartingCamera(false);
+            if (mountedRef.current && attemptId === startAttemptRef.current) {
+                setStartingCamera(false);
+            } else if (mountedRef.current && !isScanningRef.current) {
+                setStartingCamera(false);
+            }
         }
     };
 
@@ -220,6 +518,14 @@ export default function StaffCricketQRScanner() {
         processingRef.current = false;
     };
 
+    const handleScanNextQr = async () => {
+        const shouldAutoRestart = lastSourceRef.current === "camera";
+        resetScannerState();
+        if (shouldAutoRestart) {
+            await startScanner();
+        }
+    };
+
     const activeBooking = verifiedResult?.booking || previewData?.booking || null;
 
     return (
@@ -250,15 +556,34 @@ export default function StaffCricketQRScanner() {
                     <div className="scb-card-header">
                         <div className="scb-card-header-left">
                             <h3>Camera & Token Input</h3>
-                            <span>Use device camera or paste the QR token string</span>
+                            <span>Point rear camera at booking QR or enter token manually</span>
                         </div>
+                        {cameraReady && (
+                            <span className="scb-badge scb-badge-green">Camera Active</span>
+                        )}
                     </div>
                     <div className="scb-card-body">
                         <div className={`scb-camera-stage${cameraReady ? " active" : ""}`}>
                             <div
-                                id="scb-qr-reader"
-                                style={{ display: cameraReady ? "block" : "none" }}
+                                id={SCANNER_ELEMENT_ID}
+                                ref={readerHostRef}
                             />
+
+                            {cameraReady && (
+                                <div className="scb-qr-overlay" aria-hidden="true">
+                                    <div className="scb-qr-frame">
+                                        <span className="scb-qr-corner tl" />
+                                        <span className="scb-qr-corner tr" />
+                                        <span className="scb-qr-corner bl" />
+                                        <span className="scb-qr-corner br" />
+                                        <span className="scb-qr-scanline" />
+                                    </div>
+                                    <p className="scb-qr-instruction">
+                                        Position the QR code inside the frame.
+                                    </p>
+                                </div>
+                            )}
+
                             {!cameraReady && (
                                 <div className="scb-camera-placeholder">
                                     <CricketStaffIcon name="camera" />
@@ -268,7 +593,9 @@ export default function StaffCricketQRScanner() {
                                             : "Camera Scanner Ready"}
                                     </strong>
                                     <p style={{ margin: 0, fontSize: "13px" }}>
-                                        Start camera scanning or validate a booking QR token below.
+                                        {startingCamera
+                                            ? "Requesting rear camera stream and waiting for live video."
+                                            : "Click Start Camera to scan or enter a booking QR token below."}
                                     </p>
                                 </div>
                             )}
@@ -283,7 +610,7 @@ export default function StaffCricketQRScanner() {
                                     onClick={startScanner}
                                 >
                                     <CricketStaffIcon name="camera" />
-                                    <span>{startingCamera ? "Opening Camera..." : "Start Camera Scan"}</span>
+                                    <span>{startingCamera ? "Starting Camera..." : "Start Camera"}</span>
                                 </button>
                             ) : (
                                 <button
@@ -311,6 +638,7 @@ export default function StaffCricketQRScanner() {
                             className="scb-manual-form"
                             onSubmit={(e) => {
                                 e.preventDefault();
+                                lastSourceRef.current = "manual";
                                 previewToken(manualToken);
                             }}
                         >
@@ -359,7 +687,7 @@ export default function StaffCricketQRScanner() {
                             >
                                 {verifiedResult
                                     ? "Verified"
-                                    : previewData?.scan_status || "Checked"}
+                                    : activeBooking.qr_status || previewData?.scan_status || "Checked"}
                             </span>
                         )}
                     </div>
@@ -377,20 +705,11 @@ export default function StaffCricketQRScanner() {
                             <>
                                 <div className="scb-preview-kv">
                                     <div>
-                                        <span>Booking Reference</span>
+                                        <span>Booking ID</span>
                                         <strong>#{activeBooking.booking_id}</strong>
                                     </div>
                                     <div>
-                                        <span>Ground</span>
-                                        <strong>
-                                            {activeBooking.ground_name}
-                                            {activeBooking.ground_location
-                                                ? ` (${activeBooking.ground_location})`
-                                                : ""}
-                                        </strong>
-                                    </div>
-                                    <div>
-                                        <span>Student Owner</span>
+                                        <span>Booking Owner Name</span>
                                         <strong>
                                             {activeBooking.student_name}
                                             {activeBooking.student_identifier
@@ -399,22 +718,28 @@ export default function StaffCricketQRScanner() {
                                         </strong>
                                     </div>
                                     <div>
-                                        <span>Student Mobile</span>
-                                        <strong>{activeBooking.student_mobile || "—"}</strong>
+                                        <span>Ground Name</span>
+                                        <strong>{activeBooking.ground_name || "—"}</strong>
+                                    </div>
+                                    <div>
+                                        <span>Ground Location</span>
+                                        <strong>{activeBooking.ground_location || "—"}</strong>
                                     </div>
                                     <div>
                                         <span>Booking Date</span>
                                         <strong>{formatCricketDateIST(activeBooking.booking_date)}</strong>
                                     </div>
                                     <div>
-                                        <span>Time Slot</span>
-                                        <strong>
-                                            {activeBooking.time_slot_label ||
-                                                formatCricketSlotRange(
-                                                    activeBooking.start_time,
-                                                    activeBooking.end_time
-                                                )}
-                                        </strong>
+                                        <span>Total Members</span>
+                                        <strong>{activeBooking.player_count || 0} members</strong>
+                                    </div>
+                                    <div>
+                                        <span>Start Time</span>
+                                        <strong>{formatCricketTime12h(activeBooking.start_time)}</strong>
+                                    </div>
+                                    <div>
+                                        <span>End Time</span>
+                                        <strong>{formatCricketTime12h(activeBooking.end_time)}</strong>
                                     </div>
                                     <div>
                                         <span>Payment Status</span>
@@ -423,8 +748,12 @@ export default function StaffCricketQRScanner() {
                                         </strong>
                                     </div>
                                     <div>
-                                        <span>Player Count</span>
-                                        <strong>{activeBooking.player_count || 0} players</strong>
+                                        <span>QR Status</span>
+                                        <strong>
+                                            {verifiedResult
+                                                ? "Verified"
+                                                : activeBooking.qr_status || previewData?.scan_status || "—"}
+                                        </strong>
                                     </div>
                                 </div>
 
@@ -432,7 +761,7 @@ export default function StaffCricketQRScanner() {
                                     activeBooking.players.length > 0 && (
                                         <div className="scb-player-mini-list">
                                             <strong style={{ fontSize: "12.5px", color: "#475569" }}>
-                                                Registered Players
+                                                Player Names ({activeBooking.players.length})
                                             </strong>
                                             {activeBooking.players.map((pl, idx) => (
                                                 <div className="scb-player-mini-row" key={pl.id || idx}>
@@ -459,8 +788,8 @@ export default function StaffCricketQRScanner() {
                                             <CricketStaffIcon name="check-circle" />
                                             <span>
                                                 {verifying
-                                                    ? "Verifying & Locking QR..."
-                                                    : "Confirm & Verify Booking"}
+                                                    ? "Verifying..."
+                                                    : "Confirm Verification"}
                                             </span>
                                         </button>
                                         <button
@@ -479,10 +808,10 @@ export default function StaffCricketQRScanner() {
                                         <button
                                             type="button"
                                             className="scb-btn-primary"
-                                            onClick={resetScannerState}
+                                            onClick={handleScanNextQr}
                                         >
                                             <CricketStaffIcon name="scan" />
-                                            <span>Scan Next Booking QR</span>
+                                            <span>Scan Next QR</span>
                                         </button>
                                     </div>
                                 )}
