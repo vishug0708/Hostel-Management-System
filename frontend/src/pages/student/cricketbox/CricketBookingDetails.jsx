@@ -1,33 +1,152 @@
-import React, { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import StudentSidebar from "../../components/student/StudentSidebar";
 import StudentMobileHeader from "../../components/student/StudentMobileHeader";
+import StudentHeaderActions from "../../components/student/StudentHeaderActions";
+import {
+    clearStudentSession,
+    getStoredStudent,
+    getStudentToken
+} from "../../components/student/studentPortalUtils";
+import {
+    computeDurationLabelFrontend,
+    formatCurrencyINR,
+    formatCricketDateIST,
+    formatCricketDateTimeIST,
+    formatCricketSlotRange,
+    formatCricketTime12h
+} from "../../components/cricketPortalUtils";
 import "./CricketBookingDetails.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const getPhotoUrl = (photo) => {
-    if (!photo) return "";
+function DetailsIcon({ name }) {
+    const props = {
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: "1.9",
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
 
-    const value = String(photo).trim();
-
-    if (
-        value.startsWith("data:") ||
-        value.startsWith("blob:") ||
-        value.startsWith("http://") ||
-        value.startsWith("https://")
-    ) {
-        return value;
+    switch (name) {
+        case "arrow-left":
+            return (
+                <svg {...props}>
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                </svg>
+            );
+        case "pin":
+            return (
+                <svg {...props}>
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                    <circle cx="12" cy="10" r="3" />
+                </svg>
+            );
+        case "calendar":
+            return (
+                <svg {...props}>
+                    <rect x="3" y="4" width="18" height="17" rx="2" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+            );
+        case "card":
+            return (
+                <svg {...props}>
+                    <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
+                    <line x1="2.5" y1="10" x2="21.5" y2="10" />
+                    <line x1="7" y1="15" x2="11" y2="15" />
+                </svg>
+            );
+        case "users":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+            );
+        case "phone":
+            return (
+                <svg {...props}>
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                </svg>
+            );
+        case "info":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="9" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+            );
+        case "qr":
+            return (
+                <svg {...props}>
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <path d="M14 14h3v3h-3z" />
+                    <path d="M17 17h4v4h-4z" />
+                    <path d="M14 20h1" />
+                </svg>
+            );
+        case "lock":
+            return (
+                <svg {...props}>
+                    <rect x="5" y="11" width="14" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+            );
+        case "check-circle":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="9 12.5 11.2 14.7 15.5 9.8" />
+                </svg>
+            );
+        case "clock":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="9" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        default:
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M8.5 5.5c2 2.5 2 10.5 0 13" />
+                    <path d="M15.5 5.5c-2 2.5-2 10.5 0 13" />
+                </svg>
+            );
     }
+}
 
-    const normalized = value.replace(/^\/+/, "");
-
-    if (normalized.startsWith("uploads/")) {
-        return `${API_URL}/${normalized}`;
+const getBadgeClass = (value) => {
+    const k = String(value || "").toLowerCase();
+    if (k === "verified" || k === "used") return "details-status details-status-teal";
+    if (k.includes("confirm") || k === "paid" || k === "active") return "details-status details-status-success";
+    if (k.includes("reject") || k.includes("cancel") || k.includes("fail") || k.includes("revok")) {
+        return "details-status details-status-danger";
     }
-
-    return `${API_URL}/uploads/students/${normalized}`;
+    if (k.includes("expire")) return "details-status details-status-muted";
+    return "details-status details-status-pending";
 };
 
 function CricketBookingDetails() {
@@ -35,6 +154,7 @@ function CricketBookingDetails() {
     const { id } = useParams();
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [student] = useState(() => getStoredStudent());
     const [booking, setBooking] = useState(null);
     const [players, setPlayers] = useState([]);
     const [qr, setQr] = useState(null);
@@ -44,139 +164,82 @@ function CricketBookingDetails() {
     const [paymentMessage, setPaymentMessage] = useState("");
     const [error, setError] = useState("");
 
-    let student = {};
+    const fetchBookingDetails = useCallback(async (showSpinner = false) => {
+        const token = getStudentToken();
+        if (!token) {
+            navigate("/student/login", { replace: true });
+            return;
+        }
 
-    try {
-        student = JSON.parse(localStorage.getItem("student") || "{}");
-    } catch {
-        student = {};
-    }
-
-    const token =
-        localStorage.getItem("token") ||
-        localStorage.getItem("studentToken");
-
-    const studentPhoto = getPhotoUrl(
-        student.photo ||
-        student.profile_photo ||
-        student.student_photo ||
-        student.image
-    );
-
-    useEffect(() => {
-        fetchBookingDetails();
-    }, [id]);
-
-    const fetchBookingDetails = async () => {
         try {
-            setLoading(true);
+            if (showSpinner) setLoading(true);
             setError("");
 
-            const response = await fetch(
-                `${API_URL}/api/student/cricket/bookings/${id}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
+            const response = await fetch(`${API_URL}/api/student/cricket/bookings/${id}`, {
+                headers: {
+                    Authorization: `Bearer ${token}`
                 }
-            );
+            });
+
+            if (response.status === 401 || response.status === 403) {
+                clearStudentSession();
+                navigate("/student/login", { replace: true });
+                return;
+            }
+
+            const contentType = response.headers.get("content-type") || "";
+            if (!contentType.includes("application/json")) {
+                throw new Error(`Unexpected response from server (HTTP ${response.status}).`);
+            }
 
             const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    data.message ||
-                    "Unable to load booking details"
-                );
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Unable to load booking details.");
             }
 
-            const bookingData =
-                data.booking || data.data || data;
-
+            const bookingData = data.booking || data.data;
             setBooking(bookingData);
-
-            if (Array.isArray(data.players)) {
-                setPlayers(data.players);
-            } else if (Array.isArray(bookingData.players)) {
-                setPlayers(bookingData.players);
-            }
-
-            if (
-                data.qr &&
-                bookingData?.booking_status === "Confirmed" &&
-                bookingData?.payment_status === "Paid"
-            ) {
-                setQr(data.qr);
-            } else {
-                setQr(null);
-            }
-
-        } catch (err) {
-            setError(
-                err.message ||
-                "Unable to load booking details"
+            setPlayers(
+                Array.isArray(data.players)
+                    ? data.players
+                    : Array.isArray(bookingData?.players)
+                    ? bookingData.players
+                    : []
             );
+            setQr(data.qr || null);
+        } catch (err) {
+            setError(err.message || "Unable to load booking details.");
         } finally {
             setLoading(false);
         }
-    };
-
-    const fetchQr = async () => {
-        try {
-            const response = await fetch(
-                `${API_URL}/api/student/cricket/bookings/${id}/qr`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                }
-            );
-
-            const data = await response.json();
-
-            if (
-                response.ok &&
-                data.qr &&
-                booking?.booking_status === "Confirmed" &&
-                booking?.payment_status === "Paid"
-            ) {
-                setQr(data.qr);
-            } else {
-                setQr(null);
-            }
-            
-        } catch {
-            // QR is optional until generated after approval/payment
-        }
-    };
+    }, [id, navigate]);
 
     useEffect(() => {
-        if (booking) {
-            fetchQr();
-        }
-    }, [booking]);
+        const initTimer = setTimeout(() => fetchBookingDetails(true), 0);
+        const intervalId = setInterval(() => fetchBookingDetails(false), 15000);
+        const onFocus = () => fetchBookingDetails(false);
+        window.addEventListener("focus", onFocus);
+        return () => {
+            clearTimeout(initTimer);
+            clearInterval(intervalId);
+            window.removeEventListener("focus", onFocus);
+        };
+    }, [fetchBookingDetails]);
 
-    const loadRazorpayScript = () => {
-        return new Promise((resolve) => {
+    const loadRazorpayScript = () =>
+        new Promise((resolve) => {
             if (window.Razorpay) {
                 resolve(true);
                 return;
             }
-
             const existingScript = document.querySelector(
                 'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
             );
-
             if (existingScript) {
-                existingScript.addEventListener("load", () => resolve(true), {
-                    once: true
-                });
-                existingScript.addEventListener("error", () => resolve(false), {
-                    once: true
-                });
+                existingScript.addEventListener("load", () => resolve(true), { once: true });
+                existingScript.addEventListener("error", () => resolve(false), { once: true });
                 return;
             }
-
             const script = document.createElement("script");
             script.src = "https://checkout.razorpay.com/v1/checkout.js";
             script.async = true;
@@ -184,11 +247,15 @@ function CricketBookingDetails() {
             script.onerror = () => resolve(false);
             document.body.appendChild(script);
         });
-    };
-
 
     const handlePayment = async () => {
         if (!booking || paymentLoading) return;
+
+        const token = getStudentToken();
+        if (!token) {
+            navigate("/student/login", { replace: true });
+            return;
+        }
 
         setPaymentMessage("");
         setError("");
@@ -210,27 +277,18 @@ function CricketBookingDetails() {
                 `${API_URL}/api/student/cricket/bookings/${id}/payment/order`,
                 {
                     method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                    headers: { Authorization: `Bearer ${token}` }
                 }
             );
 
             const orderData = await orderResponse.json();
-
             if (!orderResponse.ok || !orderData.success) {
-                throw new Error(
-                    orderData.message ||
-                    "Unable to create Razorpay payment order."
-                );
+                throw new Error(orderData.message || "Unable to create Razorpay payment order.");
             }
 
             const scriptLoaded = await loadRazorpayScript();
-
             if (!scriptLoaded || !window.Razorpay) {
-                throw new Error(
-                    "Razorpay Checkout could not be loaded. Please check your internet connection."
-                );
+                throw new Error("Razorpay Checkout could not be loaded. Check your connection.");
             }
 
             const options = {
@@ -241,16 +299,11 @@ function CricketBookingDetails() {
                 description: `Cricket Box Booking #${id}`,
                 order_id: orderData.order_id,
                 prefill: {
-                    name: orderData.student?.name || student.name || "",
-                    email: orderData.student?.email || student.email || "",
-                    contact:
-                        orderData.student?.mobile ||
-                        student.mobile ||
-                        ""
+                    name: orderData.student?.name || student?.name || "",
+                    email: orderData.student?.email || student?.email || "",
+                    contact: orderData.student?.mobile || student?.mobile || ""
                 },
-                theme: {
-                    color: "#134e4a"
-                },
+                theme: { color: "#0f766e" },
                 handler: async (response) => {
                     try {
                         const verifyResponse = await fetch(
@@ -262,34 +315,22 @@ function CricketBookingDetails() {
                                     Authorization: `Bearer ${token}`
                                 },
                                 body: JSON.stringify({
-                                    razorpay_order_id:
-                                        response.razorpay_order_id,
-                                    razorpay_payment_id:
-                                        response.razorpay_payment_id,
-                                    razorpay_signature:
-                                        response.razorpay_signature
+                                    razorpay_order_id: response.razorpay_order_id,
+                                    razorpay_payment_id: response.razorpay_payment_id,
+                                    razorpay_signature: response.razorpay_signature
                                 })
                             }
                         );
 
                         const verifyData = await verifyResponse.json();
-
                         if (!verifyResponse.ok || !verifyData.success) {
-                            throw new Error(
-                                verifyData.message ||
-                                "Payment verification failed."
-                            );
+                            throw new Error(verifyData.message || "Payment verification failed.");
                         }
 
-                        setPaymentMessage(
-                            "Payment successful and verified."
-                        );
-                        await fetchBookingDetails();
+                        setPaymentMessage("Payment verified successfully.");
+                        await fetchBookingDetails(false);
                     } catch (verifyError) {
-                        setError(
-                            verifyError.message ||
-                            "Payment verification failed."
-                        );
+                        setError(verifyError.message || "Payment verification failed.");
                     } finally {
                         setPaymentLoading(false);
                     }
@@ -303,97 +344,166 @@ function CricketBookingDetails() {
             };
 
             const razorpayCheckout = new window.Razorpay(options);
-
             razorpayCheckout.on("payment.failed", (response) => {
                 setPaymentLoading(false);
-                setError(
-                    response?.error?.description ||
-                    "Razorpay payment failed."
-                );
+                setError(response?.error?.description || "Razorpay payment failed.");
             });
-
             razorpayCheckout.open();
         } catch (paymentError) {
-            console.error("Razorpay Payment Error:", paymentError);
-            setError(
-                paymentError.message ||
-                "Unable to start Razorpay payment."
-            );
+            setError(paymentError.message || "Unable to start Razorpay payment.");
             setPaymentLoading(false);
         }
     };
 
-
     const handleLogout = () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("studentToken");
-        localStorage.removeItem("student");
-
-        navigate("/student/login");
+        clearStudentSession();
+        navigate("/student/login", { replace: true });
     };
 
-    const formatDate = (date) => {
-        if (!date) return "-";
+    const qrState = String(qr?.qr_state || booking?.qr_state || "").toUpperCase();
+    const displayStatus = booking?.display_status || booking?.booking_status || "Pending Approval";
+    const durationText =
+        booking?.duration_label ||
+        computeDurationLabelFrontend(booking?.start_time, booking?.end_time);
 
-        const value = String(date).trim();
+    const renderQrSectionContent = () => {
+        if (!booking) return null;
 
-        const parsedDate = value.includes("T")
-            ? new Date(value)
-            : new Date(`${value}T00:00:00`);
-
-        if (Number.isNaN(parsedDate.getTime())) {
-            return "-";
+        if (qrState === "ACTIVE" && qr?.qr_token) {
+            return (
+                <>
+                    <p className="qr-available-text">
+                        Present this QR code to the Cricket Box Staff at the ground entrance.
+                    </p>
+                    <div className="booking-qr-display">
+                        <QRCodeSVG
+                            value={qr.qr_token}
+                            size={210}
+                            level="H"
+                            includeMargin={true}
+                        />
+                    </div>
+                    <div className="qr-status-row">
+                        <span>QR Status</span>
+                        <strong className={getBadgeClass("Active")}>Active</strong>
+                    </div>
+                    <div className="qr-window-meta">
+                        <div>
+                            <span>Activated At</span>
+                            <strong>{qr.activates_at_label || formatCricketDateTimeIST(qr.activates_at)}</strong>
+                        </div>
+                        <div>
+                            <span>Valid Until</span>
+                            <strong>{qr.expires_at_label || formatCricketDateTimeIST(qr.expires_at)}</strong>
+                        </div>
+                    </div>
+                </>
+            );
         }
 
-        return parsedDate.toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-        });
-    };
-
-    const formatTime = (time) => {
-        if (!time) return "-";
-        return String(time).slice(0, 5);
-    };
-
-    const getStatusClass = (status) => {
-        const value = String(status || "")
-            .toLowerCase()
-            .replace(/\s+/g, "-");
-
-        if (
-            value.includes("confirm") ||
-            value.includes("complete") ||
-            value.includes("paid") ||
-            value.includes("active")
-        ) {
-            return "details-status-success";
+        if (qrState === "USED") {
+            return (
+                <>
+                    <p className="qr-state-msg">
+                        Your booking QR has been verified by staff and invalidated to prevent reuse.
+                    </p>
+                    <div className="qr-status-row">
+                        <span>QR Status</span>
+                        <strong className={getBadgeClass("Verified")}>Verified</strong>
+                    </div>
+                    <div className="qr-window-meta">
+                        <div>
+                            <span>Verified At</span>
+                            <strong>{formatCricketDateTimeIST(qr?.used_at || booking.verified_at)}</strong>
+                        </div>
+                        {(qr?.verified_by_name || booking.verified_by_name) && (
+                            <div>
+                                <span>Verified By</span>
+                                <strong>{qr?.verified_by_name || booking.verified_by_name}</strong>
+                            </div>
+                        )}
+                    </div>
+                </>
+            );
         }
 
-        if (
-            value.includes("reject") ||
-            value.includes("cancel") ||
-            value.includes("expire")
-        ) {
-            return "details-status-danger";
+        if (qrState === "EXPIRED") {
+            return (
+                <>
+                    <p className="qr-state-msg">
+                        The QR code verification window for this slot has expired unused.
+                    </p>
+                    <div className="qr-status-row">
+                        <span>QR Status</span>
+                        <strong className={getBadgeClass("Expired")}>Expired</strong>
+                    </div>
+                    <div className="qr-window-meta">
+                        <div>
+                            <span>Expired At</span>
+                            <strong>{qr?.expires_at_label || formatCricketDateTimeIST(qr?.expires_at || booking.expires_at)}</strong>
+                        </div>
+                    </div>
+                </>
+            );
         }
 
-        return "details-status-pending";
-    };
+        if (qrState === "NOT_YET_ACTIVE") {
+            return (
+                <>
+                    <p className="qr-state-msg">
+                        For security, your scannable QR code will appear 15 minutes before the slot starts.
+                    </p>
+                    <div className="qr-status-row">
+                        <span>QR Status</span>
+                        <strong className={getBadgeClass("Pending")}>Not Yet Active</strong>
+                    </div>
+                    <div className="qr-window-meta">
+                        <div>
+                            <span>Activates At</span>
+                            <strong>{qr?.activates_at_label || formatCricketDateTimeIST(qr?.activates_at || booking.activates_at)}</strong>
+                        </div>
+                        <div>
+                            <span>Expires At</span>
+                            <strong>{qr?.expires_at_label || formatCricketDateTimeIST(qr?.expires_at || booking.expires_at)}</strong>
+                        </div>
+                    </div>
+                </>
+            );
+        }
 
-    if (loading) {
+        if (qrState === "CANCELLED") {
+            return (
+                <>
+                    <p className="qr-state-msg">
+                        No QR code is available because this booking was rejected or cancelled.
+                    </p>
+                    <span className={getBadgeClass("Rejected")}>Cancelled</span>
+                </>
+            );
+        }
+
         return (
-            <div className="cricketbookingdetails-page">
-                <div className="cricketbookingdetails-loading">
-                    <div className="details-spinner" />
-                    <span>
-                        Loading booking details...
-                    </span>
-                </div>
-            </div>
+            <>
+                <p className="qr-state-msg">
+                    QR code becomes available after Rector approval and completed payment.
+                </p>
+                <span className="qr-pending-pill">
+                    {booking.booking_status === "Pending Approval"
+                        ? "Awaiting Rector Approval"
+                        : "Awaiting Payment"}
+                </span>
+            </>
         );
-    }
+    };
+
+    const qrCardIconName =
+        qrState === "ACTIVE"
+            ? "qr"
+            : qrState === "USED"
+            ? "check-circle"
+            : qrState === "EXPIRED"
+            ? "clock"
+            : "lock";
 
     return (
         <div className="cricketbookingdetails-page">
@@ -403,273 +513,212 @@ function CricketBookingDetails() {
                 onLogout={handleLogout}
             />
 
-            {/* MAIN */}
             <div className="cricketbookingdetails-main">
                 <StudentMobileHeader
                     mobileOpen={sidebarOpen}
                     onMenuClick={() => setSidebarOpen((prev) => !prev)}
                     student={student}
                 />
+
                 <header className="cricketbookingdetails-topbar">
                     <div className="cricketbookingdetails-heading">
                         <span className="cricketbookingdetails-eyebrow">CRICKET FACILITIES</span>
                         <h1>Booking Details</h1>
-                        <p>View complete information about your cricket box booking.</p>
+                        <p>View ground location, schedule, payment status, players and entry QR.</p>
                     </div>
 
                     <div className="cricketbookingdetails-desktop-actions">
                         <button
                             type="button"
                             className="details-back-btn"
-                            onClick={() =>
-                                navigate(
-                                    "/student/cricket-box/bookings"
-                                )
-                            }
+                            onClick={() => navigate("/student/cricket-box/bookings")}
                         >
-                            ← My Bookings
+                            <DetailsIcon name="arrow-left" />
+                            <span>Back to My Bookings</span>
                         </button>
-
-                        <div className="cricketbookingdetails-desktop-photo">
-                            <button
-                                type="button"
-                                onClick={() => navigate("/student/profile")}
-                                aria-label="Open student profile"
-                            >
-                                {studentPhoto ? (
-                                    <img
-                                        src={studentPhoto}
-                                        alt="Student profile"
-                                        onError={(event) => {
-                                            event.currentTarget.style.display = "none";
-                                        }}
-                                    />
-                                ) : (
-                                    "👤"
-                                )}
-                            </button>
+                        <div className="details-header-profile-wrap">
+                            <StudentHeaderActions student={student} />
                         </div>
                     </div>
                 </header>
 
                 <main className="cricketbookingdetails-content">
+                    <div className="details-mobile-back-row">
+                        <button
+                            type="button"
+                            className="details-back-btn"
+                            onClick={() => navigate("/student/cricket-box/bookings")}
+                        >
+                            <DetailsIcon name="arrow-left" />
+                            <span>Back to My Bookings</span>
+                        </button>
+                    </div>
+
                     {error && (
-                        <div className="cricketbookingdetails-error">
-                            ⚠️ {error}
+                        <div className="cricketbookingdetails-error" role="alert">
+                            <DetailsIcon name="alert" />
+                            <span>{error}</span>
                         </div>
                     )}
 
-                    {!booking ? (
+                    {loading ? (
+                        <div className="cricketbookingdetails-loading">
+                            <div className="details-spinner" />
+                            <span>Loading booking details...</span>
+                        </div>
+                    ) : !booking ? (
                         <div className="cricketbookingdetails-empty">
-                            <div>🏏</div>
+                            <div className="empty-details-icon">
+                                <DetailsIcon name="cricket" />
+                            </div>
                             <h3>Booking Not Found</h3>
-                            <p>
-                                This booking could not be found.
-                            </p>
+                            <p>We could not find this cricket box booking.</p>
                             <button
-                                onClick={() =>
-                                    navigate(
-                                        "/student/cricket-box/bookings"
-                                    )
-                                }
+                                type="button"
+                                className="details-back-btn"
+                                onClick={() => navigate("/student/cricket-box/bookings")}
                             >
-                                Back to Bookings
+                                <DetailsIcon name="arrow-left" />
+                                <span>Back to My Bookings</span>
                             </button>
                         </div>
                     ) : (
                         <>
-                            <div className="booking-overview-card">
+                            <section className="booking-overview-card">
                                 <div className="booking-overview-left">
                                     <div className="overview-cricket-icon">
-                                        🏏
+                                        <DetailsIcon name="cricket" />
                                     </div>
-
                                     <div>
-                                        <span className="overview-label">
-                                            BOOKING ID
-                                        </span>
-
-                                        <h2>
-                                            #
-                                            {booking.id}
-                                        </h2>
-
+                                        <span className="overview-label">BOOKING #{booking.id}</span>
+                                        <h2>{booking.ground_name || "Cricket Ground"}</h2>
                                         <p>
-                                            Created{" "}
-                                            {booking.created_at
-                                                ? new Date(
-                                                    booking.created_at
-                                                ).toLocaleDateString(
-                                                    "en-IN"
-                                                )
-                                                : "-"}
+                                            {formatCricketDateIST(booking.booking_date, "Date unavailable")}
+                                            {" • "}
+                                            {booking.time_slot_label ||
+                                                formatCricketSlotRange(
+                                                    booking.start_time,
+                                                    booking.end_time
+                                                )}
                                         </p>
                                     </div>
                                 </div>
 
                                 <div className="overview-statuses">
                                     <div>
-                                        <span>
-                                            Booking Status
-                                        </span>
-
-                                        <strong
-                                            className={`details-status ${getStatusClass(
-                                                booking.booking_status
-                                            )}`}
-                                        >
-                                            {booking.booking_status ||
-                                                "Pending"}
+                                        <span>Booking Status</span>
+                                        <strong className={getBadgeClass(displayStatus)}>
+                                            {displayStatus}
                                         </strong>
                                     </div>
-
                                     <div>
-                                        <span>
-                                            Payment Status
-                                        </span>
-
-                                        <strong
-                                            className={`details-status ${getStatusClass(
-                                                booking.payment_status
-                                            )}`}
-                                        >
-                                            {booking.payment_status ||
-                                                "Pending"}
+                                        <span>Payment Status</span>
+                                        <strong className={getBadgeClass(booking.payment_status)}>
+                                            {booking.payment_status || "Pending"}
                                         </strong>
                                     </div>
                                 </div>
-                            </div>
+                            </section>
 
                             <div className="cricketbookingdetails-grid">
                                 <section className="details-info-card">
                                     <div className="details-card-title">
-                                        <div>🏟️</div>
+                                        <div className="details-icon-box">
+                                            <DetailsIcon name="pin" />
+                                        </div>
                                         <div>
                                             <h3>Ground Details</h3>
-                                            <span>
-                                                Booking location
-                                            </span>
+                                            <span>Assigned facility location</span>
                                         </div>
                                     </div>
-
                                     <div className="details-info-list">
                                         <div>
-                                            <span>
-                                                Ground Name
-                                            </span>
-                                            <strong>
-                                                {booking.ground_name ||
-                                                    booking.ground ||
-                                                    booking.name ||
-                                                    "-"}
-                                            </strong>
+                                            <span>Ground Name</span>
+                                            <strong>{booking.ground_name || "—"}</strong>
                                         </div>
-
                                         <div>
-                                            <span>
-                                                Location
-                                            </span>
-                                            <strong>
-                                                {booking.location ||
-                                                    "-"}
-                                            </strong>
+                                            <span>Location</span>
+                                            <strong>{booking.location || booking.ground_location || "—"}</strong>
                                         </div>
                                     </div>
                                 </section>
 
                                 <section className="details-info-card">
                                     <div className="details-card-title">
-                                        <div>📅</div>
+                                        <div className="details-icon-box">
+                                            <DetailsIcon name="calendar" />
+                                        </div>
                                         <div>
-                                            <h3>
-                                                Schedule
-                                            </h3>
-                                            <span>
-                                                Booking date and
-                                                time
-                                            </span>
+                                            <h3>Schedule</h3>
+                                            <span>Reserved slot details</span>
                                         </div>
                                     </div>
-
                                     <div className="details-info-list">
                                         <div>
-                                            <span>
-                                                Booking Date
-                                            </span>
-                                            <strong>
-                                                {formatDate(
-                                                    booking.booking_date
-                                                )}
-                                            </strong>
+                                            <span>Booking Date</span>
+                                            <strong>{formatCricketDateIST(booking.booking_date, "Date unavailable")}</strong>
                                         </div>
-
                                         <div>
-                                            <span>
-                                                Time Slot
-                                            </span>
-                                            <strong>
-                                                {formatTime(
-                                                    booking.start_time
-                                                )}{" "}
-                                                -{" "}
-                                                {formatTime(
-                                                    booking.end_time
-                                                )}
-                                            </strong>
+                                            <span>Start Time</span>
+                                            <strong>{formatCricketTime12h(booking.start_time)}</strong>
+                                        </div>
+                                        <div>
+                                            <span>End Time</span>
+                                            <strong>{formatCricketTime12h(booking.end_time)}</strong>
+                                        </div>
+                                        <div>
+                                            <span>Booking Duration</span>
+                                            <strong>{durationText}</strong>
                                         </div>
                                     </div>
                                 </section>
 
                                 <section className="details-info-card">
                                     <div className="details-card-title">
-                                        <div>💰</div>
+                                        <div className="details-icon-box">
+                                            <DetailsIcon name="card" />
+                                        </div>
                                         <div>
-                                            <h3>
-                                                Payment Details
-                                            </h3>
-                                            <span>
-                                                Booking payment
-                                                information
-                                            </span>
+                                            <h3>Payment Details</h3>
+                                            <span>Transaction and fee record</span>
                                         </div>
                                     </div>
-
                                     <div className="details-info-list">
                                         <div>
-                                            <span>
-                                                Total Amount
-                                            </span>
+                                            <span>Total Amount</span>
                                             <strong className="amount-value">
-                                                ₹
-                                                {Number(
-                                                    booking.total_amount ||
-                                                    0
-                                                ).toFixed(2)}
+                                                {formatCurrencyINR(booking.total_amount)}
                                             </strong>
                                         </div>
-
                                         <div>
-                                            <span>
-                                                Payment Method
-                                            </span>
+                                            <span>Payment Method</span>
                                             <strong>
                                                 {booking.payment_method ||
-                                                    "Not Paid"}
+                                                    (booking.payment_status === "Paid"
+                                                        ? "Razorpay"
+                                                        : "Not Paid")}
                                             </strong>
                                         </div>
-
-                                        {booking.transaction_id && (
-                                            <div>
-                                                <span>
-                                                    Transaction ID
-                                                </span>
-                                                <strong>
-                                                    {
-                                                        booking.transaction_id
-                                                    }
-                                                </strong>
-                                            </div>
-                                        )}
+                                        <div>
+                                            <span>Payment Status</span>
+                                            <strong className={getBadgeClass(booking.payment_status)}>
+                                                {booking.payment_status || "Pending"}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span>Transaction ID</span>
+                                            <strong className="txn-id">
+                                                {booking.transaction_id || "—"}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span>Paid Timestamp</span>
+                                            <strong>
+                                                {booking.paid_at
+                                                    ? formatCricketDateTimeIST(booking.paid_at)
+                                                    : "—"}
+                                            </strong>
+                                        </div>
                                     </div>
 
                                     {booking.booking_status === "Confirmed" &&
@@ -683,96 +732,71 @@ function CricketBookingDetails() {
                                                 >
                                                     {paymentLoading
                                                         ? "Processing Payment..."
-                                                        : `Pay ₹${Number(
-                                                            booking.total_amount ||
-                                                            0
-                                                        ).toFixed(2)} with Razorpay`}
+                                                        : `Pay ${formatCurrencyINR(booking.total_amount)} with Razorpay`}
                                                 </button>
-                                                <small>
-                                                    Test Mode • No real money will be deducted.
-                                                </small>
+                                                <small>Test Mode • No real money will be deducted.</small>
                                             </div>
                                         )}
 
                                     {booking.payment_status === "Paid" && (
                                         <div className="cricket-payment-success">
-                                            ✓ Payment completed successfully.
+                                            <DetailsIcon name="check-circle" />
+                                            <span>Payment completed successfully.</span>
                                         </div>
                                     )}
 
                                     {paymentMessage && (
-                                        <div className="cricket-payment-message">
-                                            {paymentMessage}
-                                        </div>
+                                        <div className="cricket-payment-message">{paymentMessage}</div>
                                     )}
                                 </section>
 
                                 <section className="details-info-card">
                                     <div className="details-card-title">
-                                        <div>👥</div>
+                                        <div className="details-icon-box">
+                                            <DetailsIcon name="users" />
+                                        </div>
                                         <div>
-                                            <h3>
-                                                Players
-                                            </h3>
-                                            <span>
-                                                Players included in
-                                                this booking
-                                            </span>
+                                            <h3>Players</h3>
+                                            <span>Total members: {players.length}</span>
                                         </div>
                                     </div>
 
+                                    {(booking.student_name || booking.student_identifier) && (
+                                        <div className="booking-owner-strip">
+                                            <span>Booking Owner</span>
+                                            <strong>
+                                                {booking.student_name || "Student"}
+                                                {booking.student_identifier
+                                                    ? ` (${booking.student_identifier})`
+                                                    : ""}
+                                            </strong>
+                                        </div>
+                                    )}
+
                                     <div className="players-list">
                                         {players.length === 0 ? (
-                                            <div className="no-players">
-                                                No player details
-                                                available.
-                                            </div>
+                                            <div className="no-players">No player details recorded.</div>
                                         ) : (
-                                            players.map(
-                                                (
-                                                    player,
-                                                    index
-                                                ) => (
-                                                    <div
-                                                        className="player-detail"
-                                                        key={
-                                                            player.id ||
-                                                            index
-                                                        }
-                                                    >
-                                                        <div className="player-avatar">
-                                                            {index +
-                                                                1}
-                                                        </div>
-
-                                                        <div className="player-detail-info">
-                                                            <strong>
-                                                                {
-                                                                    player.student_name
-                                                                }
-                                                            </strong>
-
-                                                            {player.student_id && (
-                                                                <span>
-                                                                    ID:{" "}
-                                                                    {
-                                                                        player.student_id
-                                                                    }
-                                                                </span>
-                                                            )}
-
-                                                            {player.mobile && (
-                                                                <span>
-                                                                    📱{" "}
-                                                                    {
-                                                                        player.mobile
-                                                                    }
-                                                                </span>
-                                                            )}
-                                                        </div>
+                                            players.map((player, index) => (
+                                                <div
+                                                    className="player-detail"
+                                                    key={player.id || index}
+                                                >
+                                                    <div className="player-avatar">{index + 1}</div>
+                                                    <div className="player-detail-info">
+                                                        <strong>{player.student_name}</strong>
+                                                        {player.student_id && (
+                                                            <span>ID: {player.student_id}</span>
+                                                        )}
+                                                        {player.mobile && (
+                                                            <span className="player-mobile-line">
+                                                                <DetailsIcon name="phone" />
+                                                                {player.mobile}
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                )
-                                            )
+                                                </div>
+                                            ))
                                         )}
                                     </div>
                                 </section>
@@ -781,87 +805,22 @@ function CricketBookingDetails() {
                             {booking.rector_remark && (
                                 <section className="rector-remark-card">
                                     <div className="remark-icon">
-                                        ℹ️
+                                        <DetailsIcon name="info" />
                                     </div>
-
                                     <div>
-                                        <strong>
-                                            Rector Remark
-                                        </strong>
-                                        <p>
-                                            {
-                                                booking.rector_remark
-                                            }
-                                        </p>
+                                        <strong>Rector Remark</strong>
+                                        <p>{booking.rector_remark}</p>
                                     </div>
                                 </section>
                             )}
 
                             <section className="qr-details-card">
-                                <div className="qr-card-icon">
-                                    {qr ? "📱" : "🔐"}
+                                <div className={`qr-card-icon qr-icon-${qrState.toLowerCase()}`}>
+                                    <DetailsIcon name={qrCardIconName} />
                                 </div>
-
                                 <div className="qr-card-content">
                                     <h3>Booking QR Code</h3>
-
-                                    {qr ? (
-                                        <>
-                                            <p className="qr-available-text">
-                                                Your QR code is
-                                                available for
-                                                verification.
-                                            </p>
-
-                                            <div className="booking-qr-display">
-                                                <QRCodeSVG
-                                                    value={qr.qr_token}
-                                                    size={220}
-                                                    level="H"
-                                                    includeMargin={true}
-                                                />
-                                            </div>
-
-                                            <div className="qr-status-row">
-                                                <span>
-                                                    QR Status
-                                                </span>
-
-                                                <strong
-                                                    className={`details-status ${getStatusClass(
-                                                        qr.qr_status
-                                                    )}`}
-                                                >
-                                                    {qr.qr_status ||
-                                                        "Active"}
-                                                </strong>
-                                            </div>
-
-                                            {qr.expires_at && (
-                                                <div className="qr-expiry">
-                                                    Expires:{" "}
-                                                    {new Date(
-                                                        qr.expires_at
-                                                    ).toLocaleString(
-                                                        "en-IN"
-                                                    )}
-                                                </div>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <>
-                                            <p>
-                                                QR code will be
-                                                generated after
-                                                payment and Rector
-                                                approval.
-                                            </p>
-
-                                            <span className="qr-pending">
-                                                QR Not Generated Yet
-                                            </span>
-                                        </>
-                                    )}
+                                    {renderQrSectionContent()}
                                 </div>
                             </section>
                         </>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { formatStaffRoleDisplay } from "../../components/cricketPortalUtils";
 import "./ManageStaff.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -175,13 +176,18 @@ function ManageStaff() {
         const searchText = search.trim().toLowerCase();
 
         return staff.filter((member) => {
+            const assignedNames = Array.isArray(member.assigned_grounds)
+                ? member.assigned_grounds.map((g) => g.name).join(" ")
+                : "";
             const matchesSearch =
                 !searchText ||
                 String(member.staff_id || "").toLowerCase().includes(searchText) ||
                 String(member.name || "").toLowerCase().includes(searchText) ||
                 String(member.email || "").toLowerCase().includes(searchText) ||
                 String(member.mobile || "").toLowerCase().includes(searchText) ||
-                String(member.role || "").toLowerCase().includes(searchText);
+                String(member.role || "").toLowerCase().includes(searchText) ||
+                formatStaffRoleDisplay(member.role).toLowerCase().includes(searchText) ||
+                assignedNames.toLowerCase().includes(searchText);
 
             const currentStatus = String(member.status || "active").toLowerCase();
 
@@ -385,7 +391,24 @@ function ManageStaff() {
                                                 </td>
                                                 <td>{member.email || "—"}</td>
                                                 <td>{member.mobile || "—"}</td>
-                                                <td>{member.role || "—"}</td>
+                                                <td>
+                                                    <div>{formatStaffRoleDisplay(member.role)}</div>
+                                                    {Array.isArray(member.assigned_grounds) &&
+                                                        member.assigned_grounds.length > 0 && (
+                                                            <div
+                                                                style={{
+                                                                    marginTop: "3px",
+                                                                    fontSize: "11.5px",
+                                                                    color: "#0f766e",
+                                                                    fontWeight: 600
+                                                                }}
+                                                            >
+                                                                {member.assigned_grounds
+                                                                    .map((g) => g.name)
+                                                                    .join(", ")}
+                                                            </div>
+                                                        )}
+                                                </td>
                                                 <td>₹{Number(member.salary || 0).toLocaleString("en-IN")}</td>
                                                 <td>
                                                     <span

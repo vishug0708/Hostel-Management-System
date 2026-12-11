@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { isCricketBoxStaffRole } from "../components/cricketPortalUtils";
 import "./StaffDashboard.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -44,9 +45,13 @@ function StaffDashboard() {
     }
 
     const savedStaff = sessionStorage.getItem("staff") || localStorage.getItem("staff");
-    if (savedStaff && !staff) {
+    if (savedStaff) {
       try {
-        setStaff(JSON.parse(savedStaff));
+        const parsedStaff = JSON.parse(savedStaff);
+        if (isCricketBoxStaffRole(parsedStaff?.role)) {
+          navigate("/staff/cricket-box", { replace: true });
+          return;
+        }
       } catch (error) {
         console.error("Staff data parse error:", error);
       }
@@ -86,6 +91,12 @@ function StaffDashboard() {
       const data = await response.json();
 
       if (response.ok && data.success) {
+        if (isCricketBoxStaffRole(data.staff?.role)) {
+          sessionStorage.setItem("staff", JSON.stringify(data.staff));
+          localStorage.setItem("staff", JSON.stringify(data.staff));
+          navigate("/staff/cricket-box", { replace: true });
+          return;
+        }
         const saved = JSON.parse(
           sessionStorage.getItem("staff") || localStorage.getItem("staff") || "{}"
         );

@@ -1,7 +1,18 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { isCricketBoxStaffRole } from "../../components/cricketPortalUtils";
 import "./EditStaff.css";
+
+const PRESET_STAFF_ROLES = [
+    { value: "Electrical", label: "Electrical" },
+    { value: "Plumbing", label: "Plumbing" },
+    { value: "Carpenter", label: "Carpenter" },
+    { value: "Cleaning", label: "Cleaning" },
+    { value: "IT", label: "IT" },
+    { value: "Maintenance", label: "Maintenance" },
+    { value: "cricket_box_staff", label: "Cricket Box Staff" }
+];
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -35,6 +46,9 @@ function EditStaff() {
     const [success, setSuccess] = useState("");
     const [photo, setPhoto] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
+    const [grounds, setGrounds] = useState([]);
+    const [selectedGroundIds, setSelectedGroundIds] = useState([]);
+    const [useCustomRole, setUseCustomRole] = useState(false);
     const [form, setForm] = useState({
         staff_id: "",
         name: "",
@@ -46,6 +60,20 @@ function EditStaff() {
         salary: ""
     });
 
+    const fetchCricketGrounds = async (token) => {
+        try {
+            const response = await fetch(`${API_URL}/api/admin/cricket-grounds`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await response.json();
+            if (response.ok && data.success && Array.isArray(data.grounds)) {
+                setGrounds(data.grounds);
+            }
+        } catch {
+            // Non-blocking
+        }
+    };
+
     useEffect(() => {
         const token = localStorage.getItem("adminToken");
 
@@ -56,6 +84,7 @@ function EditStaff() {
 
         fetchStaff();
         fetchAdminProfile();
+        fetchCricketGrounds(token);
     }, [id, navigate]);
 
     const fetchStaff = async () => {
@@ -84,6 +113,17 @@ function EditStaff() {
             }
 
             const member = data.staff;
+            const resolvedRole = isCricketBoxStaffRole(member.role)
+                ? "cricket_box_staff"
+                : member.role || "";
+            const isPreset = PRESET_STAFF_ROLES.some((r) => r.value === resolvedRole);
+
+            setUseCustomRole(Boolean(resolvedRole) && !isPreset);
+            setSelectedGroundIds(
+                Array.isArray(member.assigned_ground_ids)
+                    ? member.assigned_ground_ids.map((gid) => Number(gid))
+                    : []
+            );
 
             setForm({
                 staff_id: member.staff_id || "",
@@ -91,7 +131,7 @@ function EditStaff() {
                 email: member.email || "",
                 mobile: member.mobile || "",
                 password: "",
-                role: member.role || "",
+                role: resolvedRole,
                 status: String(member.status || "active").toLowerCase(),
                 salary: member.salary ?? ""
             });
@@ -211,6 +251,16 @@ function EditStaff() {
 
             if (photo) {
                 body.append("photo", photo);
+            }
+
+            if (isCricketBoxStaffRole(form.role)) {
+                if (selectedGroundIds.length === 0) {
+                    setError("Please assign at least one Cricket Ground for Cricket Box Staff.");
+                    return;
+                }
+                body.append("assigned_ground_ids", JSON.stringify(selectedGroundIds));
+            } else {
+                body.append("assigned_ground_ids", JSON.stringify([]));
             }
 
             const response = await fetch(`${API_URL}/api/admin/staff/${id}`, {
@@ -430,15 +480,88 @@ function EditStaff() {
 
                             <div className="edit-staff-field">
                                 <label htmlFor="role">Role <span>*</span></label>
-                                <input
+                                <select
                                     id="role"
                                     name="role"
-                                    type="text"
-                                    value={form.role}
-                                    onChange={handleChange}
-                                    required
-                                />
+                                    value={useCustomRole ? "__custom__" : form.role}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (val === "__custom__") {
+                                            setUseCustomRole(true);
+                                            setForm((prev) => ({ ...prev, role: "" }));
+                                            setSelectedGroundIds([]);
+                                        } else {
+                                            setUseCustomRole(false);
+                                            setForm((prev) => ({ ...prev, role: val }));
+                                            if (!isCricketBoxStaffRole(val)) {
+                                                setSelectedGroundIds([]);
+                                            }
+                                        }
+                                    }}
+                                    required={!useCustomRole}
+                                >
+                                    <option value="">Select staff role</option>
+                                    {PRESET_STAFF_ROLES.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                    <option value="__custom__">Other (Custom Role)</option>
+                                </select>
+                                {useCustomRole && (
+                                    <input
+                                        name="role"
+                                        type="text"
+                                        value={form.role}
+                                        onChange={handleChange}
+                                        placeholder="Enter custom role"
+                                        style={{ marginTop: "8px" }}
+                                        required
+                                    />
+                                )}
                             </div>
+
+                            {isCricketBoxStaffRole(form.role) && (
+                                <div className="edit-staff-field edit-staff-grounds-field">
+                                    <label>
+                                        Assigned Cricket Grounds <span>*</span>
+                                    </label>
+                                    {grounds.length === 0 ? (
+                                        <small style={{ color: "#64748b" }}>
+                                            No cricket grounds found.
+                                        </small>
+                                    ) : (
+                                        <div className="edit-staff-grounds-checklist">
+                                            {grounds.map((ground) => {
+                                                const gid = Number(ground.id);
+                                                const checked = selectedGroundIds.includes(gid);
+                                                return (
+                                                    <label
+                                                        key={gid}
+                                                        className={`edit-staff-ground-option${checked ? " selected" : ""}`}
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={() =>
+                                                                setSelectedGroundIds((prev) =>
+                                                                    checked
+                                                                        ? prev.filter((idVal) => idVal !== gid)
+                                                                        : [...prev, gid]
+                                                                )
+                                                            }
+                                                        />
+                                                        <span>
+                                                            <strong>{ground.name}</strong>
+                                                            {ground.location ? ` (${ground.location})` : ""}
+                                                        </span>
+                                                    </label>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             <div className="edit-staff-field">
                                 <label htmlFor="status">Status</label>

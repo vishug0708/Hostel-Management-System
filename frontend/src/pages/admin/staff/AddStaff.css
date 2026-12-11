@@ -305,7 +305,8 @@
     color: #dc2626;
 }
 
-.add-staff-field input {
+.add-staff-field input,
+.add-staff-field select {
     width: 100%;
     height: 44px;
     box-sizing: border-box;
@@ -318,9 +319,47 @@
     font-size: 14px;
 }
 
-.add-staff-field input:focus {
+.add-staff-field input:focus,
+.add-staff-field select:focus {
     border-color: #0f766e;
     box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.08);
+}
+
+.add-staff-grounds-field {
+    grid-column: 1 / -1;
+}
+
+.staff-grounds-checklist {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+}
+
+.staff-ground-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 13px;
+    color: #334155;
+}
+
+.staff-ground-option.selected {
+    border-color: #0f766e;
+    background: #f0fdfa;
+    color: #0f172a;
+}
+
+.staff-ground-option input {
+    width: 16px !important;
+    height: 16px !important;
+    margin: 0;
+    accent-color: #0f766e;
+    cursor: pointer;
 }
 
 .add-staff-field input[readonly] {

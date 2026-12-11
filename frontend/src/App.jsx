@@ -110,7 +110,13 @@ import StaffChangePassword from "./pages/staff/StaffChangePassword";
 import StaffProfile from "./pages/staff/StaffProfile";
 
 import StaffCricketDashboard from "./pages/staff/cricketbox/StaffCricketDashboard";
+import StaffCricketProfile from "./pages/staff/cricketbox/StaffCricketProfile";
+import StaffCricketAnnouncements from "./pages/staff/cricketbox/StaffCricketAnnouncements";
+import StaffCricketAnnouncementView from "./pages/staff/cricketbox/StaffCricketAnnouncementView";
+import StaffCricketAttendance from "./pages/staff/cricketbox/StaffCricketAttendance";
 import StaffCricketQRScanner from "./pages/staff/cricketbox/StaffCricketQRScanner";
+import StaffCricketBookingHistory from "./pages/staff/cricketbox/StaffCricketBookingHistory";
+import StaffCricketBookingDetail from "./pages/staff/cricketbox/StaffCricketBookingDetail";
 import StaffCricketScanHistory from "./pages/staff/cricketbox/StaffCricketScanHistory";
 import StaffComplaints from "./pages/staff/complaints/Complaints";
 import StaffComplaintDetail from "./pages/staff/complaints/ComplaintDetail";
@@ -318,11 +324,6 @@ function App() {
           element={<CricketBookingDetails />}
         />
 
-        <Route
-          path="/student/cricket-box/bookings"
-          element={<MyCricketBookings />}
-        />
-
         <Route path="/student/fees" element={<MyFees />} />
         <Route path="/student/announcements" element={<StudentAnnouncements />} />
         <Route path="/student/announcements/view/:id" element={<StudentViewAnnouncement />} />
@@ -382,10 +383,16 @@ function App() {
         <Route path="/staff/salary" element={<MySalary />} />
 
         <Route path="/staff/cricket-box" element={<StaffCricketDashboard />} />
+        <Route path="/staff/cricket-box/profile" element={<StaffCricketProfile />} />
+        <Route path="/staff/cricket-box/announcements" element={<StaffCricketAnnouncements />} />
+        <Route path="/staff/cricket-box/announcements/view/:id" element={<StaffCricketAnnouncementView />} />
+        <Route path="/staff/cricket-box/attendance" element={<StaffCricketAttendance />} />
         <Route
           path="/staff/cricket-box/scan"
           element={<StaffCricketQRScanner />}
         />
+        <Route path="/staff/cricket-box/bookings" element={<StaffCricketBookingHistory />} />
+        <Route path="/staff/cricket-box/bookings/:id" element={<StaffCricketBookingDetail />} />
         <Route
           path="/staff/cricket-box/history"
           element={<StaffCricketScanHistory />}

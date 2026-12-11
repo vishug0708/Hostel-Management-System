@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { isCricketBoxStaffRole } from "../components/cricketPortalUtils";
 import "./StaffLogin.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -20,9 +21,19 @@ function StaffLogin() {
         const token = sessionStorage.getItem("staffToken") || localStorage.getItem("staffToken");
 
         if (token) {
-            navigate("/staff/dashboard", {
-                replace: true
-            });
+            let role = "";
+            try {
+                const rawStaff = sessionStorage.getItem("staff") || localStorage.getItem("staff");
+                if (rawStaff) {
+                    role = JSON.parse(rawStaff)?.role || "";
+                }
+            } catch {
+                // Keep empty role fallback
+            }
+            navigate(
+                isCricketBoxStaffRole(role) ? "/staff/cricket-box" : "/staff/dashboard",
+                { replace: true }
+            );
         }
     }, [navigate]);
 
@@ -101,8 +112,12 @@ function StaffLogin() {
 
             setSuccess("Staff login successful! Redirecting...");
 
-            // Instant navigation to dashboard
-            navigate("/staff/dashboard", {
+            const targetRoute = isCricketBoxStaffRole(data.staff?.role)
+                ? "/staff/cricket-box"
+                : "/staff/dashboard";
+
+            // Instant navigation to role-specific dashboard
+            navigate(targetRoute, {
                 replace: true
             });
         } catch (err) {
