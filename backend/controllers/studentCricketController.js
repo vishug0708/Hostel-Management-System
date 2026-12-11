@@ -833,10 +833,12 @@ const getMyBookingById = async (req, res) => {
                 CASE WHEN cb.rejected_at IS NOT NULL THEN DATE_FORMAT(cb.rejected_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS rejected_at,
                 CASE WHEN cb.created_at IS NOT NULL THEN DATE_FORMAT(cb.created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS created_at,
                 ${verifiedColsSql}
+                s.id AS student_db_id,
                 s.name AS student_name,
-                s.student_id AS student_identifier,
+                CONCAT('STU-', s.id) AS student_identifier,
                 s.mobile AS student_mobile,
                 s.email AS student_email,
+                s.hostel AS student_hostel,
                 cg.name AS ground_name,
                 cg.location AS location,
                 cg.location AS ground_location,
@@ -862,16 +864,22 @@ const getMyBookingById = async (req, res) => {
                 ON q.booking_id = cb.id
             ${verifierJoinSql}
             WHERE cb.id = ?
-              AND cb.student_id = ?
             LIMIT 1
             `,
-            [id, studentId]
+            [id]
         );
 
         if (rows.length === 0) {
             return res.status(404).json({
                 success: false,
                 message: "Booking not found."
+            });
+        }
+
+        if (Number(rows[0].student_id) !== studentId) {
+            return res.status(403).json({
+                success: false,
+                message: "Access denied. You are not authorized to view this booking."
             });
         }
 

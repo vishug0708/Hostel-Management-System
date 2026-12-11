@@ -178,7 +178,7 @@ const lookupQrRow = async (queryable, caps, qrToken, lockForUpdate = false) => {
             b.payment_status,
             ${verifiedCols}
 
-            s.student_id AS student_identifier,
+            CONCAT('STU-', s.id) AS student_identifier,
             s.name AS student_name,
             s.mobile AS student_mobile,
             s.email AS student_email,
@@ -275,7 +275,7 @@ const getCricketDashboard = async (req, res) => {
                 cb.booking_status,
                 cb.payment_status,
                 ${verifiedCols}
-                s.student_id AS student_identifier,
+                CONCAT('STU-', s.id) AS student_identifier,
                 s.name AS student_name,
                 s.mobile AS student_mobile,
                 cg.name AS ground_name,
@@ -352,7 +352,7 @@ const getCricketDashboard = async (req, res) => {
                 l.remarks,
                 CASE WHEN l.scanned_at IS NOT NULL THEN DATE_FORMAT(l.scanned_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS scanned_at,
                 s.name AS student_name,
-                s.student_id AS student_identifier,
+                CONCAT('STU-', s.id) AS student_identifier,
                 cg.name AS ground_name,
                 cg.location AS ground_location,
                 st.name AS scanned_by_name
@@ -966,8 +966,8 @@ const getAssignedGroundBookings = async (req, res) => {
         const search = String(req.query.search || "").trim();
         if (search) {
             const like = `%${search}%`;
-            conditions.push(`(s.name LIKE ? OR s.student_id LIKE ? OR CAST(cb.id AS CHAR) LIKE ? OR cg.name LIKE ?)`);
-            params.push(like, like, like, like);
+            conditions.push(`(s.name LIKE ? OR CONCAT('STU-', s.id) LIKE ? OR CAST(s.id AS CHAR) LIKE ? OR CAST(cb.id AS CHAR) LIKE ? OR cg.name LIKE ?)`);
+            params.push(like, like, like, like, like);
         }
 
         const [rows] = await db.query(
@@ -985,7 +985,7 @@ const getAssignedGroundBookings = async (req, res) => {
                 cb.payment_status,
                 CASE WHEN cb.created_at IS NOT NULL THEN DATE_FORMAT(cb.created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS created_at,
                 ${verifiedCols}
-                s.student_id AS student_identifier,
+                CONCAT('STU-', s.id) AS student_identifier,
                 s.name AS student_name,
                 s.mobile AS student_mobile,
                 cg.name AS ground_name,
@@ -1101,7 +1101,7 @@ const getAssignedGroundBookingById = async (req, res) => {
                 cb.payment_status,
                 cb.rector_remark,
                 ${verifiedCols}
-                s.student_id AS student_identifier,
+                CONCAT('STU-', s.id) AS student_identifier,
                 s.name AS student_name,
                 s.mobile AS student_mobile,
                 s.email AS student_email,
@@ -1217,7 +1217,7 @@ const getScanHistory = async (req, res) => {
                 l.scan_status,
                 l.remarks,
                 s.name AS student_name,
-                s.student_id AS student_identifier,
+                CONCAT('STU-', s.id) AS student_identifier,
                 cg.name AS ground_name,
                 cg.location AS ground_location,
                 st.name AS scanned_by_name
