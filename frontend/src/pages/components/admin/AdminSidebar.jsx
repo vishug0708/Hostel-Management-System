@@ -10,6 +10,7 @@ const PRIMARY_ITEMS = [
     { key: "complaints", label: "Complaints", icon: "📝", path: "/admin/complaints", matchPrefixes: ["/admin/complaints"] },
     { key: "cricket-box", label: "Cricket Box", icon: "🏏", path: "/admin/cricket-box", matchPrefixes: ["/admin/cricket-box"] },
     { key: "announcements", label: "Announcements", icon: "📢", path: "/admin/announcements", matchPrefixes: ["/admin/announcements"] },
+    { key: "hostel-cancellation", label: "Hostel Cancellation", icon: "🚪", path: "/admin/hostel-cancellation", matchPrefixes: ["/admin/hostel-cancellation"] },
     { key: "notifications", label: "Notifications", icon: "🔔", disabled: true, reason: "Notifications module is not available yet" },
     { key: "reports", label: "Reports", icon: "📊", disabled: true, reason: "General Admin Reports module is not available yet" }
 ];

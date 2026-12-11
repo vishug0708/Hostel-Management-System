@@ -122,6 +122,20 @@ function SecurityVisitorShell({ children }) {
           </nav>
         </div>
 
+        <div className="sv-nav-group">
+          <span className="sv-nav-label">Hostel Checkout</span>
+          <nav className="sv-nav">
+            <button
+              type="button"
+              className={`sv-nav-item ${isActive("/security/hostel-checkout") ? "active" : ""}`}
+              onClick={() => goTo("/security/hostel-checkout")}
+            >
+              <span>📤</span>
+              <span>Final Hostel Checkout</span>
+            </button>
+          </nav>
+        </div>
+
         <button type="button" className="sv-logout" onClick={handleLogout}>
           <span>🚪</span>
           <span>Logout</span>

@@ -197,6 +197,16 @@ const SecurityDashboard = () => {
                     <button
                         className="security-nav-item"
                         onClick={() =>
+                            navigate("/security/hostel-checkout")
+                        }
+                    >
+                        📤
+                        <span>Final Hostel Checkout</span>
+                    </button>
+
+                    <button
+                        className="security-nav-item"
+                        onClick={() =>
                             navigate("/security/profile")
                         }
                     >

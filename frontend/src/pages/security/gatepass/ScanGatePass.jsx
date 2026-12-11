@@ -385,6 +385,9 @@ const ScanGatePass = () => {
                     <button onClick={() => navigate("/security/visitor-history")}>
                         📋 Visitor History
                     </button>
+                    <button onClick={() => navigate("/security/hostel-checkout")}>
+                        📤 Final Hostel Checkout
+                    </button>
                     <button onClick={() => navigate("/security/profile")}>
                         👤 Profile
                     </button>

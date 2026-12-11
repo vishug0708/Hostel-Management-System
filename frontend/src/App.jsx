@@ -42,6 +42,8 @@ import AdminAnnouncements from "./pages/admin/announcements/Announcements";
 import AddAnnouncement from "./pages/admin/announcements/AddAnnouncement";
 import EditAnnouncement from "./pages/admin/announcements/EditAnnouncement";
 import AdminViewAnnouncement from "./pages/admin/announcements/ViewAnnouncement";
+import AdminCancellations from "./pages/admin/cancellation/AdminCancellations";
+import AdminCancellationDetails from "./pages/admin/cancellation/AdminCancellationDetails";
 
 // =====================================================
 // RECTOR
@@ -62,6 +64,8 @@ import RectorAnnouncements from "./pages/rector/announcements/Announcements";
 import RectorViewAnnouncement from "./pages/rector/announcements/ViewAnnouncement";
 import RectorVisitors from "./pages/rector/visitor/RectorVisitors";
 import RectorViewVisitor from "./pages/rector/visitor/RectorViewVisitor";
+import RectorCancellations from "./pages/rector/cancellation/RectorCancellations";
+import RectorCancellationDetails from "./pages/rector/cancellation/RectorCancellationDetails";
 
 // =====================================================
 // STUDENTS
@@ -92,6 +96,7 @@ import StudentParentVisitor from "./pages/student/services/ParentVisitor";
 import StudentApplyVisitor from "./pages/student/visitor/ApplyVisitor";
 import StudentViewVisitor from "./pages/student/visitor/ViewVisitor";
 import StudentHostelCancellation from "./pages/student/services/HostelCancellation";
+import StudentPortalGuard from "./pages/components/student/StudentPortalGuard";
 
 // =====================================================
 // PARENT GATE PASS
@@ -135,23 +140,10 @@ import AllowEntry from "./pages/security/gatepass/AllowEntry";
 import VisitorScanner from "./pages/security/visitor/VisitorScanner";
 import VisitorsInside from "./pages/security/visitor/VisitorsInside";
 import VisitorHistory from "./pages/security/visitor/VisitorHistory";
+import SecurityHostelCheckout from "./pages/security/cancellation/SecurityHostelCheckout";
 
 import MySalary from "./pages/salary/MySalary";
 import ComplaintRating from "./pages/complaints/ComplaintRating";
-
-// =====================================================
-// PROTECTED ROUTE
-// =====================================================
-
-function ProtectedRoute({ children }) {
-  const token = localStorage.getItem("token");
-
-  if (!token) {
-    return <Navigate to="/student/login" replace />;
-  }
-
-  return children;
-}
 
 // =====================================================
 // MAIN APP
@@ -249,6 +241,8 @@ function App() {
         <Route path="/admin/announcements/add" element={<AddAnnouncement />} />
         <Route path="/admin/announcements/edit/:id" element={<EditAnnouncement />} />
         <Route path="/admin/announcements/view/:id" element={<AdminViewAnnouncement />} />
+        <Route path="/admin/hostel-cancellation" element={<AdminCancellations />} />
+        <Route path="/admin/hostel-cancellation/:id" element={<AdminCancellationDetails />} />
 
         <Route
           path="/admin/salary"
@@ -295,6 +289,8 @@ function App() {
         <Route path="/rector/announcements/view/:id" element={<RectorViewAnnouncement />} />
         <Route path="/rector/parent-visitor" element={<RectorVisitors />} />
         <Route path="/rector/parent-visitor/view/:id" element={<RectorViewVisitor />} />
+        <Route path="/rector/hostel-cancellation" element={<RectorCancellations />} />
+        <Route path="/rector/hostel-cancellation/:id" element={<RectorCancellationDetails />} />
 
         {/* =========================================
                     STUDENT DASHBOARD
@@ -302,56 +298,56 @@ function App() {
 
         <Route path="/student/login" element={<StudentLogin />} />
 
-        <Route path="/student/dashboard" element={<StudentDashboard />} />
+        <Route path="/student/dashboard" element={<StudentPortalGuard><StudentDashboard /></StudentPortalGuard>} />
 
-        <Route path="/student/profile" element={<MyProfile />} />
+        <Route path="/student/profile" element={<StudentPortalGuard><MyProfile /></StudentPortalGuard>} />
 
-        <Route path="/student/profile/edit" element={<EditProfile />} />
+        <Route path="/student/profile/edit" element={<StudentPortalGuard><EditProfile /></StudentPortalGuard>} />
 
-        <Route path="/student/room" element={<MyRoom />} />
+        <Route path="/student/room" element={<StudentPortalGuard><MyRoom /></StudentPortalGuard>} />
 
-        <Route path="/student/cricketbox" element={<CricketBox />} />
+        <Route path="/student/cricketbox" element={<StudentPortalGuard><CricketBox /></StudentPortalGuard>} />
 
-        <Route path="/student/cricket-box/book" element={<CricketBooking />} />
+        <Route path="/student/cricket-box/book" element={<StudentPortalGuard><CricketBooking /></StudentPortalGuard>} />
 
         <Route
           path="/student/cricket-box/bookings"
-          element={<MyCricketBookings />}
+          element={<StudentPortalGuard><MyCricketBookings /></StudentPortalGuard>}
         />
 
         <Route
           path="/student/cricket-box/bookings/:id"
-          element={<CricketBookingDetails />}
+          element={<StudentPortalGuard><CricketBookingDetails /></StudentPortalGuard>}
         />
 
-        <Route path="/student/fees" element={<MyFees />} />
-        <Route path="/student/announcements" element={<StudentAnnouncements />} />
-        <Route path="/student/announcements/view/:id" element={<StudentViewAnnouncement />} />
-        <Route path="/student/leaves" element={<StudentMyLeave />} />
-        <Route path="/student/leave" element={<StudentMyLeave />} />
-        <Route path="/student/apply-leave" element={<StudentApplyLeave />} />
-        <Route path="/student/leave/apply" element={<StudentApplyLeave />} />
-        <Route path="/student/notifications" element={<StudentNotifications />} />
-        <Route path="/student/parent-visitor" element={<StudentParentVisitor />} />
-        <Route path="/student/parent-visitor/apply" element={<StudentApplyVisitor />} />
-        <Route path="/student/parent-visitor/view/:id" element={<StudentViewVisitor />} />
-        <Route path="/student/hostel-cancellation" element={<StudentHostelCancellation />} />
-        <Route path="/student/gatepass" element={<MyGatePass />} />
+        <Route path="/student/fees" element={<StudentPortalGuard><MyFees /></StudentPortalGuard>} />
+        <Route path="/student/announcements" element={<StudentPortalGuard><StudentAnnouncements /></StudentPortalGuard>} />
+        <Route path="/student/announcements/view/:id" element={<StudentPortalGuard><StudentViewAnnouncement /></StudentPortalGuard>} />
+        <Route path="/student/leaves" element={<StudentPortalGuard><StudentMyLeave /></StudentPortalGuard>} />
+        <Route path="/student/leave" element={<StudentPortalGuard><StudentMyLeave /></StudentPortalGuard>} />
+        <Route path="/student/apply-leave" element={<StudentPortalGuard><StudentApplyLeave /></StudentPortalGuard>} />
+        <Route path="/student/leave/apply" element={<StudentPortalGuard><StudentApplyLeave /></StudentPortalGuard>} />
+        <Route path="/student/notifications" element={<StudentPortalGuard><StudentNotifications /></StudentPortalGuard>} />
+        <Route path="/student/parent-visitor" element={<StudentPortalGuard><StudentParentVisitor /></StudentPortalGuard>} />
+        <Route path="/student/parent-visitor/apply" element={<StudentPortalGuard><StudentApplyVisitor /></StudentPortalGuard>} />
+        <Route path="/student/parent-visitor/view/:id" element={<StudentPortalGuard><StudentViewVisitor /></StudentPortalGuard>} />
+        <Route path="/student/hostel-cancellation" element={<StudentPortalGuard allowWhenRestricted><StudentHostelCancellation /></StudentPortalGuard>} />
+        <Route path="/student/gatepass" element={<StudentPortalGuard><MyGatePass /></StudentPortalGuard>} />
 
-        <Route path="/student/gatepass/apply" element={<ApplyGatePass />} />
+        <Route path="/student/gatepass/apply" element={<StudentPortalGuard><ApplyGatePass /></StudentPortalGuard>} />
 
         <Route
           path="/student/gatepass/view/:gatePassId"
-          element={<ViewGatePass />}
+          element={<StudentPortalGuard><ViewGatePass /></StudentPortalGuard>}
         />
 
-        <Route path="/student/complaints" element={<StudentComplaints />} />
+        <Route path="/student/complaints" element={<StudentPortalGuard><StudentComplaints /></StudentPortalGuard>} />
 
-        <Route path="/student/complaints/new" element={<NewComplaint />} />
+        <Route path="/student/complaints/new" element={<StudentPortalGuard><NewComplaint /></StudentPortalGuard>} />
 
         <Route
           path="/student/complaints/view/:id"
-          element={<ViewComplaint />}
+          element={<StudentPortalGuard><ViewComplaint /></StudentPortalGuard>}
         />
 
         {/* =========================================
@@ -418,6 +414,7 @@ function App() {
         <Route path="/security/visitor-scanner" element={<VisitorScanner />} />
         <Route path="/security/visitors-inside" element={<VisitorsInside />} />
         <Route path="/security/visitor-history" element={<VisitorHistory />} />
+        <Route path="/security/hostel-checkout" element={<SecurityHostelCheckout />} />
 
 
 

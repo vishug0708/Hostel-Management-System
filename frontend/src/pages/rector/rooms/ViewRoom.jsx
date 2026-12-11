@@ -160,6 +160,16 @@ const ViewRoom = () => {
                     <button
                         onClick={() =>
                             navigate(
+                                "/rector/hostel-cancellation"
+                            )
+                        }
+                    >
+                        📤 Hostel Cancellation
+                    </button>
+
+                    <button
+                        onClick={() =>
+                            navigate(
                                 "/rector/leaves"
                             )
                         }

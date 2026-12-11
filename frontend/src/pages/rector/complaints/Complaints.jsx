@@ -20,6 +20,7 @@ const RECTOR_MENU_ITEMS = [
     { label: "Manage Rooms", icon: "🏠", path: "/rector/rooms" },
     { label: "Gate Pass", icon: "🚪", path: "/rector/gatepass" },
     { label: "Parent / Visitor", icon: "👥", path: "/rector/parent-visitor" },
+    { label: "Hostel Cancellation", icon: "📤", path: "/rector/hostel-cancellation" },
     { label: "Leave Requests", icon: "📋", path: "/rector/leave" },
     { label: "Complaints", icon: "📩", path: "/rector/complaints" },
     { label: "Cricket Box", icon: "🏏", path: "/rector/cricket-box" },

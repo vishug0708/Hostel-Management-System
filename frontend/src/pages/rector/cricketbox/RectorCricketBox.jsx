@@ -148,6 +148,15 @@ function RectorCricketBox() {
 
           <button
             onClick={() => {
+              navigate("/rector/hostel-cancellation");
+              closeMobileMenu();
+            }}
+          >
+            📤 Hostel Cancellation
+          </button>
+
+          <button
+            onClick={() => {
               navigate("/rector/leaves");
               closeMobileMenu();
             }}

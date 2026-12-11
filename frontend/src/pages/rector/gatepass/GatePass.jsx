@@ -359,6 +359,17 @@ const GatePass = () => {
                     <button
                         onClick={() =>
                             navigate(
+                                "/rector/hostel-cancellation"
+                            )
+                        }
+                    >
+                        <span>📤</span>
+                        Hostel Cancellation
+                    </button>
+
+                    <button
+                        onClick={() =>
+                            navigate(
                                 "/rector/rooms"
                             )
                         }

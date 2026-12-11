@@ -170,6 +170,16 @@ function RectorDashboard() {
                         👥 Parent / Visitor
                     </button>
 
+                    <button
+                        onClick={() =>
+                            navigate(
+                                "/rector/hostel-cancellation"
+                            )
+                        }
+                    >
+                        📤 Hostel Cancellation
+                    </button>
+
 
                     <button
                         onClick={() =>

@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   clearStudentSession,
-  getStudentToken
+  getStudentToken,
+  isStudentPortalRestrictedLocal,
+  syncStudentPortalFlags,
+  triggerStudentDeactivatedLogout
 } from "./studentPortalUtils";
 import "./StudentSidebar.css";
 
@@ -256,6 +259,7 @@ const StudentSidebar = ({
   const location = useLocation();
   const [unreadAnnouncements, setUnreadAnnouncements] = useState(0);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [portalRestricted, setPortalRestricted] = useState(() => isStudentPortalRestrictedLocal());
   const unreadInFlightRef = useRef(false);
 
   const fetchUnreadCounts = useCallback(async () => {
@@ -263,6 +267,34 @@ const StudentSidebar = ({
     if (!token || unreadInFlightRef.current) return;
     unreadInFlightRef.current = true;
     try {
+      const stateRes = await fetch(`${API_URL}/api/student/hostel-cancellation/portal-state`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const stateData = await stateRes.json().catch(() => ({}));
+
+      if (stateRes.status === 401 || stateData?.code === "ACCOUNT_DEACTIVATED") {
+        triggerStudentDeactivatedLogout(navigate, stateData?.message);
+        return;
+      }
+
+      if (stateRes.ok && stateData?.success) {
+        const isRest = Boolean(stateData.portal_restricted);
+        setPortalRestricted(isRest);
+        syncStudentPortalFlags({
+          portal_restricted: isRest,
+          admission_status: stateData.admission_status,
+          status: stateData.status
+        });
+        if (isRest) {
+          return;
+        }
+      }
+
+      if (isStudentPortalRestrictedLocal()) {
+        setPortalRestricted(true);
+        return;
+      }
+
       const [annRes, notifRes] = await Promise.all([
         fetch(`${API_URL}/api/student/announcements/unread-count`, {
           headers: { Authorization: `Bearer ${token}` }
@@ -290,7 +322,7 @@ const StudentSidebar = ({
     } finally {
       unreadInFlightRef.current = false;
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -305,6 +337,7 @@ const StudentSidebar = ({
 
     window.addEventListener("announcements-unread-updated", fetchUnreadCounts);
     window.addEventListener("notifications-unread-updated", fetchUnreadCounts);
+    window.addEventListener("student-portal-state-updated", handleRefresh);
     window.addEventListener("focus", handleRefresh);
     document.addEventListener("visibilitychange", handleRefresh);
 
@@ -318,6 +351,7 @@ const StudentSidebar = ({
         "notifications-unread-updated",
         fetchUnreadCounts
       );
+      window.removeEventListener("student-portal-state-updated", handleRefresh);
       window.removeEventListener("focus", handleRefresh);
       document.removeEventListener("visibilitychange", handleRefresh);
     };
@@ -415,7 +449,24 @@ const StudentSidebar = ({
         </div>
 
         <nav className="student-sidebar-nav">
-          {MENU_SECTIONS.map((section, sectionIndex) => (
+          {(portalRestricted
+            ? [
+                {
+                  key: "other",
+                  title: "RESTRICTED ACCESS",
+                  items: [
+                    {
+                      key: "hostel-cancellation",
+                      label: "Hostel Cancellation",
+                      icon: "hostel-cancellation",
+                      path: "/student/hostel-cancellation",
+                      matchPrefixes: ["/student/hostel-cancellation"]
+                    }
+                  ]
+                }
+              ]
+            : MENU_SECTIONS
+          ).map((section, sectionIndex) => (
             <div key={section.key} className="student-sidebar-section">
               {sectionIndex > 0 && (
                 <div className="student-sidebar-divider" aria-hidden="true" />

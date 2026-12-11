@@ -164,6 +164,7 @@ const AllowEntry = () => {
                     <button onClick={() => navigate("/security/visitor-scanner")}>🪪 Visitor Scanner</button>
                     <button onClick={() => navigate("/security/visitors-inside")}>👥 Visitors Inside</button>
                     <button onClick={() => navigate("/security/visitor-history")}>📋 Visitor History</button>
+                    <button onClick={() => navigate("/security/hostel-checkout")}>📤 Final Hostel Checkout</button>
                     <button onClick={() => navigate("/security/profile")}>👤 Profile</button>
                 </nav>
                 <div className="security-entry-bottom">

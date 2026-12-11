@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   getStoredStudent,
   getStudentInitials,
+  isStudentPortalRestrictedLocal,
   resolveStudentPhotoUrl
 } from "./studentPortalUtils";
 import "./StudentMobileHeader.css";
@@ -62,7 +63,13 @@ const StudentMobileHeader = ({
         <button
           type="button"
           className="student-mobile-brand"
-          onClick={() => navigate("/student/dashboard")}
+          onClick={() =>
+            navigate(
+              isStudentPortalRestrictedLocal()
+                ? "/student/hostel-cancellation"
+                : "/student/dashboard"
+            )
+          }
           aria-label="Go to student dashboard"
         >
           <span className="student-mobile-brand-icon" aria-hidden="true">
@@ -88,7 +95,13 @@ const StudentMobileHeader = ({
         <button
           type="button"
           className="student-mobile-avatar-btn"
-          onClick={() => navigate("/student/profile")}
+          onClick={() =>
+            navigate(
+              isStudentPortalRestrictedLocal()
+                ? "/student/hostel-cancellation"
+                : "/student/profile"
+            )
+          }
           aria-label="Open student profile"
         >
           {photoUrl ? (

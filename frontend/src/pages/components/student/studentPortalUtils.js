@@ -21,6 +21,37 @@ export const clearStudentSession = () => {
   sessionStorage.removeItem("student");
 };
 
+export const isStudentPortalRestrictedLocal = () => {
+  const s = getStoredStudent();
+  return Boolean(s?.portal_restricted);
+};
+
+export const syncStudentPortalFlags = (patch = {}) => {
+  try {
+    const existing = getStoredStudent() || {};
+    const merged = { ...existing, ...patch };
+    localStorage.setItem("student", JSON.stringify(merged));
+    window.dispatchEvent(new Event("student-portal-state-updated"));
+  } catch {
+    // ignore storage failures
+  }
+};
+
+export const triggerStudentDeactivatedLogout = (navigate, customMessage = "") => {
+  const msg =
+    customMessage ||
+    "Your hostel admission has been successfully cancelled. Your student hostel portal account is no longer active.";
+  try {
+    sessionStorage.setItem("studentDeactivationMessage", msg);
+  } catch {
+    // ignore
+  }
+  clearStudentSession();
+  if (typeof navigate === "function") {
+    navigate("/student/login", { replace: true });
+  }
+};
+
 export const getStudentInitials = (name) => {
   if (!name) return "ST";
   const parts = String(name).trim().split(/\s+/).filter(Boolean);

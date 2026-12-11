@@ -140,6 +140,9 @@ function RectorCricketBookings() {
           <button onClick={() => navigate("/rector/parent-visitor")}>
             👥 Parent / Visitor
           </button>
+          <button onClick={() => navigate("/rector/hostel-cancellation")}>
+            📤 Hostel Cancellation
+          </button>
           <button onClick={() => navigate("/rector/leaves")}>
             📋 Leave Requests
           </button>

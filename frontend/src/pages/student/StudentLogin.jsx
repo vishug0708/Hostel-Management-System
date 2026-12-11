@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./StudentLogin.css";
 
@@ -14,7 +14,15 @@ const StudentLogin = () => {
 
     const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(() => {
+        try {
+            const msg = sessionStorage.getItem("studentDeactivationMessage") || "";
+            if (msg) sessionStorage.removeItem("studentDeactivationMessage");
+            return msg;
+        } catch {
+            return "";
+        }
+    });
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -78,9 +86,14 @@ const StudentLogin = () => {
                 );
             }
 
-            navigate("/student/dashboard", {
-                replace: true
-            });
+            navigate(
+                data.student?.portal_restricted
+                    ? "/student/hostel-cancellation"
+                    : "/student/dashboard",
+                {
+                    replace: true
+                }
+            );
         } catch (err) {
             console.error("Student Login Error:", err);
 
