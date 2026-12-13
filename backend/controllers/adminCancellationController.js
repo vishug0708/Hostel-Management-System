@@ -15,6 +15,9 @@ const {
     generateCheckoutQrBundle,
     toMoney,
     buildFinancialComputation,
+    isFiveItemInspectionComplete,
+    formatInspectionPayload,
+    fetchCancellationInspection,
     buildCancellationTimeline
 } = require("../utils/cancellationHelpers");
 
@@ -108,17 +111,8 @@ const getAdminCancellationById = async (req, res) => {
             return res.status(404).json({ success: false, message: "Cancellation request not found." });
         }
 
-        const [[inspRows], [finRows], [chkRows], [refundRows], [logRows]] = await Promise.all([
-            db.query(
-                `SELECT *,
-                        ${HC_UTC_SQL("actual_inspection_at", "actual_inspection_at")},
-                        ${HC_UTC_SQL("key_submission_at", "key_submission_at")},
-                        ${HC_UTC_SQL("inspection_completed_at", "inspection_completed_at")}
-                 FROM hostel_cancellation_inspections
-                 WHERE cancellation_id = ?
-                 LIMIT 1`,
-                [id]
-            ),
+        const [insp, [finRows], [chkRows], [refundRows], [logRows]] = await Promise.all([
+            fetchCancellationInspection(db, id),
             db.query(
                 `SELECT *, ${HC_UTC_SQL("verified_at", "verified_at")}
                  FROM hostel_cancellation_financials
@@ -158,10 +152,8 @@ const getAdminCancellationById = async (req, res) => {
             )
         ]);
 
-        const insp = inspRows[0] || null;
         const savedFinancial = finRows[0] || null;
         const computation = await buildFinancialComputation(db, reqRow.student_id, {
-            recommendedDamageCharges: Number(insp?.recommended_damage_charges || 0),
             savedFinancial: savedFinancial || null,
             existingRefundRows: refundRows
         });
@@ -172,25 +164,7 @@ const getAdminCancellationById = async (req, res) => {
                 ...reqRow,
                 student_identifier: `STU-${String(reqRow.student_id).padStart(4, "0")}`,
                 masked_parent_email: maskEmail(reqRow.parent_email),
-                inspection: insp
-                    ? {
-                          room_inspected: Boolean(insp.room_inspected),
-                          bed_mattress_inspected: Boolean(insp.bed_mattress_inspected),
-                          furniture_inspected: Boolean(insp.furniture_inspected),
-                          electrical_inspected: Boolean(insp.electrical_inspected),
-                          hostel_property_inspected: Boolean(insp.hostel_property_inspected),
-                          belongings_removed: Boolean(insp.belongings_removed),
-                          room_condition_verified: Boolean(insp.room_condition_verified),
-                          inspection_remarks: insp.inspection_remarks || "",
-                          damage_details: insp.damage_details || "",
-                          recommended_damage_charges: Number(insp.recommended_damage_charges || 0),
-                          actual_inspection_at: insp.actual_inspection_at,
-                          key_returned: insp.key_returned === null ? null : Boolean(insp.key_returned),
-                          key_submission_at: insp.key_submission_at,
-                          key_remarks: insp.key_remarks || "",
-                          inspection_completed_at: insp.inspection_completed_at
-                      }
-                    : null,
+                inspection: formatInspectionPayload(insp),
                 financial: {
                     ...computation,
                     clearance_status: savedFinancial?.clearance_status || reqRow.financial_clearance_status,
@@ -223,9 +197,8 @@ const verifyAdminFinancialClearance = async (req, res) => {
         await connection.beginTransaction();
 
         const [reqRows] = await connection.query(
-            `SELECT hc.*, insp.recommended_damage_charges
+            `SELECT hc.*
              FROM hostel_cancellation_requests hc
-             LEFT JOIN hostel_cancellation_inspections insp ON insp.cancellation_id = hc.id
              WHERE hc.id = ?
              LIMIT 1
              FOR UPDATE`,
@@ -260,9 +233,15 @@ const verifyAdminFinancialClearance = async (req, res) => {
             });
         }
 
+        const [existingFinRows] = await connection.query(
+            `SELECT * FROM hostel_cancellation_financials WHERE cancellation_id = ? LIMIT 1 FOR UPDATE`,
+            [id]
+        );
+        const existingFinancial = existingFinRows[0] || null;
+
         // Compute real server-side financials directly from MySQL invoices & captured Razorpay payments
         const liveFin = await buildFinancialComputation(connection, reqRow.student_id, {
-            recommendedDamageCharges: Number(reqRow.recommended_damage_charges || 0)
+            savedFinancial: existingFinancial
         });
 
         const refundEligiblePayments =
@@ -280,9 +259,11 @@ const verifyAdminFinancialClearance = async (req, res) => {
         const damageCharges =
             req.body?.damage_charges !== undefined
                 ? toMoney(req.body.damage_charges)
-                : Number(reqRow.recommended_damage_charges || 0);
+                : toMoney(existingFinancial?.damage_charges || 0);
         const otherDeductions =
-            req.body?.other_deductions !== undefined ? toMoney(req.body.other_deductions) : 0;
+            req.body?.other_deductions !== undefined
+                ? toMoney(req.body.other_deductions)
+                : toMoney(existingFinancial?.other_deductions || 0);
 
         const duesWaived = Boolean(req.body?.dues_waived);
         const adjustmentRemarks = sanitizeText(req.body?.adjustment_remarks, 500);
@@ -526,11 +507,17 @@ const approveAdminFinalCheckout = async (req, res) => {
             await connection.rollback();
             return res.status(400).json({ success: false, message: "This cancellation request is already closed." });
         }
-        if (reqRow.rector_approval_status !== "Approved" || reqRow.room_inspection_status !== "Completed" || reqRow.key_submission_status !== "Submitted") {
+        const insp = await fetchCancellationInspection(connection, id, { forUpdate: true });
+
+        if (
+            reqRow.rector_approval_status !== "Approved" ||
+            reqRow.room_inspection_status !== "Completed" ||
+            !isFiveItemInspectionComplete(insp)
+        ) {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "Rector approval, room inspection, and key submission must be completed first."
+                message: "Rector approval and all 5 room inspection items (including room key submission) must be completed first."
             });
         }
         if (reqRow.financial_clearance_status !== "Verified") {

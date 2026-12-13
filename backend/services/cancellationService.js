@@ -6,6 +6,8 @@ const {
     HC_UTC_SQL,
     HC_DATE_SQL,
     buildFinancialComputation,
+    isFiveItemInspectionComplete,
+    fetchCancellationInspection,
     toMoney
 } = require("../utils/cancellationHelpers");
 
@@ -283,6 +285,8 @@ const finalizeHostelCancellation = async (cancellationId) => {
             return { success: true, alreadyCompleted: true };
         }
 
+        const insp = await fetchCancellationInspection(connection, cancellationId, { forUpdate: true });
+
         const isRefundDone =
             reqRow.refund_status === "Successful" || reqRow.refund_status === "Not Required";
 
@@ -290,7 +294,7 @@ const finalizeHostelCancellation = async (cancellationId) => {
             Number(reqRow.parent_verified) === 1 &&
             reqRow.rector_approval_status === "Approved" &&
             reqRow.room_inspection_status === "Completed" &&
-            reqRow.key_submission_status === "Submitted" &&
+            isFiveItemInspectionComplete(insp) &&
             reqRow.admin_approval_status === "Approved" &&
             reqRow.financial_clearance_status === "Verified" &&
             reqRow.security_checkout_status === "Completed" &&

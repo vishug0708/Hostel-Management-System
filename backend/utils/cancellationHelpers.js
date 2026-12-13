@@ -433,8 +433,189 @@ const buildFinancialComputation = async (
     };
 };
 
+const isFiveItemInspectionComplete = (insp) => {
+    if (!insp) return false;
+    return (
+        Boolean(insp.electrical_inspected) &&
+        Boolean(insp.bed_mattress_inspected) &&
+        Boolean(insp.hostel_property_inspected) &&
+        Boolean(insp.furniture_inspected) &&
+        Boolean(insp.room_key_submitted)
+    );
+};
+
+const formatInspectionPayload = (insp) => {
+    if (!insp) return null;
+    const allFive = isFiveItemInspectionComplete(insp);
+    return {
+        id: insp.id || null,
+        cancellation_id: insp.cancellation_id || null,
+        rector_id: insp.rector_id || null,
+        electrical_inspected: Boolean(insp.electrical_inspected),
+        bed_mattress_inspected: Boolean(insp.bed_mattress_inspected),
+        hostel_property_inspected: Boolean(insp.hostel_property_inspected),
+        furniture_inspected: Boolean(insp.furniture_inspected),
+        room_key_submitted: Boolean(insp.room_key_submitted),
+        inspection_remarks: insp.inspection_remarks || "",
+        inspection_status: insp.inspection_status || (allFive ? "Completed" : "Pending"),
+        inspection_completed_at: insp.inspection_completed_at || null,
+        inspected_by_name: insp.inspected_by_name || null,
+        created_at: insp.created_at || null,
+        updated_at: insp.updated_at || null
+    };
+};
+
+const fetchCancellationInspection = async (executor, cancellationId, { forUpdate = false } = {}) => {
+    const lockSql = forUpdate ? " FOR UPDATE" : "";
+    const joinSelect = forUpdate ? "NULL AS inspected_by_name" : "rec.name AS inspected_by_name";
+    const joinClause = forUpdate ? "" : " LEFT JOIN rectors rec ON rec.id = insp.rector_id";
+
+    try {
+        const [rows] = await executor.query(
+            `SELECT insp.id,
+                    insp.cancellation_id,
+                    insp.rector_id,
+                    insp.electrical_inspected,
+                    insp.bed_mattress_inspected,
+                    insp.hostel_property_inspected,
+                    insp.furniture_inspected,
+                    insp.room_key_submitted,
+                    insp.inspection_remarks,
+                    insp.inspection_status,
+                    ${HC_UTC_SQL("insp.inspection_completed_at", "inspection_completed_at")},
+                    ${HC_UTC_SQL("insp.created_at", "created_at")},
+                    ${HC_UTC_SQL("insp.updated_at", "updated_at")},
+                    ${joinSelect}
+             FROM hostel_cancellation_inspections insp${joinClause}
+             WHERE insp.cancellation_id = ?
+             LIMIT 1${lockSql}`,
+            [cancellationId]
+        );
+        return rows[0] || null;
+    } catch (err) {
+        if (err.code !== "ER_BAD_FIELD_ERROR") throw err;
+        // Fallback when running against pre-migration schema before DROP COLUMN SQL is executed
+        const [rows] = await executor.query(
+            `SELECT insp.id,
+                    insp.cancellation_id,
+                    insp.rector_id,
+                    insp.electrical_inspected,
+                    insp.bed_mattress_inspected,
+                    insp.hostel_property_inspected,
+                    insp.furniture_inspected,
+                    COALESCE(insp.key_returned, 0) AS room_key_submitted,
+                    insp.inspection_remarks,
+                    CASE
+                        WHEN insp.electrical_inspected = 1
+                         AND insp.bed_mattress_inspected = 1
+                         AND insp.hostel_property_inspected = 1
+                         AND insp.furniture_inspected = 1
+                         AND COALESCE(insp.key_returned, 0) = 1
+                        THEN 'Completed'
+                        ELSE 'Pending'
+                    END AS inspection_status,
+                    ${HC_UTC_SQL("insp.inspection_completed_at", "inspection_completed_at")},
+                    ${HC_UTC_SQL("insp.created_at", "created_at")},
+                    ${HC_UTC_SQL("insp.updated_at", "updated_at")},
+                    ${joinSelect}
+             FROM hostel_cancellation_inspections insp${joinClause}
+             WHERE insp.cancellation_id = ?
+             LIMIT 1${lockSql}`,
+            [cancellationId]
+        );
+        return rows[0] || null;
+    }
+};
+
+const upsertCancellationInspection = async (
+    executor,
+    {
+        cancellationId,
+        rectorId,
+        electricalInspected,
+        bedMattressInspected,
+        hostelPropertyInspected,
+        furnitureInspected,
+        roomKeySubmitted,
+        inspectionRemarks,
+        allChecked
+    }
+) => {
+    const inspectionStatus = allChecked ? "Completed" : "Pending";
+    const completedAtExpr = allChecked ? "UTC_TIMESTAMP()" : "NULL";
+    const baseParams = [
+        cancellationId,
+        rectorId,
+        electricalInspected ? 1 : 0,
+        bedMattressInspected ? 1 : 0,
+        hostelPropertyInspected ? 1 : 0,
+        furnitureInspected ? 1 : 0,
+        roomKeySubmitted ? 1 : 0,
+        inspectionRemarks || null
+    ];
+
+    try {
+        await executor.query(
+            `INSERT INTO hostel_cancellation_inspections (
+                cancellation_id,
+                rector_id,
+                electrical_inspected,
+                bed_mattress_inspected,
+                hostel_property_inspected,
+                furniture_inspected,
+                room_key_submitted,
+                inspection_remarks,
+                inspection_status,
+                inspection_completed_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${completedAtExpr})
+             ON DUPLICATE KEY UPDATE
+                rector_id = VALUES(rector_id),
+                electrical_inspected = VALUES(electrical_inspected),
+                bed_mattress_inspected = VALUES(bed_mattress_inspected),
+                hostel_property_inspected = VALUES(hostel_property_inspected),
+                furniture_inspected = VALUES(furniture_inspected),
+                room_key_submitted = VALUES(room_key_submitted),
+                inspection_remarks = VALUES(inspection_remarks),
+                inspection_status = VALUES(inspection_status),
+                inspection_completed_at = VALUES(inspection_completed_at)`,
+            [...baseParams, inspectionStatus]
+        );
+    } catch (err) {
+        if (err.code !== "ER_BAD_FIELD_ERROR") throw err;
+        // Fallback when running against pre-migration schema before DROP COLUMN SQL is executed
+        await executor.query(
+            `INSERT INTO hostel_cancellation_inspections (
+                cancellation_id,
+                rector_id,
+                electrical_inspected,
+                bed_mattress_inspected,
+                hostel_property_inspected,
+                furniture_inspected,
+                key_returned,
+                inspection_remarks,
+                inspection_completed_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${completedAtExpr})
+             ON DUPLICATE KEY UPDATE
+                rector_id = VALUES(rector_id),
+                electrical_inspected = VALUES(electrical_inspected),
+                bed_mattress_inspected = VALUES(bed_mattress_inspected),
+                hostel_property_inspected = VALUES(hostel_property_inspected),
+                furniture_inspected = VALUES(furniture_inspected),
+                key_returned = VALUES(key_returned),
+                inspection_remarks = VALUES(inspection_remarks),
+                inspection_completed_at = VALUES(inspection_completed_at)`,
+            baseParams
+        );
+    }
+};
+
 const buildCancellationTimeline = (reqRow, inspectionRow, financialRow, checkoutRow, refundRows = []) => {
     const isRejected = reqRow.final_cancellation_status === "Rejected";
+    const keySubmitted = Boolean(inspectionRow?.room_key_submitted) || reqRow.key_submission_status === "Submitted";
+    const inspectionCompleted =
+        reqRow.room_inspection_status === "Completed" ||
+        inspectionRow?.inspection_status === "Completed" ||
+        isFiveItemInspectionComplete(inspectionRow);
 
     const stages = [
         {
@@ -448,22 +629,24 @@ const buildCancellationTimeline = (reqRow, inspectionRow, financialRow, checkout
         },
         {
             key: "rector",
-            label: "Rector Verification, Inspection & Key Submission",
+            label: "Rector Verification, Room Inspection & Key Submission",
             status:
                 reqRow.rector_approval_status === "Approved"
                     ? "completed"
                     : reqRow.rector_approval_status === "Rejected"
                     ? "rejected"
-                    : reqRow.room_inspection_status === "Completed" || reqRow.key_submission_status === "Submitted"
-                    ? "active"
                     : "active",
             timestamp: reqRow.rector_action_at || inspectionRow?.inspection_completed_at || null,
             detail:
                 reqRow.rector_approval_status === "Approved"
-                    ? "Room inspected, key returned & forwarded to Admin"
+                    ? "5-point room inspection & key submission cleared and forwarded to Admin"
                     : reqRow.rector_approval_status === "Rejected"
                     ? reqRow.rejection_reason || "Rejected by Rector"
-                    : "Pending Rector verification, room inspection and key submission"
+                    : inspectionCompleted
+                    ? "5-point room inspection & key submission completed — awaiting Rector approval"
+                    : keySubmitted
+                    ? "Room key recorded — complete remaining room inspection checklist items"
+                    : "Pending Rector verification, 5-point room inspection, and key submission"
         },
         {
             key: "admin",
@@ -570,5 +753,9 @@ module.exports = {
     formatIstDateTime,
     toMoney,
     buildFinancialComputation,
+    isFiveItemInspectionComplete,
+    formatInspectionPayload,
+    fetchCancellationInspection,
+    upsertCancellationInspection,
     buildCancellationTimeline
 };

@@ -9,7 +9,10 @@ const {
     doesHostelMatch,
     sanitizeText,
     maskEmail,
-    toMoney,
+    isFiveItemInspectionComplete,
+    formatInspectionPayload,
+    fetchCancellationInspection,
+    upsertCancellationInspection,
     buildCancellationTimeline
 } = require("../utils/cancellationHelpers");
 
@@ -106,16 +109,8 @@ const getRectorCancellationById = async (req, res) => {
             });
         }
 
-        const [[inspRows], [finRows], [chkRows], [refundRows], [logRows]] = await Promise.all([
-            db.query(
-                `SELECT *,
-                        ${HC_UTC_SQL("actual_inspection_at", "actual_inspection_at")},
-                        ${HC_UTC_SQL("inspection_completed_at", "inspection_completed_at")}
-                 FROM hostel_cancellation_inspections
-                 WHERE cancellation_id = ?
-                 LIMIT 1`,
-                [id]
-            ),
+        const [insp, [finRows], [chkRows], [refundRows], [logRows]] = await Promise.all([
+            fetchCancellationInspection(db, id),
             db.query(`SELECT * FROM hostel_cancellation_financials WHERE cancellation_id = ? LIMIT 1`, [id]),
             db.query(
                 `SELECT qr_status, ${HC_UTC_SQL("actual_checkout_at", "actual_checkout_at")}
@@ -133,25 +128,13 @@ const getRectorCancellationById = async (req, res) => {
             )
         ]);
 
-        const insp = inspRows[0] || null;
         return res.json({
             success: true,
             request: {
                 ...reqRow,
                 student_identifier: `STU-${String(reqRow.student_id).padStart(4, "0")}`,
                 masked_parent_email: maskEmail(reqRow.parent_email),
-                inspection: insp
-                    ? {
-                          electrical_inspected: Boolean(insp.electrical_inspected),
-                          bed_mattress_inspected: Boolean(insp.bed_mattress_inspected),
-                          hostel_property_inspected: Boolean(insp.hostel_property_inspected),
-                          furniture_inspected: Boolean(insp.furniture_inspected),
-                          room_key_submitted: Boolean(insp.room_key_submitted),
-                          inspection_remarks: insp.inspection_remarks || "",
-                          actual_inspection_at: insp.actual_inspection_at,
-                          inspection_completed_at: insp.inspection_completed_at
-                      }
-                    : null,
+                inspection: formatInspectionPayload(insp),
                 timeline: buildCancellationTimeline(reqRow, insp, finRows[0] || null, chkRows[0] || null, refundRows),
                 activity_logs: logRows
             }
@@ -163,30 +146,61 @@ const getRectorCancellationById = async (req, res) => {
 };
 
 // POST /api/rector/hostel-cancellation/:id/inspection
-// Unified endpoint: saves all 5 checklist items + room key submission
+// Unified 5-item room inspection + room key submission endpoint
 const saveRectorRoomInspection = async (req, res) => {
+    const connection = await db.getConnection();
     try {
         const id = Number(req.params.id || 0);
-        const reqRow = await loadCancellationForRector(id);
-        if (!reqRow) {
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: "Valid cancellation ID is required." });
+        }
+
+        await connection.beginTransaction();
+
+        const [rows] = await connection.query(
+            `SELECT *
+             FROM hostel_cancellation_requests
+             WHERE id = ?
+             LIMIT 1
+             FOR UPDATE`,
+            [id]
+        );
+
+        if (rows.length === 0) {
+            await connection.rollback();
             return res.status(404).json({ success: false, message: "Cancellation request not found." });
         }
+
+        const reqRow = rows[0];
         if (!doesHostelMatch(req.rector?.hostel, reqRow.hostel_name)) {
+            await connection.rollback();
             return res.status(403).json({ success: false, message: "Unauthorized hostel assignment." });
         }
-        if (reqRow.rector_approval_status !== "Pending") {
+        if (reqRow.rector_approval_status !== "Pending" || reqRow.final_cancellation_status !== "In Progress") {
+            await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "Inspection cannot be edited after Rector final decision."
+                message: "Inspection cannot be modified after Rector final decision."
+            });
+        }
+        if (Number(reqRow.parent_verified) !== 1 || reqRow.parent_verification_status !== "Verified") {
+            await connection.rollback();
+            return res.status(400).json({
+                success: false,
+                message: "Parent OTP verification must be completed before recording inspection."
             });
         }
 
-        // 5 checklist items only
-        const electricalInspected = Boolean(req.body?.electrical_inspected);
-        const bedMattressInspected = Boolean(req.body?.bed_mattress_inspected);
-        const hostelPropertyInspected = Boolean(req.body?.hostel_property_inspected);
-        const furnitureInspected = Boolean(req.body?.furniture_inspected);
-        const roomKeySubmitted = Boolean(req.body?.room_key_submitted);
+        const payloadSource =
+            req.body?.checklist && typeof req.body.checklist === "object"
+                ? req.body.checklist
+                : req.body || {};
+
+        const electricalInspected = Boolean(payloadSource.electrical_inspected);
+        const bedMattressInspected = Boolean(payloadSource.bed_mattress_inspected);
+        const hostelPropertyInspected = Boolean(payloadSource.hostel_property_inspected);
+        const furnitureInspected = Boolean(payloadSource.furniture_inspected);
+        const roomKeySubmitted = Boolean(payloadSource.room_key_submitted);
 
         const allChecked =
             electricalInspected &&
@@ -196,98 +210,61 @@ const saveRectorRoomInspection = async (req, res) => {
             roomKeySubmitted;
 
         const inspectionRemarks = sanitizeText(req.body?.inspection_remarks, 1000);
+        const inspectionStatus = allChecked ? "Completed" : "Pending";
 
-        const actualInspectionAt = req.body?.actual_inspection_at
-            ? new Date(req.body.actual_inspection_at)
-            : new Date();
-        if (Number.isNaN(actualInspectionAt.getTime())) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid actual inspection date and time."
-            });
-        }
+        await upsertCancellationInspection(connection, {
+            cancellationId: id,
+            rectorId: req.rector.id,
+            electricalInspected,
+            bedMattressInspected,
+            hostelPropertyInspected,
+            furnitureInspected,
+            roomKeySubmitted,
+            inspectionRemarks,
+            allChecked
+        });
 
-        await db.query(
-            `INSERT INTO hostel_cancellation_inspections (
-                cancellation_id,
-                rector_id,
-                electrical_inspected,
-                bed_mattress_inspected,
-                hostel_property_inspected,
-                furniture_inspected,
-                room_key_submitted,
-                inspection_remarks,
-                actual_inspection_at,
-                inspection_completed_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE
-                rector_id = VALUES(rector_id),
-                electrical_inspected = VALUES(electrical_inspected),
-                bed_mattress_inspected = VALUES(bed_mattress_inspected),
-                hostel_property_inspected = VALUES(hostel_property_inspected),
-                furniture_inspected = VALUES(furniture_inspected),
-                room_key_submitted = VALUES(room_key_submitted),
-                inspection_remarks = VALUES(inspection_remarks),
-                actual_inspection_at = VALUES(actual_inspection_at),
-                inspection_completed_at = VALUES(inspection_completed_at)`,
-            [
-                id,
-                req.rector.id,
-                electricalInspected ? 1 : 0,
-                bedMattressInspected ? 1 : 0,
-                hostelPropertyInspected ? 1 : 0,
-                furnitureInspected ? 1 : 0,
-                roomKeySubmitted ? 1 : 0,
-                inspectionRemarks || null,
-                actualInspectionAt,
-                allChecked ? new Date() : null
-            ]
-        );
-
-        // Update both room_inspection_status and key_submission_status from the single source of truth
-        await db.query(
+        await connection.query(
             `UPDATE hostel_cancellation_requests
              SET room_inspection_status = ?,
                  key_submission_status = ?
              WHERE id = ?`,
-            [allChecked ? "Completed" : "Pending", roomKeySubmitted ? "Submitted" : "Pending", id]
+            [inspectionStatus, roomKeySubmitted ? "Submitted" : "Pending", id]
         );
 
         if (allChecked) {
-            await recordCancellationActivity(db, {
+            await recordCancellationActivity(connection, {
                 cancellationId: id,
                 actorRole: "rector",
                 actorId: req.rector.id,
                 actorName: req.rector.name,
                 eventKey: "room_inspection_completed",
-                title: "Room Inspection Completed",
-                description: `All 5 room inspection items verified. Room key submitted: ${roomKeySubmitted ? "Yes" : "No"}.`,
+                title: "Room Inspection & Key Submission Completed",
+                description: `All 5 room inspection checklist items including room key submission verified by ${req.rector.name}.`,
                 statusBadge: "Completed"
-            });
-        } else if (roomKeySubmitted) {
-            await recordCancellationActivity(db, {
-                cancellationId: id,
-                actorRole: "rector",
-                actorId: req.rector.id,
-                actorName: req.rector.name,
-                eventKey: "room_key_submitted",
-                title: "Room Key Submitted",
-                description: `Room key verified as returned by student.`,
-                statusBadge: "Submitted"
             });
         }
 
+        await connection.commit();
+
+        const updatedInspection = await fetchCancellationInspection(db, id);
+
         return res.json({
             success: true,
-            room_inspection_status: allChecked ? "Completed" : "Pending",
+            room_inspection_status: inspectionStatus,
+            inspection_status: inspectionStatus,
             key_submission_status: roomKeySubmitted ? "Submitted" : "Pending",
+            inspection: formatInspectionPayload(updatedInspection),
             message: allChecked
-                ? "Room inspection and key submission saved and marked Completed."
-                : "Inspection draft saved. Complete all 5 checklist items to mark Room Inspection Completed."
+                ? "Room inspection completed and saved. You may now approve and forward to Admin."
+                : "Room inspection saved as Pending. Check all 5 items and save to enable approval."
         });
     } catch (err) {
+        await connection.rollback().catch(() => {});
         console.error("Save Rector Inspection Error:", err);
         return res.status(500).json({ success: false, message: "Failed to save room inspection." });
+    } finally {
+        connection.release();
     }
 };
 
@@ -296,15 +273,18 @@ const approveRectorCancellation = async (req, res) => {
     const connection = await db.getConnection();
     try {
         const id = Number(req.params.id || 0);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: "Valid cancellation ID is required." });
+        }
+
         const rectorRemarks = sanitizeText(req.body?.rector_remarks, 500);
 
         await connection.beginTransaction();
 
         const [rows] = await connection.query(
-            `SELECT hc.*, insp.room_key_submitted
-             FROM hostel_cancellation_requests hc
-             LEFT JOIN hostel_cancellation_inspections insp ON insp.cancellation_id = hc.id
-             WHERE hc.id = ?
+            `SELECT *
+             FROM hostel_cancellation_requests
+             WHERE id = ?
              LIMIT 1
              FOR UPDATE`,
             [id]
@@ -321,29 +301,41 @@ const approveRectorCancellation = async (req, res) => {
             return res.status(403).json({ success: false, message: "Unauthorized hostel assignment." });
         }
 
+        if (reqRow.rector_approval_status === "Approved") {
+            await connection.rollback();
+            return res.status(409).json({
+                success: false,
+                message: "This cancellation request has already been approved by the Rector."
+            });
+        }
+
         if (reqRow.rector_approval_status !== "Pending" || reqRow.final_cancellation_status !== "In Progress") {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "This cancellation request has already been processed by the Rector."
+                message: "Only pending Rector cancellation requests can be approved."
             });
         }
 
-        // Approval requires all 5 inspection items completed
-        if (reqRow.room_inspection_status !== "Completed") {
+        if (Number(reqRow.parent_verified) !== 1 || reqRow.parent_verification_status !== "Verified") {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "Complete all 5 Room Inspection checklist items before approving and forwarding to Admin."
+                message: "Parent OTP verification must be completed before Rector approval."
             });
         }
 
-        // Room key must be submitted (part of the 5 items)
-        if (!reqRow.room_key_submitted) {
+        const insp = await fetchCancellationInspection(connection, id, { forUpdate: true });
+        if (
+            !insp ||
+            !isFiveItemInspectionComplete(insp) ||
+            insp.inspection_status !== "Completed" ||
+            reqRow.room_inspection_status !== "Completed"
+        ) {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "Room key must be submitted (part of the 5-point inspection) before approving."
+                message: "All 5 room inspection items (including room key submission) must be completed and saved before approving."
             });
         }
 
@@ -351,11 +343,19 @@ const approveRectorCancellation = async (req, res) => {
             `UPDATE hostel_cancellation_requests
              SET rector_approval_status = 'Approved',
                  overall_status = 'Pending Admin Approval',
+                 key_submission_status = 'Submitted',
                  rector_id = ?,
                  rector_action_at = UTC_TIMESTAMP(),
                  rector_remarks = ?
              WHERE id = ?`,
             [req.rector.id, rectorRemarks || null, id]
+        );
+
+        await connection.query(
+            `UPDATE students
+             SET admission_status = 'Pending Cancellation'
+             WHERE id = ? AND admission_status != 'Cancelled'`,
+            [reqRow.student_id]
         );
 
         await recordCancellationActivity(connection, {
@@ -365,7 +365,7 @@ const approveRectorCancellation = async (req, res) => {
             actorName: req.rector.name,
             eventKey: "rector_approved",
             title: "Rector Approved & Forwarded to Admin",
-            description: `Room inspection (5 items) and key submission cleared by ${req.rector.name}. Awaiting Admin financial clearance.`,
+            description: `5-point room inspection and key submission cleared by ${req.rector.name}. Forwarded to Admin for financial verification.`,
             statusBadge: "Pending Admin Approval"
         });
 
@@ -382,7 +382,7 @@ const approveRectorCancellation = async (req, res) => {
             message: `Cancellation request ${reqRow.cancellation_code} approved and forwarded to Admin.`
         });
     } catch (err) {
-        await connection.rollback();
+        await connection.rollback().catch(() => {});
         console.error("Approve Rector Cancellation Error:", err);
         return res.status(500).json({ success: false, message: "Failed to approve cancellation request." });
     } finally {
@@ -395,11 +395,18 @@ const rejectRectorCancellation = async (req, res) => {
     const connection = await db.getConnection();
     try {
         const id = Number(req.params.id || 0);
-        const rejectionReason = sanitizeText(req.body?.rejection_reason, 500);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: "Valid cancellation ID is required." });
+        }
+
+        const rejectionReason = sanitizeText(
+            req.body?.rejection_reason ?? req.body?.rector_remarks,
+            500
+        );
         if (!rejectionReason || rejectionReason.length < 5) {
             return res.status(400).json({
                 success: false,
-                message: "Rejection reason is mandatory (at least 5 characters)."
+                message: "Rejection remarks are mandatory (at least 5 characters)."
             });
         }
 
@@ -434,12 +441,13 @@ const rejectRectorCancellation = async (req, res) => {
                  final_cancellation_status = 'Rejected',
                  rector_id = ?,
                  rector_action_at = UTC_TIMESTAMP(),
+                 rector_remarks = ?,
                  rejection_reason = ?,
                  rejected_by_role = 'rector',
                  rejected_by_id = ?,
                  rejected_at = UTC_TIMESTAMP()
              WHERE id = ?`,
-            [req.rector.id, rejectionReason, req.rector.id, id]
+            [req.rector.id, rejectionReason, rejectionReason, req.rector.id, id]
         );
 
         await connection.query(
@@ -474,7 +482,7 @@ const rejectRectorCancellation = async (req, res) => {
             message: `Cancellation request ${reqRow.cancellation_code} rejected.`
         });
     } catch (err) {
-        await connection.rollback();
+        await connection.rollback().catch(() => {});
         console.error("Reject Rector Cancellation Error:", err);
         return res.status(500).json({ success: false, message: "Failed to reject cancellation request." });
     } finally {

@@ -20,6 +20,8 @@ const {
     hashVerificationToken,
     decryptQrToken,
     buildFinancialComputation,
+    formatInspectionPayload,
+    fetchCancellationInspection,
     buildCancellationTimeline
 } = require("../utils/cancellationHelpers");
 
@@ -129,17 +131,8 @@ const fetchStudentProfileAndRoom = async (executor, studentId) => {
 };
 
 const hydrateRequestForStudent = async (executor, reqRow) => {
-    const [[inspRows], [finRows], [chkRows], [refundRows], [logRows]] = await Promise.all([
-        executor.query(
-            `SELECT *,
-                    ${HC_UTC_SQL("actual_inspection_at", "actual_inspection_at")},
-                    ${HC_UTC_SQL("key_submission_at", "key_submission_at")},
-                    ${HC_UTC_SQL("inspection_completed_at", "inspection_completed_at")}
-             FROM hostel_cancellation_inspections
-             WHERE cancellation_id = ?
-             LIMIT 1`,
-            [reqRow.id]
-        ),
+    const [inspection, [finRows], [chkRows], [refundRows], [logRows]] = await Promise.all([
+        fetchCancellationInspection(executor, reqRow.id),
         executor.query(
             `SELECT *,
                     ${HC_UTC_SQL("verified_at", "verified_at")}
@@ -178,7 +171,6 @@ const hydrateRequestForStudent = async (executor, reqRow) => {
         )
     ]);
 
-    const inspection = inspRows[0] || null;
     const financial = finRows[0] || null;
     const checkout = chkRows[0] || null;
 
@@ -207,26 +199,7 @@ const hydrateRequestForStudent = async (executor, reqRow) => {
 
     return {
         ...reqRow,
-        inspection: inspection
-            ? {
-                  room_inspected: Boolean(inspection.room_inspected),
-                  bed_mattress_inspected: Boolean(inspection.bed_mattress_inspected),
-                  furniture_inspected: Boolean(inspection.furniture_inspected),
-                  electrical_inspected: Boolean(inspection.electrical_inspected),
-                  hostel_property_inspected: Boolean(inspection.hostel_property_inspected),
-                  belongings_removed: Boolean(inspection.belongings_removed),
-                  room_condition_verified: Boolean(inspection.room_condition_verified),
-                  inspection_remarks: inspection.inspection_remarks || "",
-                  damage_details: inspection.damage_details || "",
-                  recommended_damage_charges: Number(inspection.recommended_damage_charges || 0),
-                  actual_inspection_at: inspection.actual_inspection_at,
-                  key_returned:
-                      inspection.key_returned === null ? null : Boolean(inspection.key_returned),
-                  key_submission_at: inspection.key_submission_at,
-                  key_remarks: inspection.key_remarks || "",
-                  inspection_completed_at: inspection.inspection_completed_at
-              }
-            : null,
+        inspection: formatInspectionPayload(inspection),
         financial: financial
             ? {
                   total_hostel_fees: Number(financial.total_hostel_fees || 0),

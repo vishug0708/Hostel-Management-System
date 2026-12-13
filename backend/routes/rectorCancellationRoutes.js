@@ -4,7 +4,6 @@ const {
     getRectorCancellations,
     getRectorCancellationById,
     saveRectorRoomInspection,
-    saveRectorKeySubmission,
     approveRectorCancellation,
     rejectRectorCancellation
 } = require("../controllers/rectorCancellationController");
@@ -21,7 +20,6 @@ const rectorLimiter = createRateLimiter({
 router.get("/", requireRector, getRectorCancellations);
 router.get("/:id", requireRector, getRectorCancellationById);
 router.post("/:id/inspection", requireRector, rectorLimiter, saveRectorRoomInspection);
-router.post("/:id/key-submission", requireRector, rectorLimiter, saveRectorKeySubmission);
 router.post("/:id/approve", requireRector, rectorLimiter, approveRectorCancellation);
 router.post("/:id/reject", requireRector, rectorLimiter, rejectRectorCancellation);
 
