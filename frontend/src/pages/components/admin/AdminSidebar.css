@@ -101,21 +101,17 @@
     overflow-x: hidden;
     margin-top: 14px;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-color: #273244 transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 }
 
-.admin-sidebar-scroll::-webkit-scrollbar {
-    width: 4px;
-}
-
-.admin-sidebar-scroll::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.admin-sidebar-scroll::-webkit-scrollbar-thumb {
-    background: #273244;
-    border-radius: 999px;
+.admin-sidebar-scroll::-webkit-scrollbar,
+.admin-sidebar-scroll::-webkit-scrollbar-track,
+.admin-sidebar-scroll::-webkit-scrollbar-thumb,
+.admin-sidebar-scroll::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .admin-sidebar-nav {
