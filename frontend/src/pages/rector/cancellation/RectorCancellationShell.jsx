@@ -130,7 +130,7 @@ export default function RectorCancellationShell({ children }) {
         </button>
       </aside>
 
-      <main className="rector-ann-main">
+      <main className="rector-ann-main rc-shell-main">
         <div className="rector-ann-mobile-header">
           <div className="rector-ann-mobile-left">
             <button

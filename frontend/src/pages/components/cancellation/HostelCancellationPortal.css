@@ -667,3 +667,279 @@
     justify-content: center;
   }
 }
+
+/* ============================================================================
+   Rector Cancellation Details — Clean 3-Card Responsive Design System
+   ============================================================================ */
+.rc-shell-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.rc-shell-main,
+.rc-shell-main * {
+  box-sizing: border-box;
+}
+
+.rc-shell-main .hc-card {
+  border: 1px solid #dbe4ee;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.rc-shell-main .hc-card-header {
+  align-items: center;
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+
+.rc-shell-main .hc-card-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.rc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.rc-header-titles {
+  min-width: 0;
+}
+
+.rc-header-titles h1 {
+  margin: 4px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+/* Clean white Student Profile Top Strip (replaces dark gradient banner) */
+.rc-student-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 0 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #e2e8f0;
+  min-width: 0;
+}
+
+.rc-student-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 2px solid #99f6e4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.rc-student-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rc-student-identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.rc-student-identity h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+/* Student Details Grid: 3-col desktop, 2-col tablet, 1-col mobile */
+.rc-student-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 20px;
+}
+
+.rc-span-2-desktop {
+  grid-column: span 2;
+}
+
+/* Room Inspection Checklist: 2-col desktop & tablet, 1-col mobile */
+.rc-checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.rc-checklist-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid #dbe4ee;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+  min-width: 0;
+}
+
+.rc-checklist-item:hover:not(.is-disabled) {
+  border-color: #0f766e;
+  background: #f0fdfa;
+}
+
+.rc-checklist-item.is-checked {
+  border-color: #0f766e;
+  background: #f0fdfa;
+  color: #0f172a;
+}
+
+.rc-checklist-item.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+.rc-checklist-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #0f766e;
+  flex-shrink: 0;
+  cursor: inherit;
+}
+
+.rc-checklist-item span {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.rc-section-block {
+  margin-top: 18px;
+}
+
+.rc-actions-bar {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rc-meta-line {
+  margin-top: 12px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.rc-decision-hint {
+  margin-top: 10px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+/* Tablet layout (641px - 1023px, including 768px) */
+@media (max-width: 1023px) {
+  .rc-student-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rc-span-2-desktop {
+    grid-column: span 1;
+  }
+
+  .rc-checklist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .rc-shell-main .rector-ann-mobile-header {
+    margin-bottom: 0;
+  }
+}
+
+/* Mobile layout (<= 640px, including 360px, 390px, 440px) */
+@media (max-width: 640px) {
+  .rc-shell-main {
+    gap: 20px;
+  }
+
+  .rc-shell-main .hc-card {
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+
+  .rc-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rc-header-titles h1 {
+    font-size: 22px;
+  }
+
+  .rc-back-btn {
+    width: 100%;
+  }
+
+  .rc-student-profile {
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+  }
+
+  .rc-student-avatar {
+    width: 52px;
+    height: 52px;
+    font-size: 17px;
+  }
+
+  .rc-student-identity h3 {
+    font-size: 17px;
+  }
+
+  .rc-student-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .rc-checklist-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .rc-actions-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rc-actions-bar button {
+    width: 100%;
+    justify-content: center;
+  }
+}

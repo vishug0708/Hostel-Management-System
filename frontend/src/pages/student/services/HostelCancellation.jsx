@@ -533,7 +533,10 @@ const HostelCancellation = () => {
                 <div className="hc-kv-item">
                   <span className="hc-kv-label">Room Inspection &amp; Key</span>
                   <strong>
-                    {activeApp.room_inspection_status} · Key {activeApp.key_submission_status}
+                    {activeApp.room_inspection_status} · Key{" "}
+                    {activeApp.inspection?.room_key_submitted
+                      ? "Submitted"
+                      : activeApp.key_submission_status || "Pending"}
                   </strong>
                 </div>
                 <div className="hc-kv-item">

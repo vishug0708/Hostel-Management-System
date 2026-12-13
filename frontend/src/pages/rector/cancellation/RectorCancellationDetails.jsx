@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import RectorCancellationShell from "./RectorCancellationShell";
 import {
@@ -11,27 +11,62 @@ import "../../components/cancellation/HostelCancellationPortal.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
+const CHECKLIST_ITEMS = [
+  { key: "electrical_inspected", label: "Electrical equipment inspected" },
+  { key: "bed_mattress_inspected", label: "Bed and mattress inspected" },
+  { key: "hostel_property_inspected", label: "Hostel property inspected" },
+  { key: "furniture_inspected", label: "Furniture inspected" },
+  { key: "room_key_submitted", label: "Room key submission" }
+];
+
+const EMPTY_CHECKLIST = {
+  electrical_inspected: false,
+  bed_mattress_inspected: false,
+  hostel_property_inspected: false,
+  furniture_inspected: false,
+  room_key_submitted: false
+};
+
 const badgeClass = (status) => {
   const s = String(status || "").toLowerCase();
-  if (s.includes("completed") || s.includes("approved") || s.includes("verified") || s.includes("successful") || s.includes("submitted")) return "hc-badge-green";
-  if (s.includes("rejected") || s.includes("failed") || s.includes("pending dues") || s.includes("revoked")) return "hc-badge-red";
-  if (s.includes("awaiting") || s.includes("processing")) return "hc-badge-teal";
-  if (s.includes("pending")) return "hc-badge-amber";
+  if (
+    s.includes("completed") ||
+    s.includes("approved") ||
+    s.includes("verified") ||
+    s.includes("successful") ||
+    s.includes("submitted")
+  ) {
+    return "hc-badge-green";
+  }
+  if (
+    s.includes("rejected") ||
+    s.includes("failed") ||
+    s.includes("pending dues") ||
+    s.includes("revoked")
+  ) {
+    return "hc-badge-red";
+  }
+  if (s.includes("awaiting") || s.includes("processing")) {
+    return "hc-badge-teal";
+  }
+  if (s.includes("pending")) {
+    return "hc-badge-amber";
+  }
   return "hc-badge-slate";
 };
 
-// 5-item inspection checklist - simplified from 7 items
-const CHECKLIST_ITEMS = [
-  { key: "electrical_inspected", label: "Electrical Items Inspected" },
-  { key: "bed_mattress_inspected", label: "Bed & Mattress Inspected" },
-  { key: "hostel_property_inspected", label: "Hostel Property Inspected" },
-  { key: "furniture_inspected", label: "Furniture Inspected" },
-  { key: "room_key_submitted", label: "Room Key Submitted" }
-];
+const extractChecklistFromInspection = (inspection) => ({
+  electrical_inspected: Boolean(inspection?.electrical_inspected),
+  bed_mattress_inspected: Boolean(inspection?.bed_mattress_inspected),
+  hostel_property_inspected: Boolean(inspection?.hostel_property_inspected),
+  furniture_inspected: Boolean(inspection?.furniture_inspected),
+  room_key_submitted: Boolean(inspection?.room_key_submitted)
+});
 
 export default function RectorCancellationDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const rectorRemarksRef = useRef(null);
 
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -40,16 +75,22 @@ export default function RectorCancellationDetails() {
   const [rejecting, setRejecting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [photoError, setPhotoError] = useState(false);
 
-  // Inspection state - 5 checklist items only
-  const [checklist, setChecklist] = useState({});
+  // Room inspection checklist & optional remarks
+  const [checklist, setChecklist] = useState(EMPTY_CHECKLIST);
   const [inspectionRemarks, setInspectionRemarks] = useState("");
 
-  // Rejection modal state
-  const [rejectModalOpen, setRejectModalOpen] = useState(false);
-  const [rejectionReason, setRejectionReason] = useState("");
+  // Rector decision remarks (optional for approval, mandatory for rejection)
+  const [rectorRemarks, setRectorRemarks] = useState("");
 
-  const fetchDetail = useCallback(async () => {
+  const syncInspectionDraftFromRequest = useCallback((reqData) => {
+    setChecklist(extractChecklistFromInspection(reqData?.inspection));
+    setInspectionRemarks(reqData?.inspection?.inspection_remarks || "");
+    setPhotoError(false);
+  }, []);
+
+  const fetchDetail = useCallback(async ({ preserveDecisionDraft = false } = {}) => {
     const token = localStorage.getItem("rectorToken") || localStorage.getItem("token");
     if (!token) {
       navigate("/rector/login", { replace: true });
@@ -68,18 +109,22 @@ export default function RectorCancellationDetails() {
         return;
       }
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
         throw new Error(data?.message || "Failed to load cancellation details.");
       }
 
       setDetail(data.request);
+      syncInspectionDraftFromRequest(data.request);
+      if (!preserveDecisionDraft) {
+        setRectorRemarks(data.request?.rector_remarks || "");
+      }
     } catch (err) {
       setError(err.message || "Unable to fetch cancellation details.");
     } finally {
       setLoading(false);
     }
-  }, [id, navigate]);
+  }, [id, navigate, syncInspectionDraftFromRequest]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -88,25 +133,7 @@ export default function RectorCancellationDetails() {
     return () => clearTimeout(timer);
   }, [fetchDetail]);
 
-  // Load saved inspection data into checklist state
-  useEffect(() => {
-    if (detail?.inspection) {
-      const saved = {
-        electrical_inspected: Boolean(detail.inspection.electrical_inspected),
-        bed_mattress_inspected: Boolean(detail.inspection.bed_mattress_inspected),
-        hostel_property_inspected: Boolean(detail.inspection.hostel_property_inspected),
-        furniture_inspected: Boolean(detail.inspection.furniture_inspected),
-        room_key_submitted: Boolean(detail.inspection.room_key_submitted)
-      };
-      // Defer state updates to avoid synchronous setState in effect
-      setTimeout(() => {
-        setChecklist(saved);
-        setInspectionRemarks(detail.inspection.inspection_remarks || "");
-      }, 0);
-    }
-  }, [detail?.inspection]);
-
-  const callRectorAction = async (endpoint, body = {}) => {
+  const callRectorAction = async (endpoint, body = {}, { preserveDecisionDraft = false } = {}) => {
     const token = localStorage.getItem("rectorToken") || localStorage.getItem("token");
     if (!token) {
       navigate("/rector/login", { replace: true });
@@ -125,12 +152,16 @@ export default function RectorCancellationDetails() {
         body: JSON.stringify(body)
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        navigate("/rector/login", { replace: true });
+        return null;
+      }
       if (!res.ok || !data?.success) {
-        await fetchDetail();
+        await fetchDetail({ preserveDecisionDraft });
         throw new Error(data?.message || "Action failed.");
       }
       setNotice(data.message || "Updated successfully.");
-      await fetchDetail();
+      await fetchDetail({ preserveDecisionDraft });
       return data;
     } catch (err) {
       setError(err.message || "Request failed.");
@@ -138,19 +169,67 @@ export default function RectorCancellationDetails() {
     }
   };
 
-  const handleSaveInspection = async () => {
-    const incomplete = CHECKLIST_ITEMS.filter((item) => !checklist[item.key]);
-    if (incomplete.length > 0) {
-      setError(`Please complete all 5 inspection items before saving. Missing: ${incomplete.map(i => i.label).join(", ")}`);
-      return;
-    }
+  const isRectorPending =
+    detail?.rector_approval_status === "Pending" &&
+    detail?.final_cancellation_status === "In Progress";
 
+  const savedChecklist = extractChecklistFromInspection(detail?.inspection);
+  const savedInspectionRemarks = String(detail?.inspection?.inspection_remarks || "");
+
+  const isSavedInspectionCompleted = Boolean(
+    detail &&
+      detail.room_inspection_status === "Completed" &&
+      detail.inspection?.inspection_status === "Completed" &&
+      CHECKLIST_ITEMS.every((item) => Boolean(savedChecklist[item.key]))
+  );
+
+  const allChecklistItemsChecked = CHECKLIST_ITEMS.every((item) => Boolean(checklist[item.key]));
+
+  const hasUnsavedInspectionChanges =
+    CHECKLIST_ITEMS.some(
+      (item) => Boolean(checklist[item.key]) !== Boolean(savedChecklist[item.key])
+    ) || String(inspectionRemarks || "") !== savedInspectionRemarks;
+
+  const isParentVerified =
+    Boolean(detail?.parent_verified) || detail?.parent_verification_status === "Verified";
+
+  const canApprove = Boolean(
+    isRectorPending &&
+      isParentVerified &&
+      isSavedInspectionCompleted &&
+      allChecklistItemsChecked &&
+      !hasUnsavedInspectionChanges
+  );
+
+  const inspectionBadgeStatus =
+    detail?.inspection?.inspection_status || detail?.room_inspection_status || "Pending";
+
+  const handleToggleChecklistItem = (key) => {
+    if (!isRectorPending || saving || approving || rejecting) return;
+    setError("");
+    setNotice("");
+    setChecklist((prev) => ({
+      ...prev,
+      [key]: !prev[key]
+    }));
+  };
+
+  const handleSaveInspection = async () => {
+    if (!isRectorPending) return;
     setSaving(true);
     try {
-      await callRectorAction("room-inspection", {
-        checklist,
-        inspection_remarks: inspectionRemarks
-      });
+      await callRectorAction(
+        "inspection",
+        {
+          electrical_inspected: Boolean(checklist.electrical_inspected),
+          bed_mattress_inspected: Boolean(checklist.bed_mattress_inspected),
+          hostel_property_inspected: Boolean(checklist.hostel_property_inspected),
+          furniture_inspected: Boolean(checklist.furniture_inspected),
+          room_key_submitted: Boolean(checklist.room_key_submitted),
+          inspection_remarks: inspectionRemarks
+        },
+        { preserveDecisionDraft: true }
+      );
     } finally {
       setSaving(false);
     }
@@ -158,309 +237,348 @@ export default function RectorCancellationDetails() {
 
   const handleApprove = async () => {
     if (!detail) return;
-
-    // Approval requires: all 5 inspection items completed
-    const allComplete = CHECKLIST_ITEMS.every((item) => checklist[item.key]);
-    if (!allComplete) {
-      setError("Cannot approve: All 5 inspection checklist items must be completed and saved first.");
+    if (!canApprove) {
+      setError(
+        hasUnsavedInspectionChanges
+          ? "Please save your updated Room Inspection Checklist before approving."
+          : "All 5 room inspection items must be checked and saved before approval."
+      );
       return;
     }
 
     setApproving(true);
     try {
-      await callRectorAction("approve", {});
+      await callRectorAction("approve", {
+        rector_remarks: rectorRemarks.trim()
+      });
     } finally {
       setApproving(false);
     }
   };
 
-  const handleReject = async (e) => {
-    e.preventDefault();
-    if (!rejectionReason.trim() || rejectionReason.trim().length < 5) {
-      setError("Rejection reason is mandatory (minimum 5 characters).");
+  const handleReject = async () => {
+    if (!isRectorPending) return;
+    const trimmedReason = rectorRemarks.trim();
+    if (trimmedReason.length < 5) {
+      setNotice("");
+      setError("Rector remarks are mandatory to reject an application (minimum 5 characters).");
+      rectorRemarksRef.current?.focus();
       return;
     }
+
     setRejecting(true);
     try {
-      const ok = await callRectorAction("reject", { rejection_reason: rejectionReason });
-      if (ok) {
-        setRejectModalOpen(false);
-        setRejectionReason("");
-      }
+      await callRectorAction("reject", {
+        rejection_reason: trimmedReason,
+        rector_remarks: trimmedReason
+      });
     } finally {
       setRejecting(false);
     }
   };
 
-  const canSaveInspection = detail?.room_inspection_status !== "Completed" && detail?.final_cancellation_status === "In Progress";
-  const canApprove = detail?.room_inspection_status === "Completed" && detail?.rector_approval_status === "Pending" && detail?.final_cancellation_status === "In Progress";
+  const rawPhotoUrl = resolveStudentPhotoUrl(detail?.student_photo);
+  const photoUrl = !photoError ? rawPhotoUrl : "";
 
-  const allItemsComplete = CHECKLIST_ITEMS.every((item) => checklist[item.key]);
-  const completedCount = CHECKLIST_ITEMS.filter((item) => checklist[item.key]).length;
-
-  const photoUrl = resolveStudentPhotoUrl(detail?.student_photo);
+  let approvalHint = "";
+  if (isRectorPending && !canApprove) {
+    if (!isParentVerified) {
+      approvalHint = "Parent OTP verification must be completed before approval.";
+    } else if (hasUnsavedInspectionChanges) {
+      approvalHint = "Inspection checklist modified. Click Save Room Inspection to enable approval.";
+    } else if (!isSavedInspectionCompleted) {
+      approvalHint = "Check all 5 inspection items and click Save Room Inspection to enable approval.";
+    }
+  }
 
   return (
     <RectorCancellationShell>
-      <header className="hc-topbar">
-        <div>
-          <span className="hc-eyebrow">RECTOR VERIFICATION</span>
-          <h1>{detail ? `Cancellation · ${detail.cancellation_code}` : "Cancellation Details"}</h1>
-          <p>Review application, record 5-point room inspection & key submission, and forward to Admin for financial clearance.</p>
+      <header className="rc-header">
+        <div className="rc-header-titles">
+          <span className="hc-eyebrow">Rector Cancellation Review</span>
+          <h1>{detail ? `Request ID: ${detail.cancellation_code}` : `Request #${id}`}</h1>
         </div>
-        <button type="button" className="hc-btn-secondary" onClick={() => navigate("/rector/hostel-cancellation")}>
-          Back to Requests
+        <button
+          type="button"
+          className="hc-btn-secondary rc-back-btn"
+          onClick={() => navigate("/rector/hostel-cancellation")}
+        >
+          Back to Cancellation List
         </button>
       </header>
 
-      {error && <div className="hc-alert hc-alert-error" role="alert"><span>{error}</span></div>}
-      {notice && <div className="hc-alert hc-alert-success" role="status"><span>{notice}</span></div>}
+      {error && (
+        <div className="hc-alert hc-alert-error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
 
-      {loading || !detail ? (
-        <section className="hc-card"><p className="hc-help">{loading ? "Loading complete application details..." : "Record not found."}</p></section>
+      {notice && (
+        <div className="hc-alert hc-alert-success" role="status">
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <section className="hc-card">
+          <p className="hc-help">Loading cancellation request details...</p>
+        </section>
+      ) : !detail ? (
+        <section className="hc-card">
+          <p className="hc-help">Unable to display cancellation request details.</p>
+          <div className="rc-actions-bar">
+            <button type="button" className="hc-btn-primary" onClick={() => fetchDetail()}>
+              Retry
+            </button>
+          </div>
+        </section>
       ) : (
         <>
-          {/* STUDENT & ALLOCATION OVERVIEW */}
-          <section className="hc-card">
-            <div className="hc-profile-strip">
-              <div className="hc-avatar">
-                {photoUrl ? <img src={photoUrl} alt={detail.student_name} /> : getStudentInitials(detail.student_name)}
+          {/* CARD 1: STUDENT DETAILS */}
+          <section className="hc-card" aria-labelledby="rc-student-details-heading">
+            <div className="hc-card-header">
+              <h2 id="rc-student-details-heading">Student Details</h2>
+            </div>
+
+            <div className="rc-student-profile">
+              <div className="rc-student-avatar">
+                {photoUrl ? (
+                  <img
+                    src={photoUrl}
+                    alt={detail.student_name || "Student"}
+                    onError={() => setPhotoError(true)}
+                  />
+                ) : (
+                  getStudentInitials(detail.student_name)
+                )}
               </div>
-              <div className="hc-profile-strip-info">
-                <h2>{detail.student_name} ({detail.student_identifier})</h2>
-                <p>
-                  {detail.hostel_name}
-                  {detail.room_no ? ` · Room ${detail.room_no}` : ""}
-                  {detail.block ? ` (Block ${detail.block})` : ""}
-                  {detail.bed_no ? ` · Bed ${detail.bed_no}` : ""}
-                </p>
+              <div className="rc-student-identity">
+                <h3>{detail.student_name || "—"}</h3>
               </div>
             </div>
 
-            <div className="hc-kv-grid">
+            <div className="rc-student-grid">
               <div className="hc-kv-item">
-                <span className="hc-kv-label">Overall Status</span>
-                <span><span className={`hc-badge ${badgeClass(detail.overall_status)}`}>{detail.overall_status}</span></span>
+                <span className="hc-kv-label">Student ID</span>
+                <strong>{detail.student_identifier || "—"}</strong>
               </div>
               <div className="hc-kv-item">
-                <span className="hc-kv-label">Parent OTP Verification</span>
-                <strong>{detail.parent_verification_status} ({detail.masked_parent_email})</strong>
+                <span className="hc-kv-label">Hostel Name</span>
+                <strong>{detail.hostel_name || detail.student_hostel || "—"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Block</span>
+                <strong>{detail.block || "—"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Room Number</span>
+                <strong>{detail.room_no || "Not Allocated"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Bed Number</span>
+                <strong>
+                  {detail.bed_no !== null && detail.bed_no !== undefined ? detail.bed_no : "—"}
+                </strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Institute</span>
+                <strong>{detail.student_institute || "—"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Course</span>
+                <strong>{detail.student_course || "—"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Mobile Number</span>
+                <strong>{detail.student_mobile || "—"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Email Address</span>
+                <strong>{detail.student_email || "—"}</strong>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Parent OTP Verification Status</span>
+                <span>
+                  <span className={`hc-badge ${badgeClass(detail.parent_verification_status)}`}>
+                    {detail.parent_verification_status || "Pending"}
+                  </span>
+                </span>
+              </div>
+              <div className="hc-kv-item">
+                <span className="hc-kv-label">Application Submitted Date</span>
+                <strong>{formatPortalDateTime(detail.created_at)}</strong>
               </div>
               <div className="hc-kv-item">
                 <span className="hc-kv-label">Expected Leaving Date</span>
                 <strong>{formatPortalDate(detail.expected_leaving_date)}</strong>
               </div>
               <div className="hc-kv-item">
-                <span className="hc-kv-label">Rector Approval Status</span>
-                <strong>{detail.rector_approval_status}</strong>
+                <span className="hc-kv-label">Current Application Status</span>
+                <span>
+                  <span className={`hc-badge ${badgeClass(detail.overall_status)}`}>
+                    {detail.overall_status}
+                  </span>
+                </span>
               </div>
-              <div className="hc-kv-item">
-                <span className="hc-kv-label">Room Inspection &amp; Key</span>
-                <strong>{detail.room_inspection_status} · Key {detail.key_submission_status}</strong>
-              </div>
-              <div className="hc-kv-item">
-                <span className="hc-kv-label">Admin Approval</span>
-                <strong>{detail.admin_approval_status}</strong>
-              </div>
-              <div className="hc-kv-item">
-                <span className="hc-kv-label">Financial Clearance</span>
-                <strong>{detail.financial_clearance_status}</strong>
+              <div className="hc-kv-item rc-span-2-desktop">
+                <span className="hc-kv-label">Permanent Address</span>
+                <strong>{detail.permanent_address || "—"}</strong>
               </div>
               <div className="hc-kv-item hc-col-full">
                 <span className="hc-kv-label">Cancellation Reason</span>
-                <strong>{detail.cancellation_reason}</strong>
+                <strong>{detail.cancellation_reason || "—"}</strong>
               </div>
             </div>
           </section>
 
-          {/* 5-POINT ROOM INSPECTION CHECKLIST */}
-          <section className="hc-card">
+          {/* CARD 2: ROOM INSPECTION CHECKLIST */}
+          <section className="hc-card" aria-labelledby="rc-inspection-heading">
             <div className="hc-card-header">
-              <div>
-                <h3>Room Inspection Checklist (5 Items)</h3>
-                <span>All items must be completed before approval. Progress: {completedCount}/5</span>
-              </div>
-              {detail.room_inspection_status === "Completed" && <span className="hc-badge hc-badge-green">Inspection Completed</span>}
+              <h2 id="rc-inspection-heading">Room Inspection Checklist</h2>
+              <span className={`hc-badge ${badgeClass(inspectionBadgeStatus)}`}>
+                {inspectionBadgeStatus}
+              </span>
             </div>
 
-            {detail.room_inspection_status !== "Completed" && detail.final_cancellation_status === "In Progress" && (
-              <div style={{ marginBottom: 16, padding: 12, background: "#f0fdfa", borderRadius: 8, border: "1px solid #a7f3d0" }}>
-                <strong style={{ color: "#065f46" }}>Inspection In Progress</strong>
-                <span style={{ marginLeft: 12, color: "#047857" }}>{completedCount} of 5 items completed</span>
-              </div>
-            )}
-
-            <div className="hc-checklist">
-              {CHECKLIST_ITEMS.map((item) => (
-                <label key={item.key} className="hc-checklist-item">
-                  <input
-                    type="checkbox"
-                    checked={checklist[item.key]}
-                    onChange={() => {
-                      if (detail.room_inspection_status !== "Completed" && detail.final_cancellation_status === "In Progress") {
-                        setChecklist((prev) => ({ ...prev, [item.key]: !prev[item.key] }));
-                      }
-                    }}
-                    disabled={detail.room_inspection_status === "Completed" || detail.final_cancellation_status !== "In Progress"}
-                  />
-                  <span>{item.label}</span>
-                </label>
-              ))}
+            <div className="rc-checklist-grid">
+              {CHECKLIST_ITEMS.map((item) => {
+                const checked = Boolean(checklist[item.key]);
+                return (
+                  <label
+                    key={item.key}
+                    className={`rc-checklist-item${checked ? " is-checked" : ""}${
+                      !isRectorPending ? " is-disabled" : ""
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={!isRectorPending || saving || approving || rejecting}
+                      onChange={() => handleToggleChecklistItem(item.key)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                );
+              })}
             </div>
 
-            {detail.inspection?.actual_inspection_at && (
-              <div className="hc-help" style={{ marginTop: 12, fontSize: 13 }}>
-                Last inspected: {formatPortalDateTime(detail.inspection.actual_inspection_at)}
-                {detail.inspection.inspected_by_name ? ` by ${detail.inspection.inspected_by_name}` : ""}
-              </div>
-            )}
-
-            <div className="hc-field" style={{ marginTop: 16 }}>
-              <label htmlFor="inspection-remarks">Inspection Remarks (Optional)</label>
+            <div className="hc-field rc-section-block">
+              <label htmlFor="rc-inspection-remarks">Inspection Remarks (Optional)</label>
               <textarea
-                id="inspection-remarks"
+                id="rc-inspection-remarks"
                 className="hc-textarea"
-                placeholder="Record any observations about room condition..."
+                rows={3}
+                disabled={!isRectorPending || saving || approving || rejecting}
+                placeholder="Add optional inspection remarks..."
                 value={inspectionRemarks}
                 onChange={(e) => {
-                  if (detail.room_inspection_status !== "Completed" && detail.final_cancellation_status === "In Progress") {
-                    setInspectionRemarks(e.target.value);
-                  }
+                  setError("");
+                  setNotice("");
+                  setInspectionRemarks(e.target.value);
                 }}
-                disabled={detail.room_inspection_status === "Completed" || detail.final_cancellation_status !== "In Progress"}
-                rows={3}
               />
             </div>
 
-            {detail.inspection?.inspection_remarks && (
-              <div className="hc-help" style={{ marginTop: 8 }}>
-                <strong>Saved Remarks:</strong> {detail.inspection.inspection_remarks}
-              </div>
+            {isSavedInspectionCompleted && detail.inspection?.inspection_completed_at && (
+              <p className="hc-help rc-meta-line">
+                Completed on {formatPortalDateTime(detail.inspection.inspection_completed_at)}
+                {detail.inspection.inspected_by_name
+                  ? ` by ${detail.inspection.inspected_by_name}`
+                  : ""}
+                .
+              </p>
             )}
 
-            {canSaveInspection && (
-              <div style={{ marginTop: 16, display: "flex", gap: 12, flexWrap: "wrap" }}>
+            {isRectorPending && (
+              <div className="rc-actions-bar">
                 <button
                   type="button"
                   className="hc-btn-primary"
-                  disabled={saving || allItemsComplete === false}
+                  disabled={saving || approving || rejecting}
                   onClick={handleSaveInspection}
                 >
-                  {saving ? "Saving..." : allItemsComplete ? "Save Inspection Record" : "Complete all 5 items to save"}
+                  {saving ? "Saving..." : "Save Room Inspection"}
                 </button>
-              </div>
-            )}
-
-            {detail.room_inspection_status === "Completed" && (
-              <div className="hc-help" style={{ marginTop: 12 }}>
-                <strong>Inspection completed.</strong> All 5 checklist items recorded.
-                {detail.inspection?.inspected_by_name && ` Inspected by ${detail.inspection.inspected_by_name} on ${formatPortalDateTime(detail.inspection.actual_inspection_at)}.`}
               </div>
             )}
           </section>
 
-          {/* RECTOR APPROVAL / REJECTION ACTIONS */}
-          <section className="hc-card">
+          {/* CARD 3: RECTOR DECISION */}
+          <section className="hc-card" aria-labelledby="rc-decision-heading">
             <div className="hc-card-header">
-              <div>
-                <h3>Forward to Admin</h3>
-                <span>Approval requires all 5 inspection items completed and saved.</span>
-              </div>
+              <h2 id="rc-decision-heading">Rector Decision</h2>
+              {detail.rector_approval_status !== "Pending" && (
+                <span className={`hc-badge ${badgeClass(detail.rector_approval_status)}`}>
+                  {detail.rector_approval_status}
+                </span>
+              )}
             </div>
 
-            {canApprove && (
-              <div className="hc-actions-row" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="hc-btn-primary"
-                  disabled={approving}
-                  onClick={handleApprove}
-                >
-                  {approving ? "Approving..." : "Approve & Forward to Admin"}
-                </button>
-                <button
-                  type="button"
-                  className="hc-btn-danger"
-                  disabled={rejecting}
-                  onClick={() => setRejectModalOpen(true)}
-                >
-                  Reject Application
-                </button>
-              </div>
-            )}
-
-            {detail.rector_approval_status === "Approved" && (
-              <div className="hc-alert hc-alert-success" style={{ marginTop: 12 }}>
-                <span><strong>Approved & Forwarded to Admin.</strong> Awaiting financial verification and final checkout pass generation.</span>
-              </div>
-            )}
-
-            {detail.rector_approval_status === "Rejected" && (
-              <div className="hc-alert hc-alert-error" style={{ marginTop: 12 }}>
-                <span><strong>Rejected.</strong> {detail.rejection_reason || "No reason provided."}</span>
-              </div>
-            )}
-
-            {!canApprove && detail.rector_approval_status === "Pending" && (
-              <div className="hc-help" style={{ marginTop: 8 }}>
-                <strong>Approval not available:</strong>
-                {detail.room_inspection_status !== "Completed" ? " Complete the 5-point room inspection and save it first." : " Awaiting inspection completion."}
-              </div>
-            )}
-          </section>
-
-          {/* AUDIT TIMELINE */}
-          <section className="hc-card">
-            <div className="hc-card-header">
-              <div>
-                <h3>Activity Timeline</h3>
-                <span>Chronological history across Student, Parent, Rector, Admin, Security, and Razorpay</span>
-              </div>
-            </div>
-            <div className="hc-timeline">
-              {(detail.timeline || []).map((stage) => (
-                <div key={stage.key} className={`hc-tl-item ${stage.status}`}>
-                  <div className="hc-tl-marker-col">
-                    <span className="hc-tl-dot" />
-                    <span className="hc-tl-line" />
-                  </div>
-                  <div className="hc-tl-body">
-                    <div className="hc-tl-title-row">
-                      <strong>{stage.label}</strong>
-                      <span>{stage.timestamp ? formatPortalDateTime(stage.timestamp) : "Pending"}</span>
-                    </div>
-                    <p className="hc-tl-detail">{stage.detail}</p>
-                  </div>
+            {isRectorPending ? (
+              <>
+                <div className="hc-field">
+                  <label htmlFor="rc-rector-remarks">Rector Remarks</label>
+                  <textarea
+                    id="rc-rector-remarks"
+                    ref={rectorRemarksRef}
+                    className="hc-textarea"
+                    rows={3}
+                    disabled={approving || rejecting || saving}
+                    placeholder="Optional for approval; mandatory (minimum 5 characters) when rejecting..."
+                    value={rectorRemarks}
+                    onChange={(e) => {
+                      setError("");
+                      setRectorRemarks(e.target.value);
+                    }}
+                  />
                 </div>
-              ))}
-            </div>
+
+                <div className="rc-actions-bar">
+                  <button
+                    type="button"
+                    className="hc-btn-primary"
+                    disabled={!canApprove || approving || saving || rejecting}
+                    onClick={handleApprove}
+                  >
+                    {approving ? "Approving..." : "Approve and Forward to Admin"}
+                  </button>
+                  <button
+                    type="button"
+                    className="hc-btn-danger"
+                    disabled={rejecting || approving || saving}
+                    onClick={handleReject}
+                  >
+                    {rejecting ? "Rejecting..." : "Reject Application"}
+                  </button>
+                </div>
+
+                {approvalHint && <p className="hc-help rc-decision-hint">{approvalHint}</p>}
+              </>
+            ) : detail.rector_approval_status === "Approved" ? (
+              <div className="hc-alert hc-alert-success">
+                <span>
+                  <strong>Approved and forwarded to Admin</strong>
+                  {detail.rector_action_at
+                    ? ` on ${formatPortalDateTime(detail.rector_action_at)}`
+                    : ""}
+                  {detail.rector_name ? ` by ${detail.rector_name}` : ""}.
+                  {detail.rector_remarks ? ` Remarks: ${detail.rector_remarks}` : ""}
+                </span>
+              </div>
+            ) : (
+              <div className="hc-alert hc-alert-error">
+                <span>
+                  <strong>Application Rejected</strong>
+                  {detail.rejected_at || detail.rector_action_at
+                    ? ` on ${formatPortalDateTime(detail.rejected_at || detail.rector_action_at)}`
+                    : ""}
+                  {detail.rector_name ? ` by ${detail.rector_name}` : ""}. Reason:{" "}
+                  {detail.rejection_reason || detail.rector_remarks || "No reason provided."}
+                </span>
+              </div>
+            )}
           </section>
         </>
-      )}
-
-      {/* REJECTION MODAL */}
-      {rejectModalOpen && (
-        <div className="hc-modal-backdrop" role="dialog" aria-modal="true">
-          <form className="hc-modal-card" onSubmit={handleReject}>
-            <h3 style={{ margin: 0 }}>Reject Hostel Cancellation</h3>
-            <p className="hc-help">Mandatory reason required. This will stop the cancellation process.</p>
-            <textarea
-              className="hc-textarea"
-              required
-              placeholder="Mandatory rejection reason (minimum 5 characters)..."
-              value={rejectionReason}
-              onChange={(e) => setRejectionReason(e.target.value)}
-            />
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
-              <button type="button" className="hc-btn-secondary" onClick={() => setRejectModalOpen(false)}>
-                Cancel
-              </button>
-              <button type="submit" className="hc-btn-danger" disabled={rejecting}>
-                {rejecting ? "Rejecting..." : "Confirm Reject"}
-              </button>
-            </div>
-          </form>
-        </div>
       )}
     </RectorCancellationShell>
   );

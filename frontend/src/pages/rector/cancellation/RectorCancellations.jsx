@@ -64,7 +64,7 @@ export default function RectorCancellations() {
         <div>
           <span className="hc-eyebrow">RECTOR VERIFICATION</span>
           <h1>Hostel Cancellation</h1>
-          <p>Review assigned student cancellation applications, record room inspection &amp; key return, and forward to Admin.</p>
+          <p>Review assigned student cancellation applications, complete 5-point room inspection &amp; key submission, and forward to Admin.</p>
         </div>
       </header>
 
