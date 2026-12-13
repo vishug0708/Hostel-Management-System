@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import PasswordInput from "../components/common/PasswordInput";
 import "./AdminLogin.css";
 
 function AdminLogin() {
@@ -213,9 +214,8 @@ function AdminLogin() {
                             Password
                         </label>
 
-                        <input
+                        <PasswordInput
                             id="admin-password"
-                            type="password"
                             placeholder="Enter your password"
                             value={password}
                             onChange={(e) =>

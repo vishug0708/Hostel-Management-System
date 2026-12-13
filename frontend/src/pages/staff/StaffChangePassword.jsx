@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getStoredStaff, isCricketBoxStaffRole } from "../components/cricketPortalUtils";
+import PasswordInput from "../components/common/PasswordInput";
 import "./StaffChangePassword.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -21,9 +22,6 @@ function StaffChangePassword() {
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
-    const [showCurrent, setShowCurrent] = useState(false);
-    const [showNew, setShowNew] = useState(false);
-    const [showConfirm, setShowConfirm] = useState(false);
     const [loading, setLoading] = useState(false);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
@@ -447,37 +445,12 @@ function StaffChangePassword() {
                                 </label>
 
                                 <div className="password-input-wrapper">
-
-                                    <input
-                                        type={
-                                            showCurrent
-                                                ? "text"
-                                                : "password"
-                                        }
+                                    <PasswordInput
                                         value={currentPassword}
-                                        onChange={(e) =>
-                                            setCurrentPassword(
-                                                e.target.value
-                                            )
-                                        }
+                                        onChange={(e) => setCurrentPassword(e.target.value)}
                                         placeholder="Enter current password"
                                         autoComplete="current-password"
                                     />
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowCurrent(
-                                                !showCurrent
-                                            )
-                                        }
-                                    >
-                                        {showCurrent
-                                            ? "🙈"
-                                            : "👁️"
-                                        }
-                                    </button>
-
                                 </div>
 
                             </div>
@@ -492,37 +465,12 @@ function StaffChangePassword() {
                                 </label>
 
                                 <div className="password-input-wrapper">
-
-                                    <input
-                                        type={
-                                            showNew
-                                                ? "text"
-                                                : "password"
-                                        }
+                                    <PasswordInput
                                         value={newPassword}
-                                        onChange={(e) =>
-                                            setNewPassword(
-                                                e.target.value
-                                            )
-                                        }
+                                        onChange={(e) => setNewPassword(e.target.value)}
                                         placeholder="Enter new password"
                                         autoComplete="new-password"
                                     />
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowNew(
-                                                !showNew
-                                            )
-                                        }
-                                    >
-                                        {showNew
-                                            ? "🙈"
-                                            : "👁️"
-                                        }
-                                    </button>
-
                                 </div>
 
                                 <small>
@@ -541,37 +489,12 @@ function StaffChangePassword() {
                                 </label>
 
                                 <div className="password-input-wrapper">
-
-                                    <input
-                                        type={
-                                            showConfirm
-                                                ? "text"
-                                                : "password"
-                                        }
+                                    <PasswordInput
                                         value={confirmPassword}
-                                        onChange={(e) =>
-                                            setConfirmPassword(
-                                                e.target.value
-                                            )
-                                        }
+                                        onChange={(e) => setConfirmPassword(e.target.value)}
                                         placeholder="Confirm new password"
                                         autoComplete="new-password"
                                     />
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowConfirm(
-                                                !showConfirm
-                                            )
-                                        }
-                                    >
-                                        {showConfirm
-                                            ? "🙈"
-                                            : "👁️"
-                                        }
-                                    </button>
-
                                 </div>
 
                             </div>

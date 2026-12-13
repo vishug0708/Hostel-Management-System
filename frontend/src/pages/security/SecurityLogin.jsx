@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import PasswordInput from "../components/common/PasswordInput";
 import "./SecurityLogin.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -12,7 +13,6 @@ const SecurityLogin = () => {
         password: ""
     });
 
-    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
@@ -159,13 +159,8 @@ const SecurityLogin = () => {
                             </label>
 
                             <div className="security-login-input-box">
-                                <input
+                                <PasswordInput
                                     id="password"
-                                    type={
-                                        showPassword
-                                            ? "text"
-                                            : "password"
-                                    }
                                     name="password"
                                     value={formData.password}
                                     onChange={handleChange}
@@ -173,22 +168,6 @@ const SecurityLogin = () => {
                                     autoComplete="current-password"
                                     disabled={loading}
                                 />
-
-                                <button
-                                    type="button"
-                                    className="security-password-toggle"
-                                    onClick={() =>
-                                        setShowPassword(!showPassword)
-                                    }
-                                    disabled={loading}
-                                    aria-label={
-                                        showPassword
-                                            ? "Hide password"
-                                            : "Show password"
-                                    }
-                                >
-                                    {showPassword ? "🙈" : "👁️"}
-                                </button>
                             </div>
                         </div>
 

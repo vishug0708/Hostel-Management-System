@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import PasswordInput from "../../components/common/PasswordInput";
 import "./AddStudent.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -24,8 +25,6 @@ function AddStudent() {
         photo: null
     });
 
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -616,33 +615,12 @@ function AddStudent() {
                                 </label>
 
                                 <div className="student-password-wrapper">
-
-                                    <input
-                                        type={
-                                            showPassword
-                                                ? "text"
-                                                : "password"
-                                        }
+                                    <PasswordInput
                                         name="password"
                                         value={formData.password}
                                         onChange={handleChange}
                                         placeholder="Enter password"
                                     />
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowPassword(
-                                                !showPassword
-                                            )
-                                        }
-                                    >
-                                        {showPassword
-                                            ? "🙈"
-                                            : "👁️"
-                                        }
-                                    </button>
-
                                 </div>
 
                             </div>
@@ -657,35 +635,12 @@ function AddStudent() {
                                 </label>
 
                                 <div className="student-password-wrapper">
-
-                                    <input
-                                        type={
-                                            showConfirmPassword
-                                                ? "text"
-                                                : "password"
-                                        }
+                                    <PasswordInput
                                         name="confirm_password"
-                                        value={
-                                            formData.confirm_password
-                                        }
+                                        value={formData.confirm_password}
                                         onChange={handleChange}
                                         placeholder="Confirm password"
                                     />
-
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            setShowConfirmPassword(
-                                                !showConfirmPassword
-                                            )
-                                        }
-                                    >
-                                        {showConfirmPassword
-                                            ? "🙈"
-                                            : "👁️"
-                                        }
-                                    </button>
-
                                 </div>
 
                             </div>

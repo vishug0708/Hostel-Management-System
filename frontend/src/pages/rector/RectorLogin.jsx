@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import PasswordInput from "../components/common/PasswordInput";
 import "./RectorLogin.css";
 
 function RectorLogin() {
@@ -10,7 +11,6 @@ function RectorLogin() {
         password: ""
     });
 
-    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
 
@@ -140,39 +140,14 @@ function RectorLogin() {
                             </label>
 
                             <div className="rector-password-wrapper">
-
-                                <input
+                                <PasswordInput
                                     id="password"
-                                    type={
-                                        showPassword
-                                            ? "text"
-                                            : "password"
-                                    }
                                     name="password"
-                                    value={
-                                        formData.password
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
+                                    value={formData.password}
+                                    onChange={handleChange}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
                                 />
-
-                                <button
-                                    type="button"
-                                    className="rector-password-toggle"
-                                    onClick={() =>
-                                        setShowPassword(
-                                            !showPassword
-                                        )
-                                    }
-                                >
-                                    {showPassword
-                                        ? "🙈"
-                                        : "👁️"}
-                                </button>
-
                             </div>
 
                         </div>

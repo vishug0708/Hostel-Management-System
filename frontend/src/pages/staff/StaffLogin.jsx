@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { isCricketBoxStaffRole } from "../components/cricketPortalUtils";
+import PasswordInput from "../components/common/PasswordInput";
 import "./StaffLogin.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -201,10 +202,9 @@ function StaffLogin() {
                             Password
                         </label>
 
-                        <input
+                        <PasswordInput
                             id="staff-password"
                             name="password"
-                            type="password"
                             placeholder="Enter your password"
                             value={form.password}
                             onChange={handleChange}
