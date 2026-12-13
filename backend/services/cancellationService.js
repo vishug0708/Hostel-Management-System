@@ -540,8 +540,8 @@ const evaluateAndSyncAggregateRefundStatus = async (cancellationId) => {
             cancellationId,
             actorRole: "system",
             eventKey: "refund_successful",
-            title: "Razorpay Test Refund Successful",
-            description: `Confirmed Razorpay Test refund of ₹${toMoney(succeededPaise / 100).toLocaleString("en-IN")}.`,
+            title: "Refund Successful",
+            description: `Confirmed Razorpay refund of ₹${toMoney(succeededPaise / 100).toLocaleString("en-IN")}.`,
             statusBadge: "Successful"
         });
         await finalizeHostelCancellation(cancellationId);
@@ -572,15 +572,15 @@ const evaluateAndSyncAggregateRefundStatus = async (cancellationId) => {
             cancellationId,
             actorRole: "system",
             eventKey: `refund_failed_${lastFailure?.id || Date.now()}`,
-            title: "Razorpay Test Refund Failed",
-            description: lastFailure?.failure_reason || "Test refund failed cleanly without deallocating bed.",
+            title: "Refund Failed",
+            description: lastFailure?.failure_reason || "Refund failed without deallocating bed.",
             statusBadge: "Failed",
             deduplicate: false
         });
         return {
             success: false,
             refund_status: "Failed",
-            message: lastFailure?.failure_reason || "Razorpay test refund failed."
+            message: lastFailure?.failure_reason || "Razorpay refund failed."
         };
     }
 
@@ -588,12 +588,9 @@ const evaluateAndSyncAggregateRefundStatus = async (cancellationId) => {
 };
 
 /**
- * Initiates or safely retries a Razorpay TEST MODE refund against original captured payments.
+ * Completes a zero-refund (₹0.00) hostel cancellation without calling Razorpay.
  */
-const executeRazorpayTestRefund = async ({ cancellationId, adminId }) => {
-    // Verify Test Mode credentials FIRST before mutating state
-    const { client } = resolveRazorpayTestClient();
-
+const completeZeroRefundCancellation = async ({ cancellationId, adminId }) => {
     const [reqRows] = await db.query(
         `SELECT * FROM hostel_cancellation_requests WHERE id = ? LIMIT 1`,
         [cancellationId]
@@ -604,7 +601,84 @@ const executeRazorpayTestRefund = async ({ cancellationId, adminId }) => {
 
     const reqRow = reqRows[0];
     if (reqRow.final_cancellation_status === "Completed") {
-        return { success: false, statusCode: 400, message: "Cancellation has already been completed." };
+        return {
+            success: true,
+            alreadyCompleted: true,
+            refund_status: reqRow.refund_status || "Not Required",
+            message: "Hostel cancellation is already completed."
+        };
+    }
+    if (reqRow.final_cancellation_status === "Rejected") {
+        return { success: false, statusCode: 400, message: "Rejected cancellation requests cannot be completed." };
+    }
+    if (reqRow.rector_approval_status !== "Approved" || reqRow.room_inspection_status !== "Completed") {
+        return { success: false, statusCode: 400, message: "Rector approval and room inspection must be completed first." };
+    }
+    if (reqRow.financial_clearance_status !== "Verified") {
+        return { success: false, statusCode: 400, message: "Financial clearance must be verified first." };
+    }
+    if (reqRow.admin_approval_status !== "Approved") {
+        return { success: false, statusCode: 400, message: "Admin final checkout approval is required." };
+    }
+    if (reqRow.security_checkout_status !== "Completed") {
+        return { success: false, statusCode: 400, message: "Security final hostel checkout must be completed first." };
+    }
+
+    const approvedRefundPaise = Math.round(toMoney(reqRow.approved_refund_amount) * 100);
+    if (approvedRefundPaise > 0) {
+        return {
+            success: false,
+            statusCode: 400,
+            message: "This application has a positive refund amount. Use Process Refund instead."
+        };
+    }
+
+    await db.query(
+        `UPDATE hostel_cancellation_requests
+         SET refund_status = 'Not Required'
+         WHERE id = ? AND final_cancellation_status != 'Completed'`,
+        [cancellationId]
+    );
+
+    await recordCancellationActivity(db, {
+        cancellationId,
+        actorRole: "admin",
+        actorId: adminId,
+        eventKey: "refund_not_required",
+        title: "No Refund Required",
+        description: "Approved refundable amount is ₹0.00. Financial settlement completed without Razorpay refund.",
+        statusBadge: "Not Required"
+    });
+
+    const finalized = await finalizeHostelCancellation(cancellationId);
+    return {
+        success: true,
+        alreadyCompleted: Boolean(finalized.alreadyCompleted),
+        refund_status: "Not Required",
+        message: "Hostel cancellation completed successfully."
+    };
+};
+
+/**
+ * Initiates or safely retries a Razorpay TEST MODE refund against original captured payments.
+ */
+const executeRazorpayTestRefund = async ({ cancellationId, adminId }) => {
+    const [reqRows] = await db.query(
+        `SELECT * FROM hostel_cancellation_requests WHERE id = ? LIMIT 1`,
+        [cancellationId]
+    );
+    if (reqRows.length === 0) {
+        return { success: false, statusCode: 404, message: "Cancellation request not found." };
+    }
+
+    const reqRow = reqRows[0];
+    if (reqRow.final_cancellation_status === "Completed") {
+        return {
+            success: true,
+            alreadyCompleted: true,
+            refund_status: reqRow.refund_status,
+            message: "Hostel cancellation is already completed."
+        };
     }
     if (reqRow.final_cancellation_status === "Rejected") {
         return { success: false, statusCode: 400, message: "Rejected cancellation requests cannot be refunded." };
@@ -621,9 +695,26 @@ const executeRazorpayTestRefund = async ({ cancellationId, adminId }) => {
     if (reqRow.security_checkout_status !== "Completed") {
         return { success: false, statusCode: 400, message: "Security final hostel checkout must be completed before refund." };
     }
-    if (reqRow.refund_status === "Successful" || reqRow.refund_status === "Not Required") {
-        return { success: false, statusCode: 409, message: "Refund has already been completed for this request." };
+
+    const approvedRefundPaise = Math.round(toMoney(reqRow.approved_refund_amount) * 100);
+
+    // Zero-refund case: complete cleanly without touching Razorpay API
+    if (approvedRefundPaise <= 0) {
+        return completeZeroRefundCancellation({ cancellationId, adminId });
     }
+
+    if (reqRow.refund_status === "Successful") {
+        await finalizeHostelCancellation(cancellationId);
+        return {
+            success: true,
+            alreadyCompleted: true,
+            refund_status: "Successful",
+            message: "Refund has already been completed and cancellation is finalized."
+        };
+    }
+
+    // Verify Test Mode credentials only when an actual Razorpay refund is required
+    const { client } = resolveRazorpayTestClient();
 
     // Reconcile any existing Pending/Processing refund first (prevents duplicate timeout refunds!)
     const [existingRefunds] = await db.query(
@@ -642,34 +733,7 @@ const executeRazorpayTestRefund = async ({ cancellationId, adminId }) => {
             message:
                 reconciled.refund_status === "Successful"
                     ? "Existing pending refund reconciled as Successful and cancellation completed."
-                    : reconciled.message || "Reconciled existing pending refund status with Razorpay Test Mode."
-        };
-    }
-
-    const approvedRefundPaise = Math.round(toMoney(reqRow.approved_refund_amount) * 100);
-
-    // Zero-refund case: complete cleanly without touching Razorpay API
-    if (approvedRefundPaise <= 0) {
-        await db.query(
-            `UPDATE hostel_cancellation_requests
-             SET refund_status = 'Not Required'
-             WHERE id = ?`,
-            [cancellationId]
-        );
-        await recordCancellationActivity(db, {
-            cancellationId,
-            actorRole: "admin",
-            actorId: adminId,
-            eventKey: "refund_not_required",
-            title: "Zero-Refund Settlement Verified",
-            description: "Approved refundable amount is ₹0.00. Completed without Razorpay refund transfer.",
-            statusBadge: "Not Required"
-        });
-        await finalizeHostelCancellation(cancellationId);
-        return {
-            success: true,
-            refund_status: "Not Required",
-            message: "Zero-refund settlement verified. Hostel cancellation completed."
+                    : reconciled.message || "Reconciled existing pending refund status with Razorpay."
         };
     }
 
@@ -729,8 +793,8 @@ const executeRazorpayTestRefund = async ({ cancellationId, adminId }) => {
         actorRole: "admin",
         actorId: adminId,
         eventKey: `refund_initiated_${existingRefunds.length + 1}`,
-        title: "Razorpay Test Refund Initiated",
-        description: `Initiated Razorpay Test Mode refund of ₹${toMoney(
+        title: "Refund Initiated",
+        description: `Initiated Razorpay refund of ₹${toMoney(
             remainingToRefundPaise / 100
         ).toLocaleString("en-IN")}`,
         statusBadge: "Pending",
@@ -981,6 +1045,7 @@ module.exports = {
     finalizeHostelCancellation,
     reconcileCancellationRefunds,
     evaluateAndSyncAggregateRefundStatus,
+    completeZeroRefundCancellation,
     executeRazorpayTestRefund,
     processCancellationRefundWebhook,
     getLatestStudentCancellationState

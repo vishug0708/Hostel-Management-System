@@ -29,7 +29,7 @@ const OTP_EXPIRY_MINUTES = 5;
 const OTP_RESEND_COOLDOWN_SECONDS = 60;
 const OTP_MAX_VERIFY_ATTEMPTS = 5;
 const OTP_MAX_RESENDS_PER_HOUR = 6;
-const REFUND_METHOD_LABEL = "Razorpay — Original Payment Method (Test Mode)";
+const REFUND_METHOD_LABEL = "Razorpay";
 
 const fetchStudentProfileAndRoom = async (executor, studentId) => {
     const [[coreRows], [roomRows]] = await Promise.all([
@@ -422,9 +422,7 @@ const getStudentCancellationOverview = async (req, res) => {
                 admission_status: profile.admission_status
             },
             refund_info: {
-                method: REFUND_METHOD_LABEL,
-                test_mode_notice:
-                    "Simulated refund via Razorpay Test Mode. No real money will be transferred."
+                method: REFUND_METHOD_LABEL
             },
             can_apply: canApply,
             active_application: currentApplication,

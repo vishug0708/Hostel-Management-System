@@ -395,9 +395,7 @@ const buildFinancialComputation = async (
         ? toMoney(savedFinancial.refund_eligible_payments)
         : toMoney(refundEligiblePayments);
 
-    const effectivePendingForDeduction = savedFinancial?.dues_waived
-        ? 0
-        : toMoney(pendingHostelFees + pendingElectricityCharges);
+    const effectivePendingForDeduction = toMoney(pendingHostelFees + pendingElectricityCharges);
 
     const totalDeductions = toMoney(effectivePendingForDeduction + damageCharges + otherDeductions);
 
@@ -409,9 +407,9 @@ const buildFinancialComputation = async (
         ? toMoney(Math.max(0, Math.min(maxRazorpayRefundable, savedFinancial.final_refundable_amount)))
         : calculatedRefundableAmount;
 
-    const outstandingUnwaivedDues = savedFinancial?.dues_waived
-        ? 0
-        : toMoney(pendingHostelFees + pendingElectricityCharges);
+    const outstandingUnwaivedDues = toMoney(
+        Math.max(0, totalDeductions - baseRefundablePool)
+    );
 
     return {
         total_hostel_fees: totalHostelFees,
@@ -427,7 +425,11 @@ const buildFinancialComputation = async (
         calculated_refundable_amount: calculatedRefundableAmount,
         final_refundable_amount: finalRefundableAmount,
         outstanding_dues_amount: outstandingUnwaivedDues,
-        dues_waived: Boolean(savedFinancial?.dues_waived),
+        is_verified: Boolean(
+            savedFinancial &&
+                savedFinancial.verified_at &&
+                savedFinancial.clearance_status === "Verified"
+        ),
         invoices,
         eligible_payments: eligiblePaymentsBreakdown
     };
@@ -690,7 +692,7 @@ const buildCancellationTimeline = (reqRow, inspectionRow, financialRow, checkout
         },
         {
             key: "refund",
-            label: "Razorpay Test Mode Refund",
+            label: "Refund Settlement",
             status:
                 reqRow.refund_status === "Successful" || reqRow.refund_status === "Not Required"
                     ? "completed"
@@ -706,14 +708,14 @@ const buildCancellationTimeline = (reqRow, inspectionRow, financialRow, checkout
                 null,
             detail:
                 reqRow.refund_status === "Not Required"
-                    ? "No refund payable (₹0.00 settlement)"
+                    ? "No Refund Required (₹0.00 settlement)"
                     : reqRow.refund_status === "Successful"
-                    ? `Test refund ₹${Number(reqRow.approved_refund_amount || 0).toLocaleString("en-IN")} processed`
+                    ? `Refund of ₹${Number(reqRow.approved_refund_amount || 0).toLocaleString("en-IN")} completed`
                     : reqRow.refund_status === "Failed"
                     ? refundRows.find((r) => r.refund_status === "Failed")?.failure_reason || "Refund failed — awaiting retry"
                     : reqRow.refund_status === "Processing"
-                    ? "Refund initiated in Razorpay Test Mode — awaiting confirmation"
-                    : "Refund processed after Security final checkout"
+                    ? "Refund initiated via Razorpay — awaiting confirmation"
+                    : "Refund settlement processed after Security final checkout"
         },
         {
             key: "completed",

@@ -7,6 +7,7 @@ const {
     verifyAdminFinancialClearance,
     approveAdminFinalCheckout,
     rejectAdminCancellation,
+    completeAdminZeroRefundCancellation,
     initiateAdminTestRefund,
     verifyAdminTestRefundStatus,
     retryCompletionEmail
@@ -26,6 +27,7 @@ router.get("/:id", requireAdmin, getAdminCancellationById);
 router.post("/:id/financial-clearance", requireAdmin, adminActionLimiter, verifyAdminFinancialClearance);
 router.post("/:id/approve", requireAdmin, adminActionLimiter, approveAdminFinalCheckout);
 router.post("/:id/reject", requireAdmin, adminActionLimiter, rejectAdminCancellation);
+router.post("/:id/complete", requireAdmin, adminActionLimiter, completeAdminZeroRefundCancellation);
 router.post("/:id/refund", requireAdmin, adminActionLimiter, initiateAdminTestRefund);
 router.post("/:id/refund/verify", requireAdmin, adminActionLimiter, verifyAdminTestRefundStatus);
 router.post("/:id/email/retry", requireAdmin, adminActionLimiter, retryCompletionEmail);

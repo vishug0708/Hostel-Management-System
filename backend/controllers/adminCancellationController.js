@@ -3,6 +3,7 @@ const { sendFinalApprovalCheckoutEmail } = require("../services/cancellationEmai
 const {
     recordCancellationActivity,
     insertStudentCancellationNotification,
+    completeZeroRefundCancellation,
     executeRazorpayTestRefund,
     reconcileCancellationRefunds,
     dispatchCompletionEmailOnce
@@ -168,9 +169,8 @@ const getAdminCancellationById = async (req, res) => {
                 financial: {
                     ...computation,
                     clearance_status: savedFinancial?.clearance_status || reqRow.financial_clearance_status,
-                    waiver_remarks: savedFinancial?.waiver_remarks || "",
-                    adjustment_remarks: savedFinancial?.adjustment_remarks || "",
-                    verified_at: savedFinancial?.verified_at || null
+                    verified_at: savedFinancial?.verified_at || null,
+                    is_verified: Boolean(savedFinancial?.verified_at && savedFinancial?.clearance_status === "Verified")
                 },
                 checkout: chkRows[0] || null,
                 refunds: refundRows.map((r) => ({
@@ -244,42 +244,40 @@ const verifyAdminFinancialClearance = async (req, res) => {
             savedFinancial: existingFinancial
         });
 
-        const refundEligiblePayments =
-            req.body?.refund_eligible_payments !== undefined
-                ? toMoney(req.body.refund_eligible_payments)
-                : liveFin.refund_eligible_payments;
-        const securityDeposit =
-            req.body?.security_deposit !== undefined
-                ? toMoney(req.body.security_deposit)
-                : liveFin.security_deposit;
-        const pendingElectricityCharges =
-            req.body?.pending_electricity_charges !== undefined
-                ? toMoney(req.body.pending_electricity_charges)
-                : liveFin.pending_electricity_charges;
-        const damageCharges =
-            req.body?.damage_charges !== undefined
-                ? toMoney(req.body.damage_charges)
-                : toMoney(existingFinancial?.damage_charges || 0);
-        const otherDeductions =
-            req.body?.other_deductions !== undefined
-                ? toMoney(req.body.other_deductions)
-                : toMoney(existingFinancial?.other_deductions || 0);
+        const parseRequiredMoney = (rawVal, label) => {
+            if (rawVal === undefined || rawVal === null || String(rawVal).trim() === "") {
+                return { error: `${label} is required (enter 0 if not applicable).` };
+            }
+            const parsed = Number(rawVal);
+            if (!Number.isFinite(parsed) || parsed < 0) {
+                return { error: `${label} must be a valid non-negative number.` };
+            }
+            return { value: toMoney(parsed) };
+        };
 
-        const duesWaived = Boolean(req.body?.dues_waived);
-        const adjustmentRemarks = sanitizeText(req.body?.adjustment_remarks, 500);
-        const waiverRemarks = sanitizeText(req.body?.waiver_remarks, 500);
+        const eligRes = parseRequiredMoney(req.body?.refund_eligible_payments, "Refund-Eligible Payments");
+        const secDepRes = parseRequiredMoney(req.body?.security_deposit, "Security Deposit Included");
+        const elecRes = parseRequiredMoney(req.body?.pending_electricity_charges, "Pending Electricity Charges");
+        const dmgRes = parseRequiredMoney(req.body?.damage_charges, "Damage Charges");
+        const otherRes = parseRequiredMoney(req.body?.other_deductions, "Other Deductions");
 
-        if (
-            refundEligiblePayments < 0 ||
-            securityDeposit < 0 ||
-            pendingElectricityCharges < 0 ||
-            damageCharges < 0 ||
-            otherDeductions < 0
-        ) {
+        const firstInputError = [eligRes, secDepRes, elecRes, dmgRes, otherRes].find((r) => r.error)?.error;
+        if (firstInputError) {
+            await connection.rollback();
+            return res.status(400).json({ success: false, message: firstInputError });
+        }
+
+        const refundEligiblePayments = eligRes.value;
+        const securityDeposit = secDepRes.value;
+        const pendingElectricityCharges = elecRes.value;
+        const damageCharges = dmgRes.value;
+        const otherDeductions = otherRes.value;
+
+        if (securityDeposit > refundEligiblePayments) {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "Financial figures and deductions cannot be negative."
+                message: "Security Deposit Included cannot exceed Refund-Eligible Payments."
             });
         }
 
@@ -287,60 +285,29 @@ const verifyAdminFinancialClearance = async (req, res) => {
             await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: `Refund-eligible pool (₹${refundEligiblePayments.toLocaleString(
+                message: `Refund-Eligible Payments (₹${refundEligiblePayments.toLocaleString(
                     "en-IN"
-                )}) cannot exceed remaining Razorpay refundable balance (₹${liveFin.max_razorpay_refundable.toLocaleString(
+                )}) cannot exceed Remaining Refundable Cap (₹${liveFin.max_razorpay_refundable.toLocaleString(
                     "en-IN"
                 )}).`
             });
         }
 
-        if ((otherDeductions > 0 || duesWaived) && (!adjustmentRemarks && !waiverRemarks)) {
-            await connection.rollback();
-            return res.status(400).json({
-                success: false,
-                message: "Mandatory remarks are required for deductions adjustments or dues waiver."
-            });
-        }
-
-        const effectiveDues = duesWaived
-            ? 0
-            : toMoney(liveFin.pending_hostel_fees + pendingElectricityCharges);
-        const totalDeductions = toMoney(effectiveDues + damageCharges + otherDeductions);
-
-        const calculatedRefundable = toMoney(
-            Math.max(0, Math.min(liveFin.max_razorpay_refundable, refundEligiblePayments - totalDeductions))
+        const eligiblePaise = Math.round(refundEligiblePayments * 100);
+        const totalDeductionsPaise = Math.round(
+            (liveFin.pending_hostel_fees + pendingElectricityCharges + damageCharges + otherDeductions) * 100
         );
+        const totalDeductions = toMoney(totalDeductionsPaise / 100);
+        const outstandingDuesPaise = Math.max(0, totalDeductionsPaise - eligiblePaise);
+        const outstandingDues = toMoney(outstandingDuesPaise / 100);
 
-        let finalRefundable = calculatedRefundable;
-        if (req.body?.final_refundable_amount !== undefined) {
-            const requestedFinal = toMoney(req.body.final_refundable_amount);
-            if (requestedFinal < 0) {
-                await connection.rollback();
-                return res.status(400).json({
-                    success: false,
-                    message: "Final refundable amount cannot be negative."
-                });
-            }
-            if (requestedFinal > liveFin.max_razorpay_refundable) {
-                await connection.rollback();
-                return res.status(400).json({
-                    success: false,
-                    message: `Refund amount cannot exceed remaining Razorpay payment balance (₹${liveFin.max_razorpay_refundable}).`
-                });
-            }
-            if (requestedFinal !== calculatedRefundable && !adjustmentRemarks) {
-                await connection.rollback();
-                return res.status(400).json({
-                    success: false,
-                    message: "Mandatory remarks are required when overriding calculated refundable amount."
-                });
-            }
-            finalRefundable = requestedFinal;
-        }
+        const calculatedRefundable =
+            outstandingDuesPaise > 0
+                ? 0
+                : toMoney(Math.min(liveFin.max_razorpay_refundable, (eligiblePaise - totalDeductionsPaise) / 100));
+        const finalRefundable = calculatedRefundable;
 
-        const unwaivedDuesRemain = !duesWaived && toMoney(liveFin.pending_hostel_fees + pendingElectricityCharges) > 0;
-        const clearanceStatus = unwaivedDuesRemain ? "Pending Dues" : "Verified";
+        const clearanceStatus = outstandingDuesPaise > 0 ? "Pending Dues" : "Verified";
 
         await connection.query(
             `INSERT INTO hostel_cancellation_financials (
@@ -358,12 +325,9 @@ const verifyAdminFinancialClearance = async (req, res) => {
                 max_razorpay_refundable,
                 calculated_refundable_amount,
                 final_refundable_amount,
-                dues_waived,
-                waiver_remarks,
-                adjustment_remarks,
                 clearance_status,
                 verified_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
                 verified_by_admin_id = VALUES(verified_by_admin_id),
                 total_hostel_fees = VALUES(total_hostel_fees),
@@ -378,9 +342,6 @@ const verifyAdminFinancialClearance = async (req, res) => {
                 max_razorpay_refundable = VALUES(max_razorpay_refundable),
                 calculated_refundable_amount = VALUES(calculated_refundable_amount),
                 final_refundable_amount = VALUES(final_refundable_amount),
-                dues_waived = VALUES(dues_waived),
-                waiver_remarks = VALUES(waiver_remarks),
-                adjustment_remarks = VALUES(adjustment_remarks),
                 clearance_status = VALUES(clearance_status),
                 verified_at = VALUES(verified_at)`,
             [
@@ -398,9 +359,6 @@ const verifyAdminFinancialClearance = async (req, res) => {
                 liveFin.max_razorpay_refundable,
                 calculatedRefundable,
                 finalRefundable,
-                duesWaived ? 1 : 0,
-                waiverRemarks || null,
-                adjustmentRemarks || null,
                 clearanceStatus,
                 clearanceStatus === "Verified" ? new Date() : null
             ]
@@ -427,8 +385,7 @@ const verifyAdminFinancialClearance = async (req, res) => {
                     cancellation_code: reqRow.cancellation_code,
                     final_refundable_amount: finalRefundable,
                     total_deductions: totalDeductions,
-                    dues_waived: duesWaived,
-                    remarks: adjustmentRemarks || waiverRemarks || null
+                    outstanding_dues: outstandingDues
                 })
             ]
         ).catch(() => {});
@@ -448,9 +405,9 @@ const verifyAdminFinancialClearance = async (req, res) => {
                     ? `Approved refundable settlement: ₹${finalRefundable.toLocaleString(
                           "en-IN"
                       )} (Total deductions: ₹${totalDeductions.toLocaleString("en-IN")}).`
-                    : `Pending dues of ₹${toMoney(
-                          liveFin.pending_hostel_fees + pendingElectricityCharges
-                      ).toLocaleString("en-IN")} must be paid or waived with remarks before approval.`,
+                    : `Deductions exceed refund-eligible payments. Outstanding dues of ₹${outstandingDues.toLocaleString(
+                          "en-IN"
+                      )} must be resolved before final approval.`,
             statusBadge: clearanceStatus,
             deduplicate: false
         });
@@ -461,10 +418,11 @@ const verifyAdminFinancialClearance = async (req, res) => {
             success: true,
             clearance_status: clearanceStatus,
             final_refundable_amount: finalRefundable,
+            outstanding_dues: outstandingDues,
             message:
                 clearanceStatus === "Verified"
                     ? "Financial clearance verified. You may now approve final hostel checkout."
-                    : "Outstanding dues remain. Settle dues or record an authorized waiver before final approval."
+                    : `Outstanding dues of ₹${outstandingDues.toLocaleString("en-IN")} remain. Resolve dues before approving final checkout.`
         });
     } catch (err) {
         await connection.rollback();
@@ -743,6 +701,24 @@ const rejectAdminCancellation = async (req, res) => {
     }
 };
 
+// POST /api/admin/hostel-cancellation/:id/complete
+const completeAdminZeroRefundCancellation = async (req, res) => {
+    try {
+        const id = Number(req.params.id || 0);
+        const result = await completeZeroRefundCancellation({
+            cancellationId: id,
+            adminId: req.admin.id
+        });
+        return res.status(result.statusCode || (result.success ? 200 : 400)).json(result);
+    } catch (err) {
+        console.error("Complete Zero-Refund Cancellation Error:", err);
+        return res.status(err.statusCode || 500).json({
+            success: false,
+            message: err.message || "Unable to complete hostel cancellation."
+        });
+    }
+};
+
 // POST /api/admin/hostel-cancellation/:id/refund
 const initiateAdminTestRefund = async (req, res) => {
     try {
@@ -753,11 +729,11 @@ const initiateAdminTestRefund = async (req, res) => {
         });
         return res.status(result.statusCode || (result.success ? 200 : 400)).json(result);
     } catch (err) {
-        console.error("Initiate Admin Test Refund Error:", err);
+        console.error("Initiate Admin Refund Error:", err);
         return res.status(err.statusCode || 500).json({
             success: false,
             code: err.code || "REFUND_ERROR",
-            message: err.message || "Unable to initiate Razorpay Test Mode refund."
+            message: err.message || "Unable to initiate Razorpay refund."
         });
     }
 };
@@ -806,6 +782,7 @@ module.exports = {
     verifyAdminFinancialClearance,
     approveAdminFinalCheckout,
     rejectAdminCancellation,
+    completeAdminZeroRefundCancellation,
     initiateAdminTestRefund,
     verifyAdminTestRefundStatus,
     retryCompletionEmail

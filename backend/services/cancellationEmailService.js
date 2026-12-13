@@ -218,10 +218,18 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
     const checkoutDisplay = formatIstDateTime(requestRow.actual_checkout_at || requestRow.finalized_at);
 
     const subject = isZeroRefund
-        ? "Hostel Cancellation Completed — Final Settlement & Best Wishes"
-        : "Hostel Cancellation Completed — Refund Successful & Best Wishes";
+        ? `Hostel Admission Cancellation Completed — ${requestRow.cancellation_code}`
+        : `Hostel Cancellation & Refund Completed — ${requestRow.cancellation_code}`;
 
-    const refundStatusLabel = isZeroRefund ? "Not Required (₹0.00)" : "Successful";
+    const headlineText = isZeroRefund
+        ? "Cancellation Completed Successfully"
+        : "Refund Completed Successfully";
+
+    const introText = isZeroRefund
+        ? "Your hostel admission cancellation request has been successfully completed, including your room clearance, final checkout and financial settlement."
+        : "Your hostel admission cancellation request has been successfully completed, including your room clearance, final checkout and refund settlement.";
+
+    const refundStatusLabel = isZeroRefund ? "Not Required" : "Successful";
 
     const html = `
 <!DOCTYPE html>
@@ -236,19 +244,23 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
     <tr>
       <td style="background:linear-gradient(135deg,#111827 0%,#0f766e 100%);padding:30px 28px;color:#ffffff;">
         <div style="font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#99f6e4;margin-bottom:6px;">
-          ${escapeHtml(hostelName.toUpperCase())} · HOSTEL MANAGEMENT SYSTEM
+          HOSTEL MANAGEMENT SYSTEM · ${escapeHtml(hostelName.toUpperCase())}
         </div>
         <h1 style="margin:0;font-size:21px;font-weight:800;line-height:1.3;">
-          ${escapeHtml(subject)}
+          Hostel Cancellation Completed
         </h1>
       </td>
     </tr>
 
     <tr>
-      <td style="background:#f0fdf4;padding:12px 28px;border-bottom:1px solid #bbf7d0;text-align:center;">
-        <span style="display:inline-block;background:#0f766e;color:#ffffff;font-size:12px;font-weight:700;padding:5px 14px;border-radius:999px;letter-spacing:0.4px;text-transform:uppercase;">
-          Cancellation Completed · Account Deactivated
+      <td style="background:#f0fdf4;padding:14px 28px;border-bottom:1px solid #bbf7d0;text-align:center;">
+        <span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:999px;background:#16a34a;color:#ffffff;font-size:14px;font-weight:800;vertical-align:middle;margin-right:8px;">✓</span>
+        <span style="font-size:15px;font-weight:800;color:#14532d;vertical-align:middle;">
+          ${escapeHtml(headlineText)}
         </span>
+        <div style="font-size:12px;color:#166534;margin-top:4px;">
+          Hostel admission cancellation completed.
+        </div>
       </td>
     </tr>
 
@@ -257,15 +269,12 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
         <p style="margin:0 0 14px;font-size:14.5px;color:#0f172a;">
           Dear <strong>${escapeHtml(student.name || "Student")}</strong>,
         </p>
-        <p style="margin:0 0 12px;font-size:14px;line-height:1.65;color:#334155;">
-          Your hostel admission cancellation request has been successfully completed.
-        </p>
         <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#334155;">
-          Your room inspection, room key submission, financial clearance and final hostel checkout have been completed successfully.
+          ${escapeHtml(introText)}
         </p>
 
         <div style="font-size:13px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;color:#0f766e;margin-bottom:10px;">
-          Refund Details
+          Cancellation Details
         </div>
 
         <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:18px;">
@@ -274,11 +283,7 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13.5px;font-weight:700;color:#0f172a;">${escapeHtml(requestRow.cancellation_code)}</td>
           </tr>
           <tr>
-            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Student Name</td>
-            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13.5px;font-weight:700;color:#0f172a;">${escapeHtml(student.name)}</td>
-          </tr>
-          <tr>
-            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Hostel Name</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Hostel</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13.5px;font-weight:700;color:#0f172a;">${escapeHtml(hostelName)}</td>
           </tr>
           <tr>
@@ -291,14 +296,19 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
           </tr>
           ${!isZeroRefund ? `
           <tr>
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Refund Method</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">Razorpay</td>
+          </tr>
+          <tr>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Razorpay Refund Reference ID</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;font-family:'Courier New',monospace;">${escapeHtml(refundRefLabel)}</td>
           </tr>
-          ` : ""}
+          ` : `
           <tr>
-            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Refund Method</td>
-            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">Razorpay Test Mode</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Financial Clearance</td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f766e;">Completed</td>
           </tr>
+          `}
           <tr>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Refund Status</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f766e;">${escapeHtml(refundStatusLabel)}</td>
@@ -316,18 +326,18 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#b91c1c;">Cancelled</td>
           </tr>
           <tr>
-            <td style="padding:10px 14px;font-size:13px;color:#64748b;">Student Portal Status</td>
+            <td style="padding:10px 14px;font-size:13px;color:#64748b;">Portal Access</td>
             <td style="padding:10px 14px;font-size:13px;font-weight:700;color:#b91c1c;">Deactivated</td>
           </tr>
         </table>
 
         ${!isZeroRefund ? `
         <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#0f766e;margin-bottom:22px;font-weight:600;">
-          This refund was processed in Razorpay Test Mode. No real money has been transferred.
+          This is a simulated refund. No real money has been transferred.
         </div>
         ` : `
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#475569;margin-bottom:22px;">
-          Final financial clearance settled with ₹0.00 refundable balance; no Razorpay refund transfer was required.
+          Your financial settlement has been completed. No refund is applicable to your hostel cancellation.
         </div>
         `}
 
