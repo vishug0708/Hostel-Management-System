@@ -1,270 +1,172 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
-import "./EditStudent.css";
+import {
+    fetchStudentByIdCached,
+    getCachedStudentById,
+    invalidateStudentCache
+} from "./studentCache";
+import { StudentAvatar, StudentIcon } from "./studentUi";
+import "./StudentManagement.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function EditStudent() {
-
     const navigate = useNavigate();
     const { id } = useParams();
+    const photoInputRef = useRef(null);
+    const objectUrlRef = useRef("");
 
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const initial = useMemo(() => getCachedStudentById(id), [id]);
 
-    const [formData, setFormData] = useState({
-        name: "",
-        email: "",
-        mobile: "",
-        parent_email: "",
-        college: "",
-        course: "",
-        hostel: "",
+    const [formData, setFormData] = useState(() => ({
+        name: initial.data?.name || "",
+        email: initial.data?.email || "",
+        mobile: initial.data?.mobile || "",
+        parent_email: initial.data?.parent_email || "",
+        college: initial.data?.college || "",
+        course: initial.data?.course || "",
+        hostel: initial.data?.hostel || "",
         photo: null
-    });
+    }));
 
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => !initial.data);
     const [saving, setSaving] = useState(false);
-    const [photoPreview, setPhotoPreview] = useState("");
-
+    const [photoPreview, setPhotoPreview] = useState(() => initial.data?.photo || "");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
-
-    // =====================================================
-    // FETCH STUDENT
-    // =====================================================
-
     useEffect(() => {
+        return () => {
+            if (objectUrlRef.current) {
+                URL.revokeObjectURL(objectUrlRef.current);
+            }
+        };
+    }, []);
 
-        const fetchStudent = async () => {
-
-            const token =
-                localStorage.getItem("adminToken");
-
+    const loadStudent = useCallback(
+        async ({ background = false } = {}) => {
+            const token = localStorage.getItem("adminToken");
             if (!token) {
-
-                navigate("/admin/login", {
-                    replace: true
-                });
-
+                navigate("/admin/login", { replace: true });
                 return;
             }
 
             try {
-
-                const response = await fetch(
-                   `${API_URL}/api/admin/students/${id}`,
-                    {
-                        method: "GET",
-
-                        headers: {
-                            Authorization:
-                                `Bearer ${token}`
-                        }
-                    }
-                );
-
-                const data = await response.json();
-
-                if (!response.ok || !data.success) {
-
-                    setError(
-                        data.message ||
-                        "Unable to load student."
-                    );
-
-                    return;
-                }
-
-                const student = data.student;
-
-                setFormData({
+                if (!background) setError("");
+                const student = await fetchStudentByIdCached({
+                    apiUrl: API_URL,
+                    token,
+                    id
+                });
+                setFormData((prev) => ({
                     name: student.name || "",
                     email: student.email || "",
                     mobile: student.mobile || "",
-                    parent_email:
-                        student.parent_email || "",
+                    parent_email: student.parent_email || "",
                     college: student.college || "",
                     course: student.course || "",
                     hostel: student.hostel || "",
-                    photo: null
-                });
-
-                if (student.photo) {
-                    setPhotoPreview(getPhotoUrl(student.photo));
+                    photo: prev.photo
+                }));
+                if (!objectUrlRef.current) {
+                    setPhotoPreview(student.photo || "");
                 }
-
             } catch (err) {
-
-                console.error(
-                    "Fetch Student Error:",
-                    err
-                );
-
-                setError(
-                    "Cannot connect to backend server."
-                );
-
+                if (err.status === 401 || err.status === 403) {
+                    navigate("/admin/login", { replace: true });
+                    return;
+                }
+                console.error("Fetch Student Error:", err);
+                if (!background) {
+                    setError(err.message || "Unable to load student.");
+                }
             } finally {
-
                 setLoading(false);
-
             }
+        },
+        [id, navigate]
+    );
 
-        };
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (initial.data) {
+                loadStudent({ background: true });
+            } else {
+                loadStudent({ background: false });
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [initial.data, loadStudent]);
 
-        fetchStudent();
-
-    }, [id, navigate]);
-
-
-    // =====================================================
-    // PHOTO URL
-    // =====================================================
-
-    const getPhotoUrl = (photo) => {
-        if (!photo) {
-            return "";
-        }
-
-        const value = String(photo).trim();
-
-        if (
-            value.startsWith("data:") ||
-            value.startsWith("blob:") ||
-            value.startsWith("http://") ||
-            value.startsWith("https://")
-        ) {
-            return value;
-        }
-
-        const normalized = value.replace(/^\/+/, "");
-
-        if (normalized.startsWith("uploads/")) {
-            return `${API_URL}/${normalized}`;
-        }
-
-        return `${API_URL}/uploads/students/${normalized}`;
+    const handleChange = (e) => {
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
+        setError("");
+        setSuccess("");
     };
-
-    // =====================================================
-    // PHOTO CHANGE
-    // =====================================================
 
     const handlePhotoChange = (e) => {
         const file = e.target.files?.[0];
-
-        if (!file) {
-            return;
-        }
+        if (!file) return;
 
         if (!file.type.startsWith("image/")) {
             setError("Please select a valid image file.");
+            e.target.value = "";
             return;
         }
-
         if (file.size > 5 * 1024 * 1024) {
             setError("Photo size must be less than 5 MB.");
+            e.target.value = "";
             return;
         }
 
-        setError("");
-        setSuccess("");
-
-        setFormData((prev) => ({
-            ...prev,
-            photo: file
-        }));
-
-        setPhotoPreview(URL.createObjectURL(file));
-    };
-
-    // =====================================================
-    // HANDLE CHANGE
-    // =====================================================
-
-    const handleChange = (e) => {
-
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
+        if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
+        }
+        const nextUrl = URL.createObjectURL(file);
+        objectUrlRef.current = nextUrl;
 
         setError("");
         setSuccess("");
-
+        setFormData((prev) => ({ ...prev, photo: file }));
+        setPhotoPreview(nextUrl);
     };
-
-
-    // =====================================================
-    // UPDATE STUDENT
-    // =====================================================
 
     const handleSubmit = async (e) => {
-
         e.preventDefault();
+        if (saving) return;
 
         setError("");
         setSuccess("");
 
-
-        const token =
-            localStorage.getItem("adminToken");
-
+        const token = localStorage.getItem("adminToken");
         if (!token) {
-
-            navigate("/admin/login", {
-                replace: true
-            });
-
+            navigate("/admin/login", { replace: true });
             return;
         }
-
-
-        // =================================================
-        // VALIDATION
-        // =================================================
 
         if (
-            !formData.name ||
-            !formData.email ||
-            !formData.mobile ||
-            !formData.parent_email ||
-            !formData.college ||
-            !formData.course ||
-            !formData.hostel
+            !formData.name.trim() ||
+            !formData.email.trim() ||
+            !formData.mobile.trim() ||
+            !formData.parent_email.trim() ||
+            !formData.college.trim() ||
+            !formData.course.trim() ||
+            !formData.hostel.trim()
         ) {
-
-            setError(
-                "Please fill all required fields."
-            );
-
+            setError("Please fill all required fields.");
             return;
         }
 
-
-        if (
-            !/^[0-9]{10}$/.test(
-                formData.mobile
-            )
-        ) {
-
-            setError(
-                "Mobile number must contain exactly 10 digits."
-            );
-
+        if (!/^[0-9]{10}$/.test(formData.mobile.trim())) {
+            setError("Mobile number must contain exactly 10 digits.");
             return;
         }
-
 
         try {
-
             setSaving(true);
-
-
             const body = new FormData();
-
             body.append("name", formData.name.trim());
             body.append("email", formData.email.trim());
             body.append("mobile", formData.mobile.trim());
@@ -272,558 +174,254 @@ function EditStudent() {
             body.append("college", formData.college.trim());
             body.append("course", formData.course.trim());
             body.append("hostel", formData.hostel.trim());
-
             if (formData.photo) {
                 body.append("photo", formData.photo);
             }
 
-            const response = await fetch(
-                `${API_URL}/api/admin/students/${id}`,
-                {
-                    method: "PUT",
-                    headers: {
-                        Authorization:
-                            `Bearer ${token}`
-                    },
-                    body
-                }
-            );
+            const response = await fetch(`${API_URL}/api/admin/students/${id}`, {
+                method: "PUT",
+                headers: { Authorization: `Bearer ${token}` },
+                body
+            });
 
-
-            const data = await response.json();
-
-
+            const data = await response.json().catch(() => ({}));
             if (!response.ok || !data.success) {
-
-                setError(
-                    data.message ||
-                    "Unable to update student."
-                );
-
+                setError(data.message || "Failed to update student.");
                 return;
             }
 
-
-            setSuccess(
-                "Student updated successfully."
-            );
-
-
+            invalidateStudentCache(id);
+            setSuccess("Student updated successfully.");
+            navigate("/admin/students");
         } catch (err) {
-
-            console.error(
-                "Update Student Error:",
-                err
-            );
-
-            setError(
-                "Cannot connect to backend server."
-            );
-
+            console.error("Update Student Error:", err);
+            setError("Cannot connect to backend server.");
         } finally {
-
             setSaving(false);
-
         }
-
     };
-
-
-    // =====================================================
-    // LOGOUT
-    // =====================================================
-
-    const handleLogout = () => {
-
-        localStorage.removeItem(
-            "adminToken"
-        );
-
-        localStorage.removeItem(
-            "admin"
-        );
-
-        navigate("/admin/login", {
-            replace: true
-        });
-
-    };
-
-
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
-
-    // =====================================================
-    // LOADING
-    // =====================================================
-
-    if (loading) {
 
     return (
+        <div className="sm-page">
+            <AdminSidebar showMobileBar />
 
-            <div className="edit-student-loading">
-
-                <div className="edit-student-loader">
-                    ⏳
-                </div>
-
-                <p>
-                    Loading student...
-                </p>
-
-            </div>
-
-        );
-
-    }
-
-
-    // =====================================================
-    // PAGE
-    // =====================================================
-
-    return (
-
-        <div className="edit-student-page">
-
-
-            {/* =================================================
-                SIDEBAR
-            ================================================= */}
-
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
-
-
-            {/* =================================================
-                MAIN
-            ================================================= */}
-
-            <main className="edit-student-main">
-
-
-                <div className="admin-mobile-header">
-
-                    <div className="admin-mobile-left">
-
-                        <button
-                            className="admin-mobile-menu-btn"
-                            onClick={() => setMobileMenuOpen(true)}
-                        >
-                            ☰
-                        </button>
-
-                        <div className="admin-mobile-brand">
-
-                            <div className="admin-mobile-brand-icon">
-                                🏠
-                            </div>
-
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                    <button
-                        className="admin-mobile-profile-btn"
-                        onClick={() => navigate("/admin/profile")}
-                    >
-                        👤
-                    </button>
-
-                </div>
-
-
-                {/* HEADER */}
-
-                <header className="edit-student-header">
-
+            <main className="sm-main">
+                <header className="sm-topbar">
                     <div>
-
-                        <span>
-                            STUDENT MANAGEMENT
-                        </span>
-
-                        <h1>
-                            Edit Student
-                        </h1>
-
-                        <p>
-                            Update student information.
-                        </p>
-
+                        <span className="sm-eyebrow">STUDENT MANAGEMENT</span>
+                        <h1>Edit Student</h1>
+                        <p>Update personal details, academic information, or profile photo.</p>
                     </div>
 
-
-                    <button
-                        className="edit-back-btn"
-                        onClick={() =>
-                            navigate("/admin/students")
-                        }
-                    >
-                        ← Manage Students
-                    </button>
-
+                    <div className="sm-topbar-actions">
+                        <button
+                            type="button"
+                            className="sm-btn-secondary"
+                            onClick={() => navigate("/admin/students")}
+                        >
+                            <StudentIcon name="arrow-left" size={16} />
+                            <span>Back to Students</span>
+                        </button>
+                    </div>
                 </header>
 
-
-                {/* FORM CARD */}
-
-                <section className="edit-student-card">
-
-
-                    <div className="edit-student-card-header">
-
-                        <div className="edit-student-icon">
-                            ✏️
+                {loading ? (
+                    <section className="sm-card">
+                        <div className="sm-card-body">
+                            <div className="sm-form-grid">
+                                {[1, 2, 3, 4, 5, 6].map((n) => (
+                                    <div key={n} className="sm-field">
+                                        <div className="sm-skeleton-line" style={{ width: "35%" }} />
+                                        <div className="sm-skeleton-line" style={{ height: 44 }} />
+                                    </div>
+                                ))}
+                            </div>
                         </div>
-
-                        <div>
-
-                            <h2>
-                                Student Information
-                            </h2>
-
-                            <p>
-                                Update the student's details
-                                and save your changes.
-                            </p>
-
-                        </div>
-
-                    </div>
-
-
-                    <form
-                        className="edit-student-form"
-                        onSubmit={handleSubmit}
-                    >
-
-
-                        {/* =================================================
-                            PROFILE PHOTO
-                        ================================================= */}
-
-                        <div className="edit-student-photo-section">
-
-                            <div className="edit-student-photo-preview">
-                                {photoPreview ? (
-                                    <img
-                                        src={photoPreview}
-                                        alt={formData.name || "Student"}
-                                        onError={(e) => {
-                                            e.currentTarget.style.display = "none";
-                                        }}
-                                    />
-                                ) : (
-                                    <span>
-                                        {formData.name
-                                            ?.charAt(0)
-                                            ?.toUpperCase() || "S"}
-                                    </span>
-                                )}
+                    </section>
+                ) : (
+                    <form className="sm-card" onSubmit={handleSubmit}>
+                        <div className="sm-banner">
+                            <div className="sm-banner-avatar">
+                                <StudentAvatar
+                                    photo={photoPreview}
+                                    name={formData.name || "Student"}
+                                    size={88}
+                                />
+                                <span className="sm-camera-badge" aria-hidden="true">
+                                    <StudentIcon name="camera" size={15} />
+                                </span>
                             </div>
 
-                            <div className="edit-student-photo-content">
-                                <span className="edit-student-photo-label">
-                                    PROFILE PHOTO
-                                </span>
+                            <div className="sm-banner-info">
+                                <h2>{formData.name || "Student"}</h2>
+                                <p>STU-{String(id).padStart(4, "0")}</p>
+                                <span>{formData.email}</span>
+                            </div>
 
-                                <h3>
-                                    Change Student Photo
-                                </h3>
-
-                                <p>
-                                    JPG, JPEG, PNG or WEBP. Maximum size 5 MB.
-                                </p>
-
-                                <label
-                                    htmlFor="student-photo"
-                                    className="edit-student-photo-btn"
-                                >
-                                    📷 Choose Photo
-                                </label>
-
+                            <div className="sm-banner-actions">
                                 <input
-                                    id="student-photo"
+                                    ref={photoInputRef}
                                     type="file"
                                     accept="image/*"
                                     onChange={handlePhotoChange}
-                                    hidden
+                                    style={{ display: "none" }}
                                 />
-
-                                {formData.photo && (
-                                    <span className="edit-student-photo-name">
-                                        ✓ {formData.photo.name}
-                                    </span>
-                                )}
+                                <button
+                                    type="button"
+                                    className="sm-upload-btn"
+                                    onClick={() => photoInputRef.current?.click()}
+                                >
+                                    <StudentIcon name="upload" size={15} />
+                                    <span>{formData.photo ? "Change Photo" : "Upload Photo"}</span>
+                                </button>
+                                <small>JPG, PNG, WEBP • Max 5 MB</small>
                             </div>
-
                         </div>
 
-
-                        {/* =================================================
-                            PERSONAL INFORMATION
-                        ================================================= */}
-
-                        <div className="edit-section-title">
-                            Personal Information
-                        </div>
-
-
-                        <div className="edit-form-grid">
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    Full Name *
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="name"
-                                    value={formData.name}
-                                    onChange={handleChange}
-                                    placeholder="Enter student name"
-                                />
-
+                        <div className="sm-card-body">
+                            <div>
+                                <h3 className="sm-section-title">Personal Information</h3>
+                                <div className="sm-form-grid">
+                                    <div className="sm-field">
+                                        <label htmlFor="es-name">Full Name *</label>
+                                        <input
+                                            id="es-name"
+                                            type="text"
+                                            name="name"
+                                            className="sm-input"
+                                            value={formData.name}
+                                            onChange={handleChange}
+                                            placeholder="Enter full name"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-email">Email Address *</label>
+                                        <input
+                                            id="es-email"
+                                            type="email"
+                                            name="email"
+                                            className="sm-input"
+                                            value={formData.email}
+                                            onChange={handleChange}
+                                            placeholder="Enter student email"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-mobile">Mobile Number *</label>
+                                        <input
+                                            id="es-mobile"
+                                            type="text"
+                                            name="mobile"
+                                            className="sm-input"
+                                            value={formData.mobile}
+                                            onChange={handleChange}
+                                            placeholder="10-digit mobile number"
+                                            maxLength={10}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-parent-email">Parent Email *</label>
+                                        <input
+                                            id="es-parent-email"
+                                            type="email"
+                                            name="parent_email"
+                                            className="sm-input"
+                                            value={formData.parent_email}
+                                            onChange={handleChange}
+                                            placeholder="Enter parent email"
+                                            required
+                                        />
+                                    </div>
+                                </div>
                             </div>
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    Email *
-                                </label>
-
-                                <input
-                                    type="email"
-                                    name="email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    placeholder="student@example.com"
-                                />
-
-                            </div>
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    Mobile Number *
-                                </label>
-
-                                <input
-                                    type="tel"
-                                    name="mobile"
-                                    value={formData.mobile}
-                                    onChange={handleChange}
-                                    maxLength="10"
-                                    placeholder="10-digit mobile number"
-                                />
-
-                            </div>
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    Parent Email *
-                                </label>
-
-                                <input
-                                    type="email"
-                                    name="parent_email"
-                                    value={formData.parent_email}
-                                    onChange={handleChange}
-                                    placeholder="parent@example.com"
-                                />
-
-                            </div>
-
-                        </div>
-
-
-                        {/* =================================================
-                            ACADEMIC INFORMATION
-                        ================================================= */}
-
-                        <div className="edit-section-title">
-                            Academic Information
-                        </div>
-
-
-                        <div className="edit-form-grid">
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    College *
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="college"
-                                    value={formData.college}
-                                    onChange={handleChange}
-                                    placeholder="Enter college"
-                                />
-
-                            </div>
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    Course *
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="course"
-                                    value={formData.course}
-                                    onChange={handleChange}
-                                    placeholder="Enter course"
-                                />
-
-                            </div>
-
-
-                            <div className="edit-form-group">
-
-                                <label>
-                                    Hostel *
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="hostel"
-                                    value={formData.hostel}
-                                    onChange={handleChange}
-                                    placeholder="Enter hostel"
-                                />
-
-                            </div>
-
-                        </div>
-
-
-                        {/* =================================================
-                            PASSWORD NOTE
-                        ================================================= */}
-
-                        <div className="edit-password-note">
-
-                            <span>
-                                🔐
-                            </span>
 
                             <div>
-
-                                <strong>
-                                    Password
-                                </strong>
-
-                                <p>
-                                    Student password is not changed
-                                    from this page. Use the dedicated
-                                    password management option later.
-                                </p>
-
+                                <h3 className="sm-section-title">Academic Information</h3>
+                                <div className="sm-form-grid">
+                                    <div className="sm-field">
+                                        <label htmlFor="es-college">College *</label>
+                                        <input
+                                            id="es-college"
+                                            type="text"
+                                            name="college"
+                                            className="sm-input"
+                                            value={formData.college}
+                                            onChange={handleChange}
+                                            placeholder="Enter college name"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-course">Course *</label>
+                                        <input
+                                            id="es-course"
+                                            type="text"
+                                            name="course"
+                                            className="sm-input"
+                                            value={formData.course}
+                                            onChange={handleChange}
+                                            placeholder="Enter course / degree"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-hostel">Hostel *</label>
+                                        <input
+                                            id="es-hostel"
+                                            type="text"
+                                            name="hostel"
+                                            className="sm-input"
+                                            value={formData.hostel}
+                                            onChange={handleChange}
+                                            placeholder="Enter hostel name"
+                                            required
+                                        />
+                                    </div>
+                                </div>
                             </div>
 
+                            {success && (
+                                <div className="sm-alert sm-alert-success" role="status">
+                                    {success}
+                                </div>
+                            )}
+                            {error && (
+                                <div className="sm-alert sm-alert-error" role="alert">
+                                    {error}
+                                </div>
+                            )}
+
+                            <div className="sm-form-actions">
+                                <button
+                                    type="button"
+                                    className="sm-btn-secondary"
+                                    onClick={() => navigate("/admin/students")}
+                                    disabled={saving}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="sm-btn-primary"
+                                    disabled={saving}
+                                >
+                                    <span>{saving ? "Saving Changes..." : "Save Changes"}</span>
+                                </button>
+                            </div>
                         </div>
-
-
-                        {/* =================================================
-                            MESSAGES
-                        ================================================= */}
-
-                        {success && (
-
-                            <div className="edit-student-success">
-                                ✓ {success}
-                            </div>
-
-                        )}
-
-
-                        {error && (
-
-                            <div className="edit-student-error">
-                                ⚠ {error}
-                            </div>
-
-                        )}
-
-
-                        {/* =================================================
-                            ACTIONS
-                        ================================================= */}
-
-                        <div className="edit-student-actions">
-
-                            <button
-                                type="button"
-                                className="edit-cancel-btn"
-                                onClick={() =>
-                                    navigate(
-                                        "/admin/students"
-                                    )
-                                }
-                            >
-                                Cancel
-                            </button>
-
-
-                            <button
-                                type="submit"
-                                className="edit-save-btn"
-                                disabled={saving}
-                            >
-                                {saving
-                                    ? "Saving..."
-                                    : "💾 Save Changes"
-                                }
-                            </button>
-
-                        </div>
-
                     </form>
+                )}
 
-                </section>
-
-
-                {/* FOOTER */}
-
-                <footer className="edit-student-footer">
-
-                    <span>
-                        © 2026 Hostel Management System
-                    </span>
-
-                    <span>
-                        Admin Panel
-                    </span>
-
+                <footer className="sm-footer">
+                    <span>© {new Date().getFullYear()} Hostel Management System</span>
+                    <span>Admin Panel</span>
                 </footer>
-
             </main>
-
         </div>
-
     );
-
 }
 
 export default EditStudent;

@@ -1,622 +1,207 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
-import "./ViewStudent.css";
+import {
+    fetchStudentByIdCached,
+    getCachedStudentById,
+    isStudentActive
+} from "./studentCache";
+import { StudentAvatar, StudentIcon } from "./studentUi";
+import "./StudentManagement.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function ViewStudent() {
-
     const navigate = useNavigate();
-
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const { id } = useParams();
 
-    const [student, setStudent] = useState(null);
-
-    const [loading, setLoading] = useState(true);
+    const initial = useMemo(() => getCachedStudentById(id), [id]);
+    const [student, setStudent] = useState(() => initial.data || null);
+    const [loading, setLoading] = useState(() => !initial.data);
     const [error, setError] = useState("");
 
-
-    // =====================================================
-    // PHOTO URL
-    // =====================================================
-
-    const getPhotoUrl = (photo) => {
-        if (!photo) {
-            return "";
-        }
-
-        const value = String(photo).trim();
-
-        if (
-            value.startsWith("data:") ||
-            value.startsWith("blob:") ||
-            value.startsWith("http://") ||
-            value.startsWith("https://")
-        ) {
-            return value;
-        }
-
-        const normalized = value.replace(/^\/+/, "");
-
-        if (normalized.startsWith("uploads/")) {
-            return `${API_URL}/${normalized}`;
-        }
-
-        return `${API_URL}/uploads/students/${normalized}`;
-    };
-
-    // =====================================================
-    // FETCH STUDENT
-    // =====================================================
-
-    useEffect(() => {
-
-        const fetchStudent = async () => {
-
-            const token =
-                localStorage.getItem("adminToken");
-
-
+    const loadStudent = useCallback(
+        async ({ background = false } = {}) => {
+            const token = localStorage.getItem("adminToken");
             if (!token) {
-
-                navigate("/admin/login", {
-                    replace: true
-                });
-
+                navigate("/admin/login", { replace: true });
                 return;
             }
 
-
             try {
-
-                const response = await fetch(
-                    `${API_URL}/api/admin/students/${id}`,
-                    {
-                        method: "GET",
-
-                        headers: {
-                            Authorization:
-                                `Bearer ${token}`
-                        }
-                    }
-                );
-
-
-                const data = await response.json();
-
-
-                if (!response.ok || !data.success) {
-
-                    setError(
-                        data.message ||
-                        "Unable to load student."
-                    );
-
+                if (!background) setError("");
+                const data = await fetchStudentByIdCached({
+                    apiUrl: API_URL,
+                    token,
+                    id
+                });
+                setStudent(data);
+                setError("");
+            } catch (err) {
+                if (err.status === 401 || err.status === 403) {
+                    navigate("/admin/login", { replace: true });
                     return;
                 }
-
-
-                setStudent(data.student);
-
-
-            } catch (err) {
-
-                console.error(
-                    "View Student Error:",
-                    err
-                );
-
-                setError(
-                    "Cannot connect to backend server."
-                );
-
+                console.error("View Student Error:", err);
+                if (!background || !student) {
+                    setError(err.message || "Unable to load student.");
+                }
             } finally {
-
                 setLoading(false);
-
             }
-
-        };
-
-
-        fetchStudent();
-
-    }, [id, navigate]);
-
-
-    // =====================================================
-    // LOGOUT
-    // =====================================================
-
-    const handleLogout = () => {
-
-        localStorage.removeItem(
-            "adminToken"
-        );
-
-        localStorage.removeItem(
-            "admin"
-        );
-
-        navigate("/admin/login", {
-            replace: true
-        });
-
-    };
-
-
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
-
-    // =====================================================
-    // LOADING
-    // =====================================================
-
-    if (loading) {
-
-    return (
-
-            <div className="view-student-loading">
-
-                <div className="view-student-loader">
-                    ⏳
-                </div>
-
-                <p>
-                    Loading student details...
-                </p>
-
-            </div>
-
-        );
-
-    }
-
-
-    // =====================================================
-    // ERROR
-    // =====================================================
-
-    if (error || !student) {
-
-        return (
-
-            <div className="view-student-error-page">
-
-                <div className="view-error-icon">
-                    ⚠️
-                </div>
-
-                <h2>
-                    Student Not Found
-                </h2>
-
-                <p>
-                    {error || "Student details are unavailable."}
-                </p>
-
-                <button
-                    onClick={() =>
-                        navigate("/admin/students")
-                    }
-                >
-                    ← Back to Students
-                </button>
-
-            </div>
-
-        );
-
-    }
-
-
-    // =====================================================
-    // PAGE
-    // =====================================================
-
-    return (
-
-        <div className="view-student-page">
-
-
-            {/* =================================================
-                SIDEBAR
-            ================================================= */}
-
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
-
-
-            {/* =================================================
-                MAIN
-            ================================================= */}
-
-            <main className="view-student-main">
-
-
-                <div className="admin-mobile-header">
-
-                    <div className="admin-mobile-left">
-
-                        <button
-                            className="admin-mobile-menu-btn"
-                            onClick={() => setMobileMenuOpen(true)}
-                        >
-                            ☰
-                        </button>
-
-                        <div className="admin-mobile-brand">
-
-                            <div className="admin-mobile-brand-icon">
-                                🏠
-                            </div>
-
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                    <button
-                        className="admin-mobile-profile-btn"
-                        onClick={() => navigate("/admin/profile")}
-                    >
-                        👤
-                    </button>
-
-                </div>
-
-
-                {/* =================================================
-                    HEADER
-                ================================================= */}
-
-                <header className="view-student-header">
-
-                    <div>
-
-                        <span>
-                            STUDENT MANAGEMENT
-                        </span>
-
-                        <h1>
-                            Student Details
-                        </h1>
-
-                        <p>
-                            View complete information about
-                            this student.
-                        </p>
-
-                    </div>
-
-
-                    <div className="view-header-actions">
-
-                        <button
-                            className="view-back-btn"
-                            onClick={() =>
-                                navigate(
-                                    "/admin/students"
-                                )
-                            }
-                        >
-                            ← Manage Students
-                        </button>
-
-
-                        <button
-                            className="view-edit-btn"
-                            onClick={() =>
-                                navigate(
-                                    `/admin/students/edit/${student.id}`
-                                )
-                            }
-                        >
-                            ✏️ Edit Student
-                        </button>
-
-                    </div>
-
-                </header>
-
-
-                {/* =================================================
-                    PROFILE CARD
-                ================================================= */}
-
-                <section className="student-profile-card">
-
-
-                    <div className="student-profile-top">
-
-
-                        <div className="student-large-avatar">
-                            {student.photo ? (
-                                <img
-                                    src={getPhotoUrl(student.photo)}
-                                    alt={student.name || "Student"}
-                                    onError={(e) => {
-                                        e.currentTarget.style.display = "none";
-                                        e.currentTarget.parentElement.classList.add("photo-fallback");
-                                    }}
-                                />
-                            ) : (
-                                student.name
-                                    ?.charAt(0)
-                                    ?.toUpperCase() || "S"
-                            )}
-                        </div>
-
-
-                        <div className="student-profile-name">
-
-                            <h2>
-                                {student.name}
-                            </h2>
-
-                            <p>
-                                {student.email}
-                            </p>
-
-                            <span>
-                                Student ID: #{student.id}
-                            </span>
-
-                        </div>
-
-
-                        <div className="student-status-badge">
-                            ● Active
-                        </div>
-
-                    </div>
-
-
-                    {/* =================================================
-                        PERSONAL INFORMATION
-                    ================================================= */}
-
-                    <div className="student-details-section">
-
-                        <h3>
-                            👤 Personal Information
-                        </h3>
-
-
-                        <div className="student-details-grid">
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Full Name
-                                </span>
-
-                                <strong>
-                                    {student.name || "—"}
-                                </strong>
-
-                            </div>
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Email
-                                </span>
-
-                                <strong>
-                                    {student.email || "—"}
-                                </strong>
-
-                            </div>
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Mobile Number
-                                </span>
-
-                                <strong>
-                                    {student.mobile || "—"}
-                                </strong>
-
-                            </div>
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Parent Email
-                                </span>
-
-                                <strong>
-                                    {student.parent_email || "—"}
-                                </strong>
-
-                            </div>
-
-                        </div>
-
-                    </div>
-
-
-                    {/* =================================================
-                        ACADEMIC INFORMATION
-                    ================================================= */}
-
-                    <div className="student-details-section">
-
-                        <h3>
-                            🎓 Academic Information
-                        </h3>
-
-
-                        <div className="student-details-grid">
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    College
-                                </span>
-
-                                <strong>
-                                    {student.college || "—"}
-                                </strong>
-
-                            </div>
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Course
-                                </span>
-
-                                <strong>
-                                    {student.course || "—"}
-                                </strong>
-
-                            </div>
-
-
-                        </div>
-
-                    </div>
-
-
-                    {/* =================================================
-                        HOSTEL INFORMATION
-                    ================================================= */}
-
-                    <div className="student-details-section">
-
-                        <h3>
-                            🏠 Hostel Information
-                        </h3>
-
-
-                        <div className="student-details-grid">
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Hostel
-                                </span>
-
-                                <strong>
-                                    {student.hostel || "—"}
-                                </strong>
-
-                            </div>
-
-
-                            <div className="student-detail-item">
-
-                                <span>
-                                    Hostel Fee
-                                </span>
-
-                                <strong className="student-fee">
-
-                                    ₹
-                                    {Number(
-                                        student.hostel_fee || 0
-                                    ).toLocaleString("en-IN")}
-
-                                </strong>
-
-                            </div>
-
-
-                        </div>
-
-                    </div>
-
-
-                    {/* =================================================
-                        ACCOUNT INFORMATION
-                    ================================================= */}
-
-                    <div className="student-details-section">
-
-
-                        <h3>
-                            🔐 Account Information
-                        </h3>
-
-
-                        <div className="student-account-info">
-
-                            <div>
-
-                                <span>
-                                    Student Database ID
-                                </span>
-
-                                <strong>
-                                    #{student.id}
-                                </strong>
-
-                            </div>
-
-
-                            <div>
-
-                                <span>
-                                    Password
-                                </span>
-
-                                <strong>
-                                    ••••••••
-                                </strong>
-
-                            </div>
-
-
-                        </div>
-
-                    </div>
-
-
-                </section>
-
-
-                {/* =================================================
-                    FOOTER
-                ================================================= */}
-
-                <footer className="view-student-footer">
-
-                    <span>
-                        © 2026 Hostel Management System
-                    </span>
-
-                    <span>
-                        Admin Panel
-                    </span>
-
-                </footer>
-
-            </main>
-
-        </div>
-
+        },
+        [id, navigate, student]
     );
 
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (initial.data) {
+                loadStudent({ background: true });
+            } else {
+                loadStudent({ background: false });
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [initial.data, loadStudent]);
+
+    const active = isStudentActive(student);
+
+    return (
+        <div className="sm-page">
+            <AdminSidebar showMobileBar />
+
+            <main className="sm-main">
+                <header className="sm-topbar">
+                    <div>
+                        <span className="sm-eyebrow">STUDENT DETAILS</span>
+                        <h1>{student ? student.name : "Student Profile"}</h1>
+                        <p>Complete personal and academic record from the hostel database.</p>
+                    </div>
+
+                    <div className="sm-topbar-actions">
+                        <button
+                            type="button"
+                            className="sm-btn-secondary"
+                            onClick={() => navigate("/admin/students")}
+                        >
+                            <StudentIcon name="arrow-left" size={16} />
+                            <span>Back to Students</span>
+                        </button>
+                        {student && (
+                            <button
+                                type="button"
+                                className="sm-btn-primary"
+                                onClick={() => navigate(`/admin/students/edit/${student.id}`)}
+                            >
+                                <StudentIcon name="square-pen" size={16} />
+                                <span>Edit Student</span>
+                            </button>
+                        )}
+                    </div>
+                </header>
+
+                {error && !student ? (
+                    <section className="sm-card">
+                        <div className="sm-card-body">
+                            <div className="sm-alert sm-alert-error" role="alert">
+                                {error}
+                            </div>
+                        </div>
+                    </section>
+                ) : loading && !student ? (
+                    <section className="sm-card">
+                        <div className="sm-card-body">
+                            <div className="sm-kv-grid">
+                                {[1, 2, 3, 4, 5, 6].map((n) => (
+                                    <div key={n} className="sm-kv-item">
+                                        <div className="sm-skeleton-line" style={{ width: "40%", marginBottom: 8 }} />
+                                        <div className="sm-skeleton-line" style={{ width: "75%" }} />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                ) : (
+                    <section className="sm-card">
+                        <div className="sm-banner">
+                            <div className="sm-banner-avatar">
+                                <StudentAvatar
+                                    photo={student.photo}
+                                    name={student.name}
+                                    size={88}
+                                />
+                            </div>
+
+                            <div className="sm-banner-info">
+                                <h2>{student.name}</h2>
+                                <p>
+                                    STU-{String(student.id).padStart(4, "0")} · {student.hostel || "Hostel"}
+                                </p>
+                                <span>{student.email}</span>
+                            </div>
+
+                            <div>
+                                <span className={active ? "sm-badge-active" : "sm-badge-cancelled"}>
+                                    {active ? "Active Admission" : "Cancelled"}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="sm-card-body">
+                            <div>
+                                <h3 className="sm-section-title">Personal Information</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>Full Name</span>
+                                        <strong>{student.name || "—"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Email Address</span>
+                                        <strong>{student.email || "—"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Mobile Number</span>
+                                        <strong>{student.mobile || "—"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Parent Email</span>
+                                        <strong>{student.parent_email || "—"}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Academic &amp; Hostel Information</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>College</span>
+                                        <strong>{student.college || "—"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Course</span>
+                                        <strong>{student.course || "—"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Hostel</span>
+                                        <strong>{student.hostel || "—"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Admission Status</span>
+                                        <strong>{student.admission_status || student.status || "Active"}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                )}
+
+                <footer className="sm-footer">
+                    <span>© {new Date().getFullYear()} Hostel Management System</span>
+                    <span>Admin Panel</span>
+                </footer>
+            </main>
+        </div>
+    );
 }
 
 export default ViewStudent;
