@@ -177,6 +177,16 @@
   gap: 16px 20px;
 }
 
+.hc-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hc-date-input {
+  max-width: 320px;
+}
+
 .hc-col-full {
   grid-column: 1 / -1;
 }
@@ -223,8 +233,15 @@
 }
 
 .hc-textarea {
-  min-height: 92px;
+  min-height: 100px;
   resize: vertical;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.hc-textarea-address {
+  min-height: 108px;
 }
 
 .hc-help {
@@ -665,6 +682,10 @@
   .hc-actions-row button {
     width: 100%;
     justify-content: center;
+  }
+
+  .hc-date-input {
+    max-width: 100%;
   }
 }
 

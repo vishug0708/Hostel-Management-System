@@ -160,12 +160,21 @@ const HostelCancellation = () => {
     setError("");
     setNotice("");
 
-    if (!permanentAddress.trim() || permanentAddress.trim().length < 6) {
-      setError("Please enter your permanent address before requesting Parent OTP.");
+    const trimmedAddress = permanentAddress.trim();
+    if (!trimmedAddress || trimmedAddress.length < 6) {
+      setError("Please enter a valid permanent address (at least 6 characters) before requesting Parent OTP.");
+      return;
+    }
+    if (trimmedAddress.length > 500) {
+      setError("Permanent address must not exceed 500 characters.");
       return;
     }
     if (!expectedLeavingDate) {
       setError("Please select your expected leaving date.");
+      return;
+    }
+    if (expectedLeavingDate < getTodayIstInputMin()) {
+      setError("Expected leaving date cannot be in the past.");
       return;
     }
     if (!cancellationReason.trim() || cancellationReason.trim().length < 10) {
@@ -205,15 +214,15 @@ const HostelCancellation = () => {
       }
 
       if (!res.ok || !data?.success) {
-        throw new Error(data?.message || "Failed to send Parent OTP.");
+        throw new Error(data?.message || "Unable to send OTP. Please try again later.");
       }
 
       setOtpSent(true);
       setOtpVerified(false);
       setVerificationToken("");
-      setNotice(data.message || "Verification OTP sent to registered parent email.");
+      setNotice(data.message || "OTP sent successfully to your registered parent's email.");
     } catch (err) {
-      setError(err.message || "Unable to send Parent OTP.");
+      setError(err.message || "Unable to send OTP. Please try again later.");
     } finally {
       setOtpSending(false);
     }
@@ -260,7 +269,7 @@ const HostelCancellation = () => {
         if (data?.requires_new_otp) {
           setOtpSent(false);
         }
-        throw new Error(data?.message || "Invalid OTP.");
+        throw new Error(data?.message || "Invalid OTP. Please try again.");
       }
 
       setOtpVerified(true);
@@ -748,17 +757,17 @@ const HostelCancellation = () => {
               <div className="hc-card-header">
                 <div>
                   <h3>Cancellation Information</h3>
-                  <span>Provide your leaving schedule, address, and reason for cancellation</span>
+                  <span>Provide your expected leaving date, permanent address, and cancellation reason</span>
                 </div>
               </div>
 
-              <div className="hc-form-grid">
+              <div className="hc-form-stack">
                 <div className="hc-field">
                   <label htmlFor="hc-expected-leaving">Expected Leaving Date *</label>
                   <input
                     id="hc-expected-leaving"
                     type="date"
-                    className="hc-input"
+                    className="hc-input hc-date-input"
                     min={getTodayIstInputMin()}
                     required
                     value={expectedLeavingDate}
@@ -770,25 +779,12 @@ const HostelCancellation = () => {
                 </div>
 
                 <div className="hc-field">
-                  <label htmlFor="hc-refund-method">Refund Method (Read-Only)</label>
-                  <input
-                    id="hc-refund-method"
-                    type="text"
-                    className="hc-input"
-                    value={overview?.refund_info?.method || "Razorpay — Original Payment Method (Test Mode)"}
-                    readOnly
-                  />
-                  <p className="hc-help">
-                    Simulated refund via Razorpay Test Mode. No real money will be transferred.
-                  </p>
-                </div>
-
-                <div className="hc-field hc-col-full">
                   <label htmlFor="hc-perm-address">Permanent Address *</label>
                   <textarea
                     id="hc-perm-address"
-                    className="hc-textarea"
-                    placeholder="Enter complete permanent residential address"
+                    className="hc-textarea hc-textarea-address"
+                    placeholder="Enter your complete permanent residential address"
+                    maxLength={500}
                     required
                     value={permanentAddress}
                     onChange={(e) => {
@@ -796,14 +792,18 @@ const HostelCancellation = () => {
                       invalidateOtpIfChanged();
                     }}
                   />
+                  <p className="hc-help">
+                    Include house or flat number, street, area, city, district, state and PIN code.
+                  </p>
                 </div>
 
-                <div className="hc-field hc-col-full">
+                <div className="hc-field">
                   <label htmlFor="hc-reason">Reason for Hostel Admission Cancellation *</label>
                   <textarea
                     id="hc-reason"
                     className="hc-textarea"
                     placeholder="State clearly why you are cancelling your hostel admission (at least 10 characters)"
+                    maxLength={1000}
                     required
                     value={cancellationReason}
                     onChange={(e) => {
