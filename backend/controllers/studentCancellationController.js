@@ -610,31 +610,32 @@ const sendParentOtp = async (req, res) => {
         });
 
         if (!emailResult?.success) {
+            console.error(
+                "Send Parent Cancellation OTP Email Failed:",
+                emailResult?.errorCode || "EMAIL_DELIVERY_FAILED"
+            );
             await db.query(
                 `UPDATE hostel_cancellation_otps SET invalidated_at = UTC_TIMESTAMP() WHERE id = ?`,
                 [insertOtp.insertId]
             );
             return res.status(502).json({
                 success: false,
-                message:
-                    emailResult?.message ||
-                    "Failed to deliver verification email to parent email. Please check email service configuration."
+                message: "Unable to send OTP. Please try again later."
             });
         }
 
         return res.status(200).json({
             success: true,
-            message: `6-digit verification OTP sent to ${profile.masked_parent_email}. Valid for ${OTP_EXPIRY_MINUTES} minutes.`,
+            message: "OTP sent successfully to your registered parent's email.",
             masked_parent_email: profile.masked_parent_email,
             cooldown_seconds: OTP_RESEND_COOLDOWN_SECONDS,
             expires_in_seconds: OTP_EXPIRY_MINUTES * 60
         });
     } catch (err) {
-        console.error("Send Parent Cancellation OTP Error:", err);
+        console.error("Send Parent Cancellation OTP Error:", err.code || err.message);
         return res.status(500).json({
             success: false,
-            message: "Unable to send parent verification OTP.",
-            error: err.message
+            message: "Unable to send OTP. Please try again later."
         });
     }
 };
@@ -688,7 +689,7 @@ const verifyParentOtp = async (req, res) => {
             );
             return res.status(400).json({
                 success: false,
-                message: "This OTP has expired. Please request a new Parent OTP."
+                message: "OTP expired. Please request a new OTP."
             });
         }
 
@@ -742,7 +743,7 @@ const verifyParentOtp = async (req, res) => {
                 attempts_remaining: left,
                 message: exhausted
                     ? "Maximum incorrect OTP attempts reached. Please request a new OTP."
-                    : `Invalid OTP. ${left} attempt${left === 1 ? "" : "s"} remaining.`
+                    : "Invalid OTP. Please try again."
             });
         }
 
@@ -765,11 +766,10 @@ const verifyParentOtp = async (req, res) => {
             context_hash: currentContextHash
         });
     } catch (err) {
-        console.error("Verify Parent Cancellation OTP Error:", err);
+        console.error("Verify Parent Cancellation OTP Error:", err.code || err.message);
         return res.status(500).json({
             success: false,
-            message: "Unable to verify OTP.",
-            error: err.message
+            message: "Unable to verify OTP. Please try again later."
         });
     }
 };
@@ -962,10 +962,9 @@ const submitCancellationApplication = async (req, res) => {
 
         await connection.query(
             `UPDATE students
-             SET permanent_address = ?,
-                 admission_status = 'Pending Cancellation'
+             SET admission_status = 'Pending Cancellation'
              WHERE id = ?`,
-            [permanentAddress, studentId]
+            [studentId]
         );
 
         // Pre-seed financial snapshot from real DB invoices/payments cleanly
