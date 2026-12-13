@@ -162,7 +162,8 @@ const getStudents = async (req, res) => {
                 college,
                 course,
                 hostel,
-                hostel_fee,
+                status,
+                admission_status,
                 photo
             FROM students
             ORDER BY id ASC
@@ -211,6 +212,8 @@ const getStudentById = async (req, res) => {
                 course,
                 hostel,
                 hostel_fee,
+                status,
+                admission_status,
                 photo
             FROM students
             WHERE id = ?
