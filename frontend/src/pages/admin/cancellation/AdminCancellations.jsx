@@ -68,7 +68,7 @@ export default function AdminCancellations() {
           <div>
             <span className="hc-eyebrow">ADMIN CLEARANCE &amp; REFUNDS</span>
             <h1>Hostel Cancellation</h1>
-            <p>Verify student financial dues, authorize final checkout passes, and execute Razorpay Test Mode refunds.</p>
+            <p>Verify student financial dues, authorize final checkout passes, and complete refund settlements.</p>
           </div>
         </header>
 

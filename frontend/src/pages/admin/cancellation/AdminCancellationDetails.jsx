@@ -36,15 +36,12 @@ export default function AdminCancellationDetails() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  // Financial Adjustment fields
-  const [refundEligiblePayments, setRefundEligiblePayments] = useState("0");
-  const [securityDeposit, setSecurityDeposit] = useState("0");
-  const [pendingElectricity, setPendingElectricity] = useState("0");
-  const [damageCharges, setDamageCharges] = useState("0");
-  const [otherDeductions, setOtherDeductions] = useState("0");
-  const [duesWaived, setDuesWaived] = useState(false);
-  const [adjustmentRemarks, setAdjustmentRemarks] = useState("");
-  const [waiverRemarks, setWaiverRemarks] = useState("");
+  // Financial Adjustment fields (blank initially for unverified applications)
+  const [refundEligiblePayments, setRefundEligiblePayments] = useState("");
+  const [securityDeposit, setSecurityDeposit] = useState("");
+  const [pendingElectricity, setPendingElectricity] = useState("");
+  const [damageCharges, setDamageCharges] = useState("");
+  const [otherDeductions, setOtherDeductions] = useState("");
 
   // Approval / Rejection modal states
   const [adminRemarks, setAdminRemarks] = useState("");
@@ -79,14 +76,21 @@ export default function AdminCancellationDetails() {
       setDetail(reqRow);
 
       const f = reqRow.financial || {};
-      setRefundEligiblePayments(String(f.refund_eligible_payments ?? 0));
-      setSecurityDeposit(String(f.security_deposit ?? 0));
-      setPendingElectricity(String(f.pending_electricity_charges ?? 0));
-      setDamageCharges(String(f.damage_charges ?? 0));
-      setOtherDeductions(String(f.other_deductions ?? 0));
-      setDuesWaived(Boolean(f.dues_waived));
-      setAdjustmentRemarks(f.adjustment_remarks || "");
-      setWaiverRemarks(f.waiver_remarks || "");
+      const hasSavedVerification =
+        Boolean(f.is_verified) || f.clearance_status === "Pending Dues" || reqRow.admin_approval_status === "Approved";
+      if (hasSavedVerification) {
+        setRefundEligiblePayments(String(f.refund_eligible_payments ?? 0));
+        setSecurityDeposit(String(f.security_deposit ?? 0));
+        setPendingElectricity(String(f.pending_electricity_charges ?? 0));
+        setDamageCharges(String(f.damage_charges ?? 0));
+        setOtherDeductions(String(f.other_deductions ?? 0));
+      } else {
+        setRefundEligiblePayments("");
+        setSecurityDeposit("");
+        setPendingElectricity("");
+        setDamageCharges("");
+        setOtherDeductions("");
+      }
       setAdminRemarks(reqRow.admin_remarks || "");
     } catch (err) {
       setError(err.message || "Unable to fetch cancellation details.");
@@ -139,15 +143,16 @@ export default function AdminCancellationDetails() {
 
   const handleVerifyFinancial = (e) => {
     e.preventDefault();
+    if (!areFinancialInputsValid) {
+      setError("Please enter valid non-negative amounts for all 5 financial fields.");
+      return;
+    }
     callAdminAction("financial-clearance", {
-      refund_eligible_payments: Number(refundEligiblePayments || 0),
-      security_deposit: Number(securityDeposit || 0),
-      pending_electricity_charges: Number(pendingElectricity || 0),
-      damage_charges: Number(damageCharges || 0),
-      other_deductions: Number(otherDeductions || 0),
-      dues_waived: duesWaived,
-      adjustment_remarks: adjustmentRemarks,
-      waiver_remarks: waiverRemarks
+      refund_eligible_payments: Number(refundEligiblePayments),
+      security_deposit: Number(securityDeposit),
+      pending_electricity_charges: Number(pendingElectricity),
+      damage_charges: Number(damageCharges),
+      other_deductions: Number(otherDeductions)
     });
   };
 
@@ -167,12 +172,29 @@ export default function AdminCancellationDetails() {
   const fin = detail?.financial || {};
   const maxRzpCap = Number(fin.max_razorpay_refundable || 0);
   const pendingHostel = Number(fin.pending_hostel_fees || 0);
-  const effectivePending = duesWaived ? 0 : pendingHostel + Number(pendingElectricity || 0);
-  const previewDeductions = effectivePending + Number(damageCharges || 0) + Number(otherDeductions || 0);
-  const previewRefundable = Math.max(
-    0,
-    Math.min(maxRzpCap, Number(refundEligiblePayments || 0) - previewDeductions)
-  );
+
+  const isValidMoneyInput = (v) => v !== "" && v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) >= 0;
+  const allFieldsEntered =
+    isValidMoneyInput(refundEligiblePayments) &&
+    isValidMoneyInput(securityDeposit) &&
+    isValidMoneyInput(pendingElectricity) &&
+    isValidMoneyInput(damageCharges) &&
+    isValidMoneyInput(otherDeductions);
+
+  const numEligible = allFieldsEntered ? Number(refundEligiblePayments) : 0;
+  const numSecDep = allFieldsEntered ? Number(securityDeposit) : 0;
+  const numElec = allFieldsEntered ? Number(pendingElectricity) : 0;
+  const numDmg = allFieldsEntered ? Number(damageCharges) : 0;
+  const numOther = allFieldsEntered ? Number(otherDeductions) : 0;
+
+  const previewDeductions = pendingHostel + numElec + numDmg + numOther;
+  const previewOutstandingDues = allFieldsEntered ? Math.max(0, previewDeductions - numEligible) : 0;
+  const previewRefundable = allFieldsEntered
+    ? Math.max(0, Math.min(maxRzpCap, numEligible - previewDeductions))
+    : 0;
+
+  const areFinancialInputsValid =
+    allFieldsEntered && numSecDep <= numEligible && numEligible <= maxRzpCap;
 
   const canVerifyFinancial =
     detail?.rector_approval_status === "Approved" &&
@@ -185,12 +207,13 @@ export default function AdminCancellationDetails() {
     detail?.admin_approval_status === "Pending" &&
     detail?.final_cancellation_status === "In Progress";
 
-  const canInitiateRefund =
+  const isZeroRefundCase = Number(detail?.approved_refund_amount || 0) <= 0;
+
+  const canShowSettlementActions =
     detail?.admin_approval_status === "Approved" &&
     detail?.financial_clearance_status === "Verified" &&
     detail?.security_checkout_status === "Completed" &&
-    detail?.final_cancellation_status === "In Progress" &&
-    ["Not Initiated", "Failed", "Pending", "Processing", "Not Required"].includes(detail?.refund_status);
+    detail?.final_cancellation_status === "In Progress";
 
   const photoUrl = resolveStudentPhotoUrl(detail?.student_photo);
 
@@ -203,7 +226,7 @@ export default function AdminCancellationDetails() {
           <div>
             <span className="hc-eyebrow">ADMIN CANCELLATION REVIEW</span>
             <h1>{detail ? `Cancellation · ${detail.cancellation_code}` : "Cancellation Details"}</h1>
-            <p>Verify financials, approve final checkout pass, and process Razorpay Test Mode refunds safely.</p>
+            <p>Verify financials, approve final checkout pass, and complete refund settlement.</p>
           </div>
           <button
             type="button"
@@ -292,8 +315,8 @@ export default function AdminCancellationDetails() {
             <section className="hc-card">
               <div className="hc-card-header">
                 <div>
-                  <h3>Razorpay Fee Payments &amp; Eligibility</h3>
-                  <span>Only captured Razorpay Test payments with remaining balance can be refunded</span>
+                  <h3>Fee Payments &amp; Refund Eligibility</h3>
+                  <span>Captured Razorpay payments eligible for refund settlement</span>
                 </div>
               </div>
 
@@ -356,17 +379,23 @@ export default function AdminCancellationDetails() {
                   <span className="hc-kv-label">Pending Hostel Fees</span>
                   <strong>{formatINR(fin.pending_hostel_fees)}</strong>
                 </div>
+                <div className="hc-kv-item">
+                  <span className="hc-kv-label">Remaining Refundable Cap</span>
+                  <strong>{formatINR(maxRzpCap)}</strong>
+                </div>
               </div>
 
               <div className="hc-form-grid">
                 <div className="hc-field">
-                  <label htmlFor="af-elig">Refund-Eligible Payments (₹)</label>
+                  <label htmlFor="af-elig">Refund-Eligible Payments (₹) *</label>
                   <input
                     id="af-elig"
                     type="number"
                     min="0"
                     max={maxRzpCap}
                     step="0.01"
+                    placeholder="Enter amount (0 if none)"
+                    required
                     className="hc-input"
                     disabled={!canVerifyFinancial}
                     value={refundEligiblePayments}
@@ -374,12 +403,14 @@ export default function AdminCancellationDetails() {
                   />
                 </div>
                 <div className="hc-field">
-                  <label htmlFor="af-secdep">Security Deposit Included (₹)</label>
+                  <label htmlFor="af-secdep">Security Deposit Included (₹) *</label>
                   <input
                     id="af-secdep"
                     type="number"
                     min="0"
                     step="0.01"
+                    placeholder="Enter amount (0 if none)"
+                    required
                     className="hc-input"
                     disabled={!canVerifyFinancial}
                     value={securityDeposit}
@@ -387,12 +418,14 @@ export default function AdminCancellationDetails() {
                   />
                 </div>
                 <div className="hc-field">
-                  <label htmlFor="af-elec">Pending Electricity Charges (₹)</label>
+                  <label htmlFor="af-elec">Pending Electricity Charges (₹) *</label>
                   <input
                     id="af-elec"
                     type="number"
                     min="0"
                     step="0.01"
+                    placeholder="Enter amount (0 if none)"
+                    required
                     className="hc-input"
                     disabled={!canVerifyFinancial}
                     value={pendingElectricity}
@@ -400,12 +433,14 @@ export default function AdminCancellationDetails() {
                   />
                 </div>
                 <div className="hc-field">
-                  <label htmlFor="af-dmg">Damage Charges (₹)</label>
+                  <label htmlFor="af-dmg">Damage Charges (₹) *</label>
                   <input
                     id="af-dmg"
                     type="number"
                     min="0"
                     step="0.01"
+                    placeholder="Enter amount (0 if none)"
+                    required
                     className="hc-input"
                     disabled={!canVerifyFinancial}
                     value={damageCharges}
@@ -413,12 +448,14 @@ export default function AdminCancellationDetails() {
                   />
                 </div>
                 <div className="hc-field">
-                  <label htmlFor="af-other">Other Deductions (₹)</label>
+                  <label htmlFor="af-other">Other Deductions (₹) *</label>
                   <input
                     id="af-other"
                     type="number"
                     min="0"
                     step="0.01"
+                    placeholder="Enter amount (0 if none)"
+                    required
                     className="hc-input"
                     disabled={!canVerifyFinancial}
                     value={otherDeductions}
@@ -431,44 +468,45 @@ export default function AdminCancellationDetails() {
                     type="text"
                     readOnly
                     className="hc-input"
-                    value={`${formatINR(previewRefundable)} (Total Deductions: ${formatINR(previewDeductions)})`}
-                  />
-                </div>
-
-                {(pendingHostel + Number(pendingElectricity || 0) > 0 || duesWaived) && (
-                  <div className="hc-field hc-col-full">
-                    <label className="hc-checkbox-label">
-                      <input
-                        type="checkbox"
-                        disabled={!canVerifyFinancial}
-                        checked={duesWaived}
-                        onChange={(e) => setDuesWaived(e.target.checked)}
-                      />
-                      <span>Waive remaining pending dues with documented Admin remark (required if dues remain unpaid)</span>
-                    </label>
-                  </div>
-                )}
-
-                <div className="hc-field hc-col-full">
-                  <label htmlFor="af-rem">Financial Adjustment / Waiver Remarks</label>
-                  <input
-                    id="af-rem"
-                    type="text"
-                    className="hc-input"
-                    disabled={!canVerifyFinancial}
-                    placeholder="Document any authorized deductions or dues waiver reason"
-                    value={duesWaived ? waiverRemarks || adjustmentRemarks : adjustmentRemarks}
-                    onChange={(e) => {
-                      setAdjustmentRemarks(e.target.value);
-                      if (duesWaived) setWaiverRemarks(e.target.value);
-                    }}
+                    value={
+                      !allFieldsEntered
+                        ? "Enter all 5 amounts to preview"
+                        : previewOutstandingDues > 0
+                        ? `Outstanding Dues: ${formatINR(previewOutstandingDues)} (Clearance Blocked)`
+                        : `${formatINR(previewRefundable)} (Total Deductions: ${formatINR(previewDeductions)})`
+                    }
                   />
                 </div>
               </div>
 
+              {allFieldsEntered && previewOutstandingDues > 0 && (
+                <div className="hc-alert hc-alert-error" style={{ marginTop: 14 }}>
+                  <span>
+                    Total deductions ({formatINR(previewDeductions)}) exceed refund-eligible payments ({formatINR(numEligible)}).
+                    Remaining outstanding dues of <strong>{formatINR(previewOutstandingDues)}</strong> must be resolved before financial clearance.
+                  </span>
+                </div>
+              )}
+
+              {allFieldsEntered && numSecDep > numEligible && (
+                <div className="hc-alert hc-alert-error" style={{ marginTop: 14 }}>
+                  <span>Security Deposit Included cannot exceed Refund-Eligible Payments.</span>
+                </div>
+              )}
+
+              {allFieldsEntered && numEligible > maxRzpCap && (
+                <div className="hc-alert hc-alert-error" style={{ marginTop: 14 }}>
+                  <span>Refund-Eligible Payments cannot exceed Remaining Refundable Cap ({formatINR(maxRzpCap)}).</span>
+                </div>
+              )}
+
               {canVerifyFinancial && (
                 <div style={{ marginTop: 14 }}>
-                  <button type="submit" className="hc-btn-primary" disabled={acting}>
+                  <button
+                    type="submit"
+                    className="hc-btn-primary"
+                    disabled={acting || !areFinancialInputsValid}
+                  >
                     {acting ? "Verifying..." : "Verify Financial Clearance"}
                   </button>
                 </div>
@@ -522,16 +560,22 @@ export default function AdminCancellationDetails() {
               </section>
             )}
 
-            {/* SECURITY CHECKOUT & TEST MODE REFUND SECTION */}
+            {/* FINAL CHECKOUT & REFUND SETTLEMENT SECTION */}
             {(detail.admin_approval_status === "Approved" || (detail.refunds || []).length > 0) && (
               <section className="hc-card">
                 <div className="hc-card-header">
                   <div>
-                    <h3>Security Final Checkout &amp; Razorpay Test Mode Refund</h3>
-                    <span>Test Mode Only · Strictly rejects live credentials</span>
+                    <h3>Final Checkout &amp; Refund Settlement</h3>
+                    <span>
+                      {detail.final_cancellation_status === "Completed"
+                        ? "Hostel admission cancellation and settlement completed"
+                        : isZeroRefundCase
+                        ? "Zero-refund settlement — complete cancellation after Security checkout"
+                        : "Process Razorpay refund settlement after Security checkout"}
+                    </span>
                   </div>
                   <span className={`hc-badge ${badgeClass(detail.refund_status)}`}>
-                    Refund: {detail.refund_status}
+                    {detail.refund_status === "Not Required" ? "No Refund Required" : `Refund: ${detail.refund_status}`}
                   </span>
                 </div>
 
@@ -545,38 +589,85 @@ export default function AdminCancellationDetails() {
                     <strong>{detail.security_checkout_status}</strong>
                   </div>
                   <div className="hc-kv-item">
-                    <span className="hc-kv-label">Actual Checkout Timestamp</span>
+                    <span className="hc-kv-label">Actual Checkout Date &amp; Time</span>
                     <strong>{detail.checkout?.actual_checkout_at ? formatPortalDateTime(detail.checkout.actual_checkout_at) : "Pending Security Scan"}</strong>
+                  </div>
+                  <div className="hc-kv-item">
+                    <span className="hc-kv-label">Financial Clearance</span>
+                    <strong>{detail.financial_clearance_status}</strong>
                   </div>
                   <div className="hc-kv-item">
                     <span className="hc-kv-label">Approved Refund Amount</span>
                     <strong style={{ color: "#0f766e" }}>{formatINR(detail.approved_refund_amount || 0)}</strong>
                   </div>
+                  <div className="hc-kv-item">
+                    <span className="hc-kv-label">Refund Method</span>
+                    <strong>{isZeroRefundCase ? "Not Required" : "Razorpay"}</strong>
+                  </div>
+                  <div className="hc-kv-item">
+                    <span className="hc-kv-label">Refund Status</span>
+                    <strong>{detail.refund_status === "Not Required" ? "No Refund Required" : detail.refund_status}</strong>
+                  </div>
                 </div>
 
-                {canInitiateRefund && (
-                  <div className="hc-actions-row" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-                    <button
-                      type="button"
-                      className="hc-btn-primary"
-                      disabled={acting}
-                      onClick={() => callAdminAction("refund", {})}
-                    >
-                      {detail.refund_status === "Failed"
-                        ? "Retry Test Refund"
-                        : Number(detail.approved_refund_amount || 0) <= 0
-                        ? "Complete Zero-Refund Settlement"
-                        : "Initiate Test Refund"}
-                    </button>
+                {detail.final_cancellation_status === "Completed" && (
+                  <div className="hc-kv-grid" style={{ marginBottom: 16, paddingTop: 12, borderTop: "1px solid #e2e8f0" }}>
+                    <div className="hc-kv-item">
+                      <span className="hc-kv-label">Cancellation Status</span>
+                      <strong>Completed</strong>
+                    </div>
+                    <div className="hc-kv-item">
+                      <span className="hc-kv-label">Financial Settlement</span>
+                      <strong>Completed</strong>
+                    </div>
+                    <div className="hc-kv-item">
+                      <span className="hc-kv-label">Student Portal Access</span>
+                      <strong>Deactivated</strong>
+                    </div>
+                    <div className="hc-kv-item">
+                      <span className="hc-kv-label">Room Allocation</span>
+                      <strong>Released</strong>
+                    </div>
+                    <div className="hc-kv-item">
+                      <span className="hc-kv-label">Completion Date &amp; Time</span>
+                      <strong>{detail.finalized_at ? formatPortalDateTime(detail.finalized_at) : "—"}</strong>
+                    </div>
+                  </div>
+                )}
 
-                    {(detail.refund_status === "Processing" || detail.refund_status === "Pending") && (
+                {canShowSettlementActions && (
+                  <div className="hc-actions-row" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+                    {isZeroRefundCase ? (
                       <button
                         type="button"
-                        className="hc-btn-secondary"
+                        className="hc-btn-primary"
                         disabled={acting}
-                        onClick={() => callAdminAction("refund/verify", {})}
+                        onClick={() => callAdminAction("complete", {})}
                       >
-                        Verify Refund Status
+                        {acting ? "Completing..." : "Complete Cancellation"}
+                      </button>
+                    ) : detail.refund_status === "Processing" || detail.refund_status === "Pending" ? (
+                      <>
+                        <button type="button" className="hc-btn-primary" disabled>
+                          Processing Refund
+                        </button>
+                        <button
+                          type="button"
+                          className="hc-btn-secondary"
+                          disabled={acting}
+                          onClick={() => callAdminAction("refund/verify", {})}
+                        >
+                          Verify Refund Status
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="hc-btn-primary"
+                        disabled={acting}
+                        onClick={() => callAdminAction("refund", {})}
+                      >
+                        {detail.refund_status === "Failed" ? "Retry Refund" : "Process Refund"}
                       </button>
                     )}
                   </div>

@@ -376,7 +376,7 @@ const HostelCancellation = () => {
             <h1>Hostel Cancellation</h1>
             <p>
               {activeApp
-                ? "Track your hostel admission cancellation, room clearance, checkout pass, and Test Mode refund."
+                ? "Track your hostel admission cancellation, room clearance, checkout pass, and refund settlement."
                 : "Submit your formal hostel admission cancellation application with Parent Email OTP verification."}
             </p>
           </div>
@@ -644,7 +644,7 @@ const HostelCancellation = () => {
                 </div>
                 <div className="hc-kv-item">
                   <span className="hc-kv-label">Refund Mode</span>
-                  <strong>Razorpay — Test Mode (Simulated)</strong>
+                  <strong>{activeApp.refund?.refund_method || "Razorpay"}</strong>
                 </div>
               </div>
             </section>
