@@ -1,72 +1,67 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import {
+    fetchRoomsCached,
+    getCachedRooms,
+    invalidateRoomCache
+} from "./roomCache";
+import { RoomIcon } from "./roomUi";
 import "./ManageRooms.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const ManageRooms = () => {
     const navigate = useNavigate();
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-    const [rooms, setRooms] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const initialCache = useMemo(() => getCachedRooms(), []);
+    const [rooms, setRooms] = useState(() => initialCache.data || []);
+    const [loading, setLoading] = useState(() => !initialCache.data);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [selectedBlock, setSelectedBlock] = useState("All");
     const [deletingId, setDeletingId] = useState(null);
 
-    useEffect(() => {
-        fetchRooms();
-    }, []);
-
-    const fetchRooms = async () => {
+    const fetchRooms = useCallback(async ({ background = false } = {}) => {
+        const token = localStorage.getItem("adminToken");
+        if (!token) {
+            navigate("/admin/login", { replace: true });
+            return;
+        }
         try {
-            setLoading(true);
+            if (!background) setError("");
+            const list = await fetchRoomsCached({
+                apiUrl: API_URL,
+                token,
+                forceRefresh: background
+            });
+            setRooms(list);
             setError("");
-
-            const token =
-                localStorage.getItem("adminToken");
-
-            const response = await fetch(
-                `${API_URL}/api/admin/rooms`,
-                {
-                    method: "GET",
-                    headers: {
-                        Authorization:
-                            `Bearer ${token}`
-                    }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message ||
-                    "Failed to load rooms."
-                );
-            }
-
-            setRooms(
-                Array.isArray(data.rooms)
-                    ? data.rooms
-                    : []
-            );
         } catch (err) {
-            console.error(
-                "Fetch Rooms Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Unable to load rooms."
-            );
+            if (err.status === 401 || err.status === 403) {
+                navigate("/admin/login", { replace: true });
+                return;
+            }
+            console.error("Fetch Rooms Error:", err);
+            if (!background || rooms.length === 0) {
+                setError(err.message || "Unable to load rooms.");
+            }
         } finally {
             setLoading(false);
         }
-    };
+    }, [navigate, rooms.length]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (initialCache.data) {
+                if (initialCache.isStale) {
+                    fetchRooms({ background: true });
+                }
+            } else {
+                fetchRooms({ background: false });
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [fetchRooms, initialCache.data, initialCache.isStale]);
 
     const blocks = useMemo(() => {
         const uniqueBlocks = [
@@ -269,6 +264,7 @@ const ManageRooms = () => {
                 );
             }
 
+            invalidateRoomCache(room.id);
             setRooms((prev) =>
                 prev.filter(
                     (item) =>
@@ -344,10 +340,6 @@ const ManageRooms = () => {
         );
     };
 
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
-
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
         localStorage.removeItem("admin");
@@ -357,23 +349,11 @@ const ManageRooms = () => {
     return (
         <div className="admin-dashboard manage-rooms-dashboard">
             <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
+                showMobileBar
                 onLogout={handleLogout}
             />
 
             <div className="manage-rooms-main">
-                <div className="admin-mobile-header">
-                    <div className="admin-mobile-left">
-                        <button className="admin-mobile-menu-btn" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
-                        <div className="admin-mobile-brand">
-                            <div className="admin-mobile-brand-icon">🏠</div>
-                            <div><strong>Hostel</strong><span>Admin Panel</span></div>
-                        </div>
-                    </div>
-                    <button className="admin-mobile-profile-btn" onClick={() => navigate("/admin/profile")} aria-label="Admin profile">👤</button>
-                </div>
-
                 <main className="manage-rooms-page">
 
             {/* HEADER */}
@@ -383,7 +363,7 @@ const ManageRooms = () => {
                 <div>
 
                     <span className="manage-rooms-label">
-                        ADMIN PANEL
+                        HOSTEL MANAGEMENT
                     </span>
 
                     <h1>
@@ -391,35 +371,34 @@ const ManageRooms = () => {
                     </h1>
 
                     <p>
-                        Manage hostel rooms,
-                        blocks and bed allocation.
+                        Manage hostel rooms, blocks, and bed allocation.
                     </p>
 
                 </div>
+
+                <button
+                    type="button"
+                    className="manage-rooms-add-btn"
+                    onClick={() => navigate("/admin/rooms/add")}
+                >
+                    <RoomIcon name="plus" size={17} />
+                    <span>Add Room</span>
+                </button>
 
             </div>
 
             {/* ERROR */}
 
             {error && (
-                <div className="manage-rooms-alert">
-
-                    <span>
-                        ⚠️
-                    </span>
-
-                    <p>
-                        {error}
-                    </p>
-
+                <div className="manage-rooms-alert" role="alert">
+                    <p>{error}</p>
                     <button
-                        onClick={() =>
-                            setError("")
-                        }
+                        type="button"
+                        onClick={() => setError("")}
+                        aria-label="Dismiss error"
                     >
                         ×
                     </button>
-
                 </div>
             )}
 
@@ -428,103 +407,53 @@ const ManageRooms = () => {
             <div className="manage-rooms-stats">
 
                 <div className="manage-room-stat-card">
-
                     <div className="manage-room-stat-icon">
-                        🏢
+                        <RoomIcon name="building" size={21} />
                     </div>
-
                     <div>
-                        <span>
-                            TOTAL ROOMS
-                        </span>
-
-                        <strong>
-                            {
-                                overallStats.totalRooms
-                            }
-                        </strong>
+                        <span>TOTAL ROOMS</span>
+                        <strong>{overallStats.totalRooms}</strong>
                     </div>
-
                 </div>
 
                 <div className="manage-room-stat-card">
-
                     <div className="manage-room-stat-icon">
-                        🛏️
+                        <RoomIcon name="bed-double" size={21} />
                     </div>
-
                     <div>
-                        <span>
-                            TOTAL BEDS
-                        </span>
-
-                        <strong>
-                            {
-                                overallStats.totalBeds
-                            }
-                        </strong>
+                        <span>TOTAL BEDS</span>
+                        <strong>{overallStats.totalBeds}</strong>
                     </div>
-
                 </div>
 
                 <div className="manage-room-stat-card">
-
                     <div className="manage-room-stat-icon allocated">
-                        🔴
+                        <RoomIcon name="user-check" size={21} />
                     </div>
-
                     <div>
-                        <span>
-                            ALLOCATED
-                        </span>
-
-                        <strong>
-                            {
-                                overallStats.allocatedBeds
-                            }
-                        </strong>
+                        <span>ALLOCATED</span>
+                        <strong>{overallStats.allocatedBeds}</strong>
                     </div>
-
                 </div>
 
                 <div className="manage-room-stat-card">
-
                     <div className="manage-room-stat-icon vacant">
-                        🟢
+                        <RoomIcon name="check-circle" size={21} />
                     </div>
-
                     <div>
-                        <span>
-                            VACANT
-                        </span>
-
-                        <strong>
-                            {
-                                overallStats.vacantBeds
-                            }
-                        </strong>
+                        <span>VACANT</span>
+                        <strong>{overallStats.vacantBeds}</strong>
                     </div>
-
                 </div>
 
                 <div className="manage-room-stat-card">
-
                     <div className="manage-room-stat-icon occupied">
-                        🔒
+                        <RoomIcon name="lock" size={21} />
                     </div>
-
                     <div>
-                        <span>
-                            FULL ROOMS
-                        </span>
-
-                        <strong>
-                            {
-                                overallStats.occupiedRooms
-                            }
-                        </strong>
+                        <span>FULL ROOMS</span>
+                        <strong>{overallStats.occupiedRooms}</strong>
                     </div>
-
                 </div>
 
             </div>

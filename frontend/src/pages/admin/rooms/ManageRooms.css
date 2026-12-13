@@ -37,15 +37,18 @@
 }
 
 .manage-rooms-add-btn {
-    height: 46px;
-    padding: 0 20px;
+    height: 44px;
+    padding: 0 18px;
     border: none;
-    border-radius: 9px;
+    border-radius: 10px;
     background: #0f766e;
     color: white;
-    font-size: 14px;
-    font-weight: 800;
+    font-size: 13.5px;
+    font-weight: 700;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .manage-rooms-add-btn:hover {
@@ -102,27 +105,34 @@
 }
 
 .manage-room-stat-icon {
-    width: 45px;
-    height: 45px;
+    width: 46px;
+    height: 46px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #f0fdfa;
-    font-size: 20px;
+    color: #0f766e;
+    border: 1px solid #ccfbf1;
 }
 
 .manage-room-stat-icon.allocated {
     background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
 }
 
 .manage-room-stat-icon.vacant {
     background: #f0fdf4;
+    color: #16a34a;
+    border-color: #bbf7d0;
 }
 
 .manage-room-stat-icon.occupied {
     background: #fff7ed;
+    color: #d97706;
+    border-color: #fed7aa;
 }
 
 .manage-room-stat-card span {

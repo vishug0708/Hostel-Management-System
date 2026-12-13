@@ -1,873 +1,428 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
-import "./EditRoom.css";
+import {
+    fetchRoomByIdCached,
+    getCachedRoomById,
+    invalidateRoomCache
+} from "./roomCache";
+import { RoomIcon } from "./roomUi";
+import "./RoomManagement.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const EditRoom = () => {
     const navigate = useNavigate();
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const { id } = useParams();
 
-    const [formData, setFormData] = useState({
-        block: "",
-        room_no: "",
-        room_type: "",
-        total_beds: "",
-        fees: "",
-        status: "Available",
-        hostel: ""
-    });
+    const initial = useMemo(() => getCachedRoomById(id), [id]);
+    const initialRoom = initial.data?.room || null;
 
-    const [allocatedBeds, setAllocatedBeds] = useState(0);
-    const [loading, setLoading] = useState(true);
+    const [formData, setFormData] = useState(() => ({
+        block: initialRoom?.block || "",
+        room_no: initialRoom?.room_no || "",
+        room_type: initialRoom?.room_type || "",
+        total_beds: initialRoom?.total_beds || "",
+        fees: initialRoom?.fees ?? "",
+        status: initialRoom?.status || "Available",
+        hostel: initialRoom?.hostel || ""
+    }));
+
+    const [allocatedBeds, setAllocatedBeds] = useState(() => Number(initialRoom?.allocated_beds || 0));
+    const [loading, setLoading] = useState(() => !initialRoom);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
-    useEffect(() => {
-        fetchRoom();
-    }, [id]);
-
-    const fetchRoom = async () => {
-        try {
-            setLoading(true);
-            setError("");
-
-            const token =
-                localStorage.getItem("adminToken");
-
-            const response = await fetch(
-                `${API_URL}/api/admin/rooms/${id}`,
-                {
-                    method: "GET",
-                    headers: {
-                        Authorization:
-                            `Bearer ${token}`
-                    }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message ||
-                    "Failed to load room."
-                );
+    const loadRoom = useCallback(
+        async ({ background = false } = {}) => {
+            const token = localStorage.getItem("adminToken");
+            if (!token) {
+                navigate("/admin/login", { replace: true });
+                return;
             }
+            try {
+                if (!background) setError("");
+                const payload = await fetchRoomByIdCached({
+                    apiUrl: API_URL,
+                    token,
+                    id
+                });
+                const room = payload.room;
+                setFormData({
+                    block: room.block || "",
+                    room_no: room.room_no || "",
+                    room_type: room.room_type || "",
+                    total_beds: room.total_beds || "",
+                    fees: room.fees ?? "",
+                    status: room.status || "Available",
+                    hostel: room.hostel || ""
+                });
+                setAllocatedBeds(Number(room.allocated_beds || 0));
+                setError("");
+            } catch (err) {
+                if (err.status === 401 || err.status === 403) {
+                    navigate("/admin/login", { replace: true });
+                    return;
+                }
+                console.error("Fetch Room Error:", err);
+                if (!background) {
+                    setError(err.message || "Unable to load room.");
+                }
+            } finally {
+                setLoading(false);
+            }
+        },
+        [id, navigate]
+    );
 
-            const room = data.room;
-
-            setFormData({
-                block: room.block || "",
-                room_no: room.room_no || "",
-                room_type:
-                    room.room_type || "",
-                total_beds:
-                    room.total_beds || "",
-                fees:
-                    room.fees ?? "",
-                status:
-                    room.status || "Available",
-                hostel:
-                    room.hostel || ""
-            });
-
-            setAllocatedBeds(
-                Number(
-                    room.allocated_beds || 0
-                )
-            );
-
-        } catch (err) {
-            console.error(
-                "Fetch Room Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Unable to load room."
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (initialRoom) {
+                loadRoom({ background: true });
+            } else {
+                loadRoom({ background: false });
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [initialRoom, loadRoom]);
 
     const handleChange = (e) => {
-        const {
-            name,
-            value
-        } = e.target;
-
-        setFormData((prev) => ({
-            ...prev,
-            [name]: value
-        }));
-
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
         setError("");
         setSuccess("");
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
 
         setError("");
         setSuccess("");
 
         if (!formData.block.trim()) {
-            setError(
-                "Please enter block."
-            );
+            setError("Please enter block.");
             return;
         }
-
         if (!formData.room_no.trim()) {
-            setError(
-                "Please enter room number."
-            );
+            setError("Please enter room number.");
             return;
         }
-
         if (!formData.room_type.trim()) {
-            setError(
-                "Please select room type."
-            );
+            setError("Please select room type.");
             return;
         }
-
-        if (
-            !formData.total_beds ||
-            Number(formData.total_beds) <= 0
-        ) {
-            setError(
-                "Total beds must be greater than 0."
-            );
+        if (!formData.total_beds || Number(formData.total_beds) <= 0) {
+            setError("Total beds must be greater than 0.");
             return;
         }
-
-        if (
-            Number(formData.total_beds) <
-            allocatedBeds
-        ) {
+        if (Number(formData.total_beds) < allocatedBeds) {
             setError(
                 `Total beds cannot be less than ${allocatedBeds} because ${allocatedBeds} beds are currently allocated.`
             );
             return;
         }
-
-        if (
-            formData.fees === "" ||
-            Number(formData.fees) < 0
-        ) {
-            setError(
-                "Please enter valid room fees."
-            );
+        if (formData.fees === "" || Number(formData.fees) < 0) {
+            setError("Please enter valid room fees.");
             return;
         }
-
         if (!formData.hostel.trim()) {
-            setError(
-                "Please enter hostel name."
-            );
+            setError("Please enter hostel name.");
             return;
         }
 
         try {
             setSubmitting(true);
+            const token = localStorage.getItem("adminToken");
+            const response = await fetch(`${API_URL}/api/admin/rooms/${id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    block: formData.block.trim().toUpperCase(),
+                    room_no: formData.room_no.trim().toUpperCase(),
+                    room_type: formData.room_type.trim(),
+                    total_beds: Number(formData.total_beds),
+                    fees: Number(formData.fees),
+                    status: formData.status,
+                    hostel: formData.hostel.trim()
+                })
+            });
 
-            const token =
-                localStorage.getItem(
-                    "adminToken"
-                );
-
-            const response = await fetch(
-                `${API_URL}/api/admin/rooms/${id}`,
-                {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type":
-                            "application/json",
-                        Authorization:
-                            `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        block:
-                            formData.block
-                                .trim()
-                                .toUpperCase(),
-
-                        room_no:
-                            formData.room_no
-                                .trim()
-                                .toUpperCase(),
-
-                        room_type:
-                            formData.room_type
-                                .trim(),
-
-                        total_beds:
-                            Number(
-                                formData.total_beds
-                            ),
-
-                        fees:
-                            Number(
-                                formData.fees
-                            ),
-
-                        status:
-                            formData.status,
-
-                        hostel:
-                            formData.hostel
-                                .trim()
-                    })
-                }
-            );
-
-            const data =
-                await response.json();
-
-            if (
-                !response.ok ||
-                !data.success
-            ) {
-                throw new Error(
-                    data.message ||
-                    "Failed to update room."
-                );
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Failed to update room.");
             }
 
-            setSuccess(
-                `Room ${formData.room_no.toUpperCase()} updated successfully.`
-            );
-
-            setTimeout(() => {
-                navigate(
-                    "/admin/rooms"
-                );
-            }, 1000);
-
+            invalidateRoomCache(id);
+            setSuccess("Room updated successfully.");
+            navigate("/admin/rooms");
         } catch (err) {
-            console.error(
-                "Update Room Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Unable to update room."
-            );
+            console.error("Update Room Error:", err);
+            setError(err.message || "Unable to update room.");
         } finally {
             setSubmitting(false);
         }
     };
 
-    const availableBeds =
-        Math.max(
-            Number(
-                formData.total_beds || 0
-            ) - allocatedBeds,
-            0
-        );
-
-    if (loading) {
-        return (
-            <div className="admin-room-layout">
-                <AdminSidebar mobileOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
-                <main className="admin-room-main">
-                <div className="admin-room-mobile-header">
-                    <div className="admin-room-mobile-left">
-                        <button className="admin-room-mobile-menu-btn" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
-                        <div className="admin-room-mobile-brand">
-                            <div className="admin-room-mobile-brand-icon">🏠</div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-                        </div>
-                    </div>
-                    <button className="admin-room-mobile-profile-btn" onClick={() => navigate("/admin/profile")} aria-label="Admin profile">👤</button>
-                </div>
-                    <div className="edit-room-loading">
-                <div className="edit-room-loading-icon">
-                    ⏳
-                </div>
-
-                <h2>
-                    Loading Room...
-                </h2>
-
-                <p>
-                    Please wait while room
-                    information is being loaded.
-                </p>
-            </div>
-                </main>
-            </div>
-        );
-    }
+    const totalBedsNum = Number(formData.total_beds || 0);
+    const vacantBeds = Math.max(0, totalBedsNum - allocatedBeds);
 
     return (
-        <div className="admin-room-layout">
-            <AdminSidebar mobileOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} />
-            <main className="admin-room-main">
-                <div className="admin-room-mobile-header">
-                    <div className="admin-room-mobile-left">
-                        <button className="admin-room-mobile-menu-btn" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
-                        <div className="admin-room-mobile-brand">
-                            <div className="admin-room-mobile-brand-icon">🏠</div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-                        </div>
-                    </div>
-                    <button className="admin-room-mobile-profile-btn" onClick={() => navigate("/admin/profile")} aria-label="Admin profile">👤</button>
-                </div>
-                <div className="edit-room-page">
+        <div className="rm-page">
+            <AdminSidebar showMobileBar />
 
-            <div className="edit-room-container">
-
-                {/* HEADER */}
-
-                <div className="edit-room-header">
-
+            <main className="rm-main">
+                <header className="rm-topbar">
                     <div>
-                        <span className="edit-room-label">
-                            ADMIN PANEL
-                        </span>
-
-                        <h1>
-                            Edit Room
-                        </h1>
-
-                        <p>
-                            Update room and bed
-                            information.
-                        </p>
+                        <span className="rm-eyebrow">ROOM MANAGEMENT</span>
+                        <h1>Edit Room</h1>
+                        <p>Update room specifications, bed capacity, and availability status.</p>
                     </div>
 
-                    <button
-                        className="edit-room-back-btn"
-                        onClick={() =>
-                            navigate(
-                                "/admin/rooms"
-                            )
-                        }
-                    >
-                        ← Back to Rooms
-                    </button>
-
-                </div>
-
-                {/* ERROR */}
-
-                {error && (
-                    <div className="edit-room-alert error">
-
-                        <span>
-                            ⚠️
-                        </span>
-
-                        <p>
-                            {error}
-                        </p>
-
-                        <button
-                            onClick={() =>
-                                setError("")
-                            }
-                        >
-                            ×
-                        </button>
-
-                    </div>
-                )}
-
-                {/* SUCCESS */}
-
-                {success && (
-                    <div className="edit-room-alert success">
-
-                        <span>
-                            ✓
-                        </span>
-
-                        <p>
-                            {success}
-                        </p>
-
-                    </div>
-                )}
-
-                {/* CURRENT BED STATUS */}
-
-                <div className="edit-room-status-card">
-
-                    <div className="edit-room-status-heading">
-
-                        <div className="edit-room-status-icon">
-                            🛏️
-                        </div>
-
-                        <div>
-                            <span>
-                                CURRENT ROOM STATUS
-                            </span>
-
-                            <h2>
-                                Room{" "}
-                                {formData.room_no ||
-                                    "—"}
-                            </h2>
-                        </div>
-
-                    </div>
-
-                    <div className="edit-room-stat-grid">
-
-                        <div className="edit-room-stat">
-
-                            <span>
-                                TOTAL BEDS
-                            </span>
-
-                            <strong>
-                                {
-                                    formData.total_beds ||
-                                    0
-                                }
-                            </strong>
-
-                        </div>
-
-                        <div className="edit-room-stat">
-
-                            <span>
-                                ALLOCATED
-                            </span>
-
-                            <strong>
-                                {allocatedBeds}
-                            </strong>
-
-                        </div>
-
-                        <div className="edit-room-stat">
-
-                            <span>
-                                VACANT
-                            </span>
-
-                            <strong>
-                                {availableBeds}
-                            </strong>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-                {/* FORM */}
-
-                <form
-                    className="edit-room-card"
-                    onSubmit={handleSubmit}
-                >
-
-                    <div className="edit-room-card-header">
-
-                        <div className="edit-room-icon">
-                            ✏️
-                        </div>
-
-                        <div>
-                            <h2>
-                                Room Information
-                            </h2>
-
-                            <p>
-                                Make changes to
-                                the selected room.
-                            </p>
-                        </div>
-
-                    </div>
-
-                    <div className="edit-room-form">
-
-                        {/* BLOCK */}
-
-                        <div className="edit-room-field">
-
-                            <label>
-                                BLOCK
-                            </label>
-
-                            <input
-                                type="text"
-                                name="block"
-                                value={
-                                    formData.block
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                placeholder="A"
-                                disabled={
-                                    submitting
-                                }
-                            />
-
-                            <small>
-                                Example: A, B, C,
-                                D, E, F, G, H
-                            </small>
-
-                        </div>
-
-                        {/* ROOM NUMBER */}
-
-                        <div className="edit-room-field">
-
-                            <label>
-                                ROOM NUMBER
-                            </label>
-
-                            <input
-                                type="text"
-                                name="room_no"
-                                value={
-                                    formData.room_no
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                placeholder="A101"
-                                disabled={
-                                    submitting
-                                }
-                            />
-
-                            <small>
-                                Example: A101
-                            </small>
-
-                        </div>
-
-                        {/* ROOM TYPE */}
-
-                        <div className="edit-room-field">
-
-                            <label>
-                                ROOM TYPE
-                            </label>
-
-                            <select
-                                name="room_type"
-                                value={
-                                    formData.room_type
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                disabled={
-                                    submitting
-                                }
-                            >
-
-                                <option value="">
-                                    Select Room Type
-                                </option>
-
-                                <option value="Single">
-                                    Single
-                                </option>
-
-                                <option value="Double">
-                                    Double
-                                </option>
-
-                                <option value="Triple">
-                                    Triple
-                                </option>
-
-                                <option value="Four Sharing">
-                                    Four Sharing
-                                </option>
-
-                                <option value="Six Sharing">
-                                    Six Sharing
-                                </option>
-
-                                <option value="Eight Sharing">
-                                    Eight Sharing
-                                </option>
-
-                                <option value="Other">
-                                    Other
-                                </option>
-
-                            </select>
-
-                        </div>
-
-                        {/* TOTAL BEDS */}
-
-                        <div className="edit-room-field">
-
-                            <label>
-                                TOTAL BEDS
-                            </label>
-
-                            <input
-                                type="number"
-                                name="total_beds"
-                                value={
-                                    formData.total_beds
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                min={
-                                    allocatedBeds > 0
-                                        ? allocatedBeds
-                                        : 1
-                                }
-                                disabled={
-                                    submitting
-                                }
-                            />
-
-                            <small>
-                                Minimum{" "}
-                                {allocatedBeds}{" "}
-                                beds required because
-                                they are already allocated.
-                            </small>
-
-                        </div>
-
-                        {/* FEES */}
-
-                        <div className="edit-room-field">
-
-                            <label>
-                                ROOM FEES
-                            </label>
-
-                            <input
-                                type="number"
-                                name="fees"
-                                value={
-                                    formData.fees
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                min="0"
-                                step="0.01"
-                                placeholder="50000"
-                                disabled={
-                                    submitting
-                                }
-                            />
-
-                        </div>
-
-                        {/* STATUS */}
-
-                        <div className="edit-room-field">
-
-                            <label>
-                                ROOM STATUS
-                            </label>
-
-                            <select
-                                name="status"
-                                value={
-                                    formData.status
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                disabled={
-                                    submitting
-                                }
-                            >
-
-                                <option value="Available">
-                                    Available
-                                </option>
-
-                                <option value="Occupied">
-                                    Occupied
-                                </option>
-
-                                <option value="Reserved">
-                                    Reserved
-                                </option>
-
-                                <option value="Not In Use">
-                                    Not In Use
-                                </option>
-
-                            </select>
-
-                        </div>
-
-                        {/* HOSTEL */}
-
-                        <div className="edit-room-field full-width">
-
-                            <label>
-                                HOSTEL NAME
-                            </label>
-
-                            <input
-                                type="text"
-                                name="hostel"
-                                value={
-                                    formData.hostel
-                                }
-                                onChange={
-                                    handleChange
-                                }
-                                placeholder="Virtuous Hostel"
-                                disabled={
-                                    submitting
-                                }
-                            />
-
-                        </div>
-
-                    </div>
-
-                    {/* BED VISUALIZATION */}
-
-                    <div className="edit-room-bed-section">
-
-                        <div className="edit-room-bed-header">
-
-                            <div>
-                                <span>
-                                    BED STATUS
-                                </span>
-
-                                <h3>
-                                    Current Bed
-                                    Occupancy
-                                </h3>
-                            </div>
-
-                            <div className="edit-room-bed-summary">
-
-                                <span className="edit-room-bed-dot allocated">
-                                    ●
-                                </span>
-
-                                Allocated
-
-                                <span className="edit-room-bed-dot vacant">
-                                    ●
-                                </span>
-
-                                Vacant
-
-                            </div>
-
-                        </div>
-
-                        <div className="edit-room-beds">
-
-                            {Array.from({
-                                length: Number(
-                                    formData.total_beds ||
-                                    0
-                                )
-                            }).map(
-                                (_, index) => {
-
-                                    const allocated =
-                                        index <
-                                        allocatedBeds;
-
-                                    return (
-                                        <div
-                                            key={
-                                                index
-                                            }
-                                            className={`edit-room-bed ${
-                                                allocated
-                                                    ? "allocated"
-                                                    : "vacant"
-                                            }`}
-                                        >
-
-                                            <span>
-                                                Bed{" "}
-                                                {index +
-                                                    1}
-                                            </span>
-
-                                            <strong>
-                                                {allocated
-                                                    ? "Allocated"
-                                                    : "Vacant"}
-                                            </strong>
-
-                                        </div>
-                                    );
-                                }
-                            )}
-
-                        </div>
-
-                    </div>
-
-                    {/* ACTIONS */}
-
-                    <div className="edit-room-actions">
-
+                    <div className="rm-topbar-actions">
                         <button
                             type="button"
-                            className="edit-room-cancel-btn"
-                            onClick={() =>
-                                navigate(
-                                    "/admin/rooms"
-                                )
-                            }
-                            disabled={
-                                submitting
-                            }
+                            className="rm-btn-secondary"
+                            onClick={() => navigate("/admin/rooms")}
                         >
-                            Cancel
+                            <RoomIcon name="arrow-left" size={16} />
+                            <span>Back to Rooms</span>
                         </button>
-
-                        <button
-                            type="submit"
-                            className="edit-room-submit-btn"
-                            disabled={
-                                submitting
-                            }
-                        >
-                            {submitting
-                                ? "Updating Room..."
-                                : "Update Room"}
-                        </button>
-
                     </div>
+                </header>
 
-                </form>
+                {loading ? (
+                    <section className="rm-card">
+                        <div className="rm-card-body">
+                            <div className="rm-form-grid">
+                                {[1, 2, 3, 4, 5, 6].map((n) => (
+                                    <div key={n} className="rm-field">
+                                        <div className="rm-skeleton-line" style={{ width: "35%" }} />
+                                        <div className="rm-skeleton-line" style={{ height: 44 }} />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                ) : (
+                    <>
+                        <section className="rm-stats-grid" aria-label="Current room occupancy">
+                            <div className="rm-stat-card">
+                                <div className="rm-stat-icon">
+                                    <RoomIcon name="bed-double" size={22} />
+                                </div>
+                                <div className="rm-stat-body">
+                                    <strong>{totalBedsNum}</strong>
+                                    <span>Total Beds</span>
+                                </div>
+                            </div>
+                            <div className="rm-stat-card">
+                                <div className="rm-stat-icon allocated">
+                                    <RoomIcon name="user-check" size={22} />
+                                </div>
+                                <div className="rm-stat-body">
+                                    <strong>{allocatedBeds}</strong>
+                                    <span>Allocated Beds</span>
+                                </div>
+                            </div>
+                            <div className="rm-stat-card">
+                                <div className="rm-stat-icon vacant">
+                                    <RoomIcon name="check-circle" size={22} />
+                                </div>
+                                <div className="rm-stat-body">
+                                    <strong>{vacantBeds}</strong>
+                                    <span>Vacant Beds</span>
+                                </div>
+                            </div>
+                        </section>
 
-            </div>
+                        <form className="rm-card" onSubmit={handleSubmit}>
+                            <div className="rm-banner">
+                                <div className="rm-banner-left">
+                                    <div className="rm-banner-icon">
+                                        <RoomIcon name="bed-double" size={26} />
+                                    </div>
+                                    <div>
+                                        <h2>Room {formData.room_no || "—"}</h2>
+                                        <p>
+                                            Block {formData.block || "—"} · {formData.hostel || "Virtuous Hostel"}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span
+                                    className={`rm-status-pill ${
+                                        formData.status === "Reserved"
+                                            ? "rm-status-reserved"
+                                            : formData.status === "Not In Use"
+                                            ? "rm-status-inactive"
+                                            : "rm-status-available"
+                                    }`}
+                                >
+                                    {formData.status}
+                                </span>
+                            </div>
 
-                </div>
+                            <div className="rm-card-body">
+                                <div className="rm-form-grid">
+                                    <div className="rm-field">
+                                        <label htmlFor="er-block">Block *</label>
+                                        <input
+                                            id="er-block"
+                                            type="text"
+                                            name="block"
+                                            className="rm-input"
+                                            value={formData.block}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="rm-field">
+                                        <label htmlFor="er-room-no">Room Number *</label>
+                                        <input
+                                            id="er-room-no"
+                                            type="text"
+                                            name="room_no"
+                                            className="rm-input"
+                                            value={formData.room_no}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="rm-field">
+                                        <label htmlFor="er-type">Room Type *</label>
+                                        <input
+                                            id="er-type"
+                                            type="text"
+                                            name="room_type"
+                                            className="rm-input"
+                                            value={formData.room_type}
+                                            onChange={handleChange}
+                                            placeholder="e.g. Standard / AC"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="rm-field">
+                                        <label htmlFor="er-beds">Total Beds *</label>
+                                        <input
+                                            id="er-beds"
+                                            type="number"
+                                            name="total_beds"
+                                            min={Math.max(1, allocatedBeds)}
+                                            className="rm-input"
+                                            value={formData.total_beds}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="rm-field">
+                                        <label htmlFor="er-fees">Room Fees (₹) *</label>
+                                        <input
+                                            id="er-fees"
+                                            type="number"
+                                            name="fees"
+                                            min="0"
+                                            step="0.01"
+                                            className="rm-input"
+                                            value={formData.fees}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                    <div className="rm-field">
+                                        <label htmlFor="er-status">Room Status *</label>
+                                        <select
+                                            id="er-status"
+                                            name="status"
+                                            className="rm-select"
+                                            value={formData.status}
+                                            onChange={handleChange}
+                                        >
+                                            <option value="Available">Available</option>
+                                            <option value="Reserved">Reserved</option>
+                                            <option value="Not In Use">Not In Use</option>
+                                        </select>
+                                    </div>
+                                    <div className="rm-field">
+                                        <label htmlFor="er-hostel">Hostel Name *</label>
+                                        <input
+                                            id="er-hostel"
+                                            type="text"
+                                            name="hostel"
+                                            className="rm-input"
+                                            value={formData.hostel}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h3 className="rm-section-title">Current Bed Occupancy</h3>
+                                    <div className="rm-beds-grid">
+                                        {Array.from({ length: Math.max(0, totalBedsNum) }).map((_, idx) => {
+                                            const bedNo = idx + 1;
+                                            const isAllocated = idx < allocatedBeds;
+                                            return (
+                                                <div
+                                                    key={bedNo}
+                                                    className={`rm-bed-card ${isAllocated ? "allocated" : "vacant"}`}
+                                                >
+                                                    <div className="rm-bed-top">
+                                                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                                            <RoomIcon name="bed-single" size={16} />
+                                                            Bed {bedNo}
+                                                        </span>
+                                                        <span className="rm-bed-badge">
+                                                            {isAllocated ? "Allocated" : "Vacant"}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                {success && (
+                                    <div className="rm-alert rm-alert-success" role="status">
+                                        {success}
+                                    </div>
+                                )}
+                                {error && (
+                                    <div className="rm-alert rm-alert-error" role="alert">
+                                        {error}
+                                    </div>
+                                )}
+
+                                <div className="rm-form-actions">
+                                    <button
+                                        type="button"
+                                        className="rm-btn-secondary"
+                                        onClick={() => navigate("/admin/rooms")}
+                                        disabled={submitting}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="rm-btn-primary"
+                                        disabled={submitting}
+                                    >
+                                        <span>{submitting ? "Updating Room..." : "Update Room"}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </>
+                )}
+
+                <footer className="rm-footer">
+                    <span>© {new Date().getFullYear()} Hostel Management System</span>
+                    <span>Admin Panel</span>
+                </footer>
             </main>
         </div>
     );
