@@ -1,7 +1,7 @@
 .view-complaints-page {
     min-height: 100vh;
     display: flex;
-    background: #f1f5f9;
+    background: #eef3f8;
     color: #0f172a;
     font-family: Arial, Helvetica, sans-serif;
     overflow-x: clip;
@@ -13,7 +13,7 @@
     min-height: 100vh;
     min-width: 0;
     box-sizing: border-box;
-    padding: 28px 32px;
+    padding: 28px 34px;
 }
 
 .view-complaints-mobile-header {
@@ -231,27 +231,47 @@
 }
 
 .complaint-summary-icon {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 11px;
-    background: #e0f2fe;
-    font-size: 18px;
+    border-radius: 12px;
+    background: #f0fdfa;
+    color: #0f766e;
+    border: 1px solid #ccfbf1;
 }
 
 .complaint-summary-icon.assigned {
-    background: #e0e7ff;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
 }
 
 .complaint-summary-icon.progress {
-    background: #ede9fe;
+    background: #f5f3ff;
+    color: #6d28d9;
+    border-color: #ddd6fe;
 }
 
 .complaint-summary-icon.resolved {
-    background: #dcfce7;
+    background: #f0fdf4;
+    color: #15803d;
+    border-color: #bbf7d0;
+}
+
+.vc-skeleton-line {
+    height: 14px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background-size: 200% 100%;
+    animation: vc-shimmer 1.3s infinite linear;
+}
+
+@keyframes vc-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
 }
 
 .complaint-summary-card span {
@@ -1145,13 +1165,13 @@
 
 @media (max-width: 768px) {
     .view-complaints-page {
-        display: block;
+        flex-direction: column;
     }
 
     .view-complaints-main {
         width: 100%;
         margin-left: 0;
-        padding: 0 15px 24px;
+        padding: 18px 16px 24px;
     }
 
     .view-complaints-mobile-header {
