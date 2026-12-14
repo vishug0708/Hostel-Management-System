@@ -59,14 +59,6 @@ const updateStaffProfile = async (req, res) => {
             return res.status(400).json({ success: false, message: "Name and email are required." });
         }
 
-        const [duplicate] = await db.query(
-            `SELECT id FROM staff WHERE email = ? AND id <> ? LIMIT 1`,
-            [cleanEmail, id]
-        );
-        if (duplicate.length > 0) {
-            return res.status(409).json({ success: false, message: "Email is already used by another staff member." });
-        }
-
         // Staff cannot self-modify role, salary, status, or assigned_ground_ids
         const photo = req.file ? `uploads/staff/${req.file.filename}` : current.photo;
         await db.query(

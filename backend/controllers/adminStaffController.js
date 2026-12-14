@@ -255,15 +255,15 @@ const addStaff = async (req, res) => {
         const [existing] = await db.query(
             `SELECT id
              FROM staff
-             WHERE staff_id = ? OR email = ?
+             WHERE staff_id = ?
              LIMIT 1`,
-            [cleanStaffId, cleanEmail]
+            [cleanStaffId]
         );
 
         if (existing.length > 0) {
             return res.status(409).json({
                 success: false,
-                message: "Staff ID or email already exists."
+                message: "Staff ID already exists."
             });
         }
 
@@ -404,15 +404,15 @@ const updateStaff = async (req, res) => {
         const [duplicate] = await db.query(
             `SELECT id
              FROM staff
-             WHERE (staff_id = ? OR email = ?) AND id <> ?
+             WHERE staff_id = ? AND id <> ?
              LIMIT 1`,
-            [cleanStaffId, cleanEmail, id]
+            [cleanStaffId, Number(id)]
         );
 
         if (duplicate.length > 0) {
             return res.status(409).json({
                 success: false,
-                message: "Staff ID or email already exists."
+                message: "Staff ID already exists."
             });
         }
 

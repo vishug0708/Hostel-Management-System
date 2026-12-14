@@ -27,12 +27,17 @@ exports.addRector = async (req, res) => {
     const { rector_id, name, email, phone, mobile, password, status, salary } = req.body;
     const cleanPhone = String(phone ?? mobile ?? '').trim();
     if (!rector_id || !name || !email || !password  || salary === undefined || salary === '') return res.status(400).json({ success: false, message: 'Rector ID, name, email, password and salary are required.' });
+    const cleanRectorId = String(rector_id).trim();
     const cleanEmail = String(email).trim().toLowerCase();
-    const [dup] = await db.query('SELECT id FROM rectors WHERE rector_id = ? OR email = ? LIMIT 1', [String(rector_id).trim(), cleanEmail]);
-    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID or email already exists.' });
+    const cleanSalary = Number(salary);
+    if (!Number.isFinite(cleanSalary) || cleanSalary < 0) {
+      return res.status(400).json({ success: false, message: 'Salary must be a valid non-negative number.' });
+    }
+    const [dup] = await db.query('SELECT id FROM rectors WHERE rector_id = ? LIMIT 1', [cleanRectorId]);
+    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID already exists.' });
     const hashed = await bcrypt.hash(String(password), 10);
     const photo = req.file ? `rectors/${req.file.filename}` : null;
-    const [result] = await db.query('INSERT INTO rectors (rector_id,name,email,phone,password,status,photo,salary) VALUES (?,?,?,?,?,?,?,?)', [String(rector_id).trim(), String(name).trim(), cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, Number(salary)]);
+    const [result] = await db.query('INSERT INTO rectors (rector_id,name,email,phone,password,status,photo,salary) VALUES (?,?,?,?,?,?,?,?)', [cleanRectorId, String(name).trim(), cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, cleanSalary]);
     res.status(201).json({ success: true, message: 'Rector added successfully.', rector: await findRector(result.insertId) });
   } catch (error) { res.status(500).json({ success: false, message: 'Failed to add rector.', error: error.message }); }
 };
@@ -43,12 +48,21 @@ exports.updateRector = async (req, res) => {
     if (!old) return res.status(404).json({ success: false, message: 'Rector not found.' });
     const { rector_id, name, email, phone, mobile, password, status, salary } = req.body;
     const cleanPhone = String(phone ?? mobile ?? '').trim();
-    const cleanEmail = String(email).trim().toLowerCase();
-    const [dup] = await db.query('SELECT id FROM rectors WHERE (rector_id = ? OR email = ?) AND id <> ? LIMIT 1', [String(rector_id).trim(), cleanEmail, req.params.id]);
-    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID or email already exists.' });
+    const cleanRectorId = String(rector_id || '').trim();
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanRectorId || !cleanName || !cleanEmail || salary === undefined || salary === '') {
+      return res.status(400).json({ success: false, message: 'Rector ID, name, email and salary are required.' });
+    }
+    const cleanSalary = Number(salary);
+    if (!Number.isFinite(cleanSalary) || cleanSalary < 0) {
+      return res.status(400).json({ success: false, message: 'Salary must be a valid non-negative number.' });
+    }
+    const [dup] = await db.query('SELECT id FROM rectors WHERE rector_id = ? AND id <> ? LIMIT 1', [cleanRectorId, Number(req.params.id)]);
+    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID already exists.' });
     const hashed = password && String(password).trim() ? await bcrypt.hash(String(password), 10) : old.password;
     const photo = req.file ? `rectors/${req.file.filename}` : old.photo;
-    await db.query('UPDATE rectors SET rector_id=?,name=?,email=?,phone=?,password=?,status=?,photo=?,salary=? WHERE id=?', [String(rector_id).trim(), String(name).trim(), cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, Number(salary), req.params.id]);
+    await db.query('UPDATE rectors SET rector_id=?,name=?,email=?,phone=?,password=?,status=?,photo=?,salary=? WHERE id=?', [cleanRectorId, cleanName, cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, cleanSalary, req.params.id]);
     res.json({ success: true, message: 'Rector updated successfully.', rector: await findRector(req.params.id) });
   } catch (error) { res.status(500).json({ success: false, message: 'Failed to update rector.', error: error.message }); }
 };
