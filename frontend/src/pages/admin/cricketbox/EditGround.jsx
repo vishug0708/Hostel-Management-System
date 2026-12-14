@@ -3,32 +3,87 @@ import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./EditGround.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const getAdminPhotoUrl = (photo) => {
-    if (!photo) return "";
-    const value = String(photo).trim();
-    if (
-        value.startsWith("data:") ||
-        value.startsWith("blob:") ||
-        value.startsWith("http://") ||
-        value.startsWith("https://")
-    ) return value;
-    const normalized = value.replace(/^\/+/, "");
-    if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
-    return `${API_URL}/uploads/admins/${normalized}`;
-};
+function EditGroundIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
 
+    switch (name) {
+        case "arrow-left":
+            return (
+                <svg {...props}>
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                </svg>
+            );
+        case "trophy":
+            return (
+                <svg {...props}>
+                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+                    <path d="M4 22h16" />
+                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+                </svg>
+            );
+        case "info":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M12 16v-4" />
+                    <path d="M12 8h.01" />
+                </svg>
+            );
+        case "users":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+            );
+        case "clock":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+            );
+        case "check-circle":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        default:
+            return null;
+    }
+}
 
-function EditGround() {
+export default function EditGround() {
     const navigate = useNavigate();
-    const [admin] = useState(() => {
-        try {
-            return JSON.parse(localStorage.getItem("admin") || "{}");
-        } catch {
-            return {};
-        }
-    });
     const { id } = useParams();
 
     const [formData, setFormData] = useState({
@@ -37,10 +92,10 @@ function EditGround() {
         description: "",
         capacity: "",
         price_per_hour: "",
-        opening_time: "",
-        closing_time: "",
+        opening_time: "06:00",
+        closing_time: "22:00",
         slot_duration: "60",
-        status: "Active"
+        status: "active"
     });
 
     const [loading, setLoading] = useState(true);
@@ -48,162 +103,137 @@ function EditGround() {
     const [error, setError] = useState("");
 
     useEffect(() => {
-        fetchGround();
-    }, [id]);
-
-    const fetchGround = async () => {
         const token = localStorage.getItem("adminToken");
+        const adminData = localStorage.getItem("admin");
 
-        if (!token) {
-            navigate("/admin/login", {
-                replace: true
-            });
+        if (!token || !adminData) {
+            navigate("/admin/login", { replace: true });
             return;
         }
 
-        try {
-            setLoading(true);
-            setError("");
+        let cancelled = false;
 
-            const response = await fetch(
-                `${API_URL}/api/admin/cricket-grounds/${id}`,
-                {
-                    method: "GET",
-                    headers: {
-                        Authorization: `Bearer ${token}`
+        const fetchGround = async () => {
+            try {
+                setLoading(true);
+                setError("");
+
+                const response = await fetch(
+                    `${API_URL}/api/admin/cricket-grounds/${id}`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
                     }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message ||
-                    "Unable to load cricket ground."
                 );
+
+                if (response.status === 401 || response.status === 403) {
+                    localStorage.removeItem("adminToken");
+                    localStorage.removeItem("admin");
+                    navigate("/admin/login", { replace: true });
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success || !data.ground) {
+                    throw new Error(
+                        data.message || "Unable to fetch ground details."
+                    );
+                }
+
+                if (cancelled) return;
+
+                const g = data.ground;
+                setFormData({
+                    name: g.name || "",
+                    location: g.location || "",
+                    description: g.description || "",
+                    capacity:
+                        g.capacity !== null && g.capacity !== undefined
+                            ? String(g.capacity)
+                            : "",
+                    price_per_hour:
+                        g.price_per_hour !== null && g.price_per_hour !== undefined
+                            ? String(g.price_per_hour)
+                            : "",
+                    opening_time: g.opening_time
+                        ? String(g.opening_time).slice(0, 5)
+                        : "06:00",
+                    closing_time: g.closing_time
+                        ? String(g.closing_time).slice(0, 5)
+                        : "22:00",
+                    slot_duration:
+                        g.slot_duration !== null && g.slot_duration !== undefined
+                            ? String(g.slot_duration)
+                            : "60",
+                    status: g.status || "active"
+                });
+            } catch (err) {
+                console.error("Fetch Ground Error:", err);
+                if (!cancelled) {
+                    setError(err.message || "Unable to load ground details.");
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
+        };
 
-            const ground = data.ground;
+        Promise.resolve().then(fetchGround);
 
-            setFormData({
-                name: ground.name || "",
-                location: ground.location || "",
-                description:
-                    ground.description || "",
-                capacity:
-                    ground.capacity ?? "",
-                price_per_hour:
-                    ground.price_per_hour ?? "",
-                opening_time:
-                    ground.opening_time
-                        ? String(
-                            ground.opening_time
-                        ).substring(0, 5)
-                        : "",
-                closing_time:
-                    ground.closing_time
-                        ? String(
-                            ground.closing_time
-                        ).substring(0, 5)
-                        : "",
-                slot_duration:
-                    String(
-                        ground.slot_duration || 60
-                    ),
-                status:
-                    ground.status || "Active"
-            });
-        } catch (err) {
-            console.error(
-                "Fetch Ground Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Cannot connect to backend server."
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
+        return () => {
+            cancelled = true;
+        };
+    }, [id, navigate]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-
         setFormData((prev) => ({
             ...prev,
             [name]: value
         }));
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        const token = localStorage.getItem("adminToken");
-
-        if (!token) {
-            navigate("/admin/login", {
-                replace: true
-            });
-            return;
-        }
-
+    const validateForm = () => {
         if (!formData.name.trim()) {
-            setError(
-                "Ground name is required."
-            );
-            return;
+            return "Ground name is required.";
         }
 
         if (
             formData.price_per_hour === "" ||
             Number(formData.price_per_hour) < 0
         ) {
-            setError(
-                "Please enter a valid price per hour."
-            );
-            return;
+            return "Valid price per hour is required.";
         }
 
-        if (
-            formData.capacity !== "" &&
-            Number(formData.capacity) <= 0
-        ) {
-            setError(
-                "Capacity must be greater than 0."
-            );
-            return;
+        if (formData.capacity !== "" && Number(formData.capacity) <= 0) {
+            return "Capacity must be greater than 0.";
         }
 
-        if (
-            !formData.opening_time ||
-            !formData.closing_time
-        ) {
-            setError(
-                "Opening time and closing time are required."
-            );
-            return;
+        if (!formData.opening_time || !formData.closing_time) {
+            return "Opening and closing time are required.";
         }
 
-        if (
-            formData.opening_time ===
-            formData.closing_time
-        ) {
-            setError(
-                "Opening time and closing time cannot be the same."
-            );
-            return;
+        if (formData.opening_time === formData.closing_time) {
+            return "Opening time and closing time cannot be the same.";
         }
 
-        if (
-            !formData.slot_duration ||
-            Number(formData.slot_duration) <= 0
-        ) {
-            setError(
-                "Please select a valid slot duration."
-            );
+        if (!formData.slot_duration || Number(formData.slot_duration) <= 0) {
+            return "Valid slot duration is required.";
+        }
+
+        return "";
+    };
+
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (saving || loading) return;
+
+        const validationError = validateForm();
+        if (validationError) {
+            setError(validationError);
             return;
         }
 
@@ -211,42 +241,28 @@ function EditGround() {
             setSaving(true);
             setError("");
 
+            const token = localStorage.getItem("adminToken");
             const response = await fetch(
                 `${API_URL}/api/admin/cricket-grounds/${id}`,
                 {
                     method: "PUT",
                     headers: {
-                        "Content-Type":
-                            "application/json",
+                        "Content-Type": "application/json",
                         Authorization: `Bearer ${token}`
                     },
                     body: JSON.stringify({
-                        name:
-                            formData.name.trim(),
-                        location:
-                            formData.location.trim(),
-                        description:
-                            formData.description.trim(),
+                        name: formData.name.trim(),
+                        location: formData.location.trim(),
+                        description: formData.description.trim(),
                         capacity:
                             formData.capacity === ""
                                 ? null
-                                : Number(
-                                    formData.capacity
-                                ),
-                        price_per_hour:
-                            Number(
-                                formData.price_per_hour
-                            ),
-                        opening_time:
-                            formData.opening_time,
-                        closing_time:
-                            formData.closing_time,
-                        slot_duration:
-                            Number(
-                                formData.slot_duration
-                            ),
-                        status:
-                            formData.status
+                                : Number(formData.capacity),
+                        price_per_hour: Number(formData.price_per_hour),
+                        opening_time: formData.opening_time,
+                        closing_time: formData.closing_time,
+                        slot_duration: Number(formData.slot_duration),
+                        status: formData.status
                     })
                 }
             );
@@ -255,26 +271,15 @@ function EditGround() {
 
             if (!response.ok || !data.success) {
                 throw new Error(
-                    data.message ||
-                    "Unable to update cricket ground."
+                    data.message || "Unable to update cricket ground."
                 );
             }
 
-            alert(
-                "Cricket ground updated successfully."
-            );
-
+            alert("Cricket ground updated successfully.");
             navigate("/admin/cricket-box");
         } catch (err) {
-            console.error(
-                "Update Ground Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Cannot connect to backend server."
-            );
+            console.error("Update Ground Error:", err);
+            setError(err.message || "Cannot connect to backend server.");
         } finally {
             setSaving(false);
         }
@@ -283,520 +288,303 @@ function EditGround() {
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
         localStorage.removeItem("admin");
-
-        navigate("/admin/login", {
-            replace: true
-        });
+        navigate("/admin/login", { replace: true });
     };
-
-    if (loading) {
-
-        return (
-            <div className="edit-ground-loading">
-                <div className="edit-ground-loading-icon">
-                    🏏
-                </div>
-
-                <h2>
-                    Loading Ground...
-                </h2>
-
-                <p>
-                    Please wait while ground
-                    details are loading.
-                </p>
-            </div>
-        );
-    }
 
     return (
         <div className="edit-ground-page">
-
-            {/* SIDEBAR */}
-
             <AdminSidebar showMobileBar onLogout={handleLogout} />
 
-            {/* MAIN */}
-
             <main className="edit-ground-main">
-
-                {/* HEADER */}
-
                 <header className="edit-ground-header">
-
-                    <div>
-
-                        <span>
-                            CRICKET BOX MANAGEMENT
-                        </span>
-
-                        <h1>
-                            Edit Cricket Ground
-                        </h1>
-
-                        <p>
-                            Update ground details,
-                            pricing and booking slots.
-                        </p>
-
+                    <div className="edit-ground-header-text">
+                        <h1>Edit Cricket Ground</h1>
+                        <p>Update ground details, pricing and booking slots.</p>
                     </div>
 
                     <button
+                        type="button"
                         className="edit-ground-back"
-                        onClick={() =>
-                            navigate(
-                                "/admin/cricket-box"
-                            )
-                        }
+                        onClick={() => navigate("/admin/cricket-box")}
                     >
-                        ← Back to Grounds
+                        <EditGroundIcon name="arrow-left" size={16} />
+                        <span>Back to Grounds</span>
                     </button>
-
-                    <div className="admin-page-user">
-                        <button className="admin-page-user-button" onClick={() => navigate("/admin/profile")} aria-label="Open admin profile">
-                            {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : <span>👤</span>}
-                        </button>
-                    </div>
                 </header>
 
-                {/* ERROR */}
-
-                {error && (
-
-                    <div className="edit-ground-error">
-
-                        <span>
-                            ⚠️
-                        </span>
-
-                        <p>
-                            {error}
-                        </p>
-
-                        <button
-                            onClick={() =>
-                                setError("")
-                            }
-                        >
-                            ×
-                        </button>
-
-                    </div>
-
-                )}
-
-                {/* FORM */}
-
-                <form
-                    className="edit-ground-form"
-                    onSubmit={handleSubmit}
-                >
-
-                    <div className="edit-ground-form-header">
-
-                        <div className="edit-ground-form-icon">
-                            ✏️
+                <section className="edit-ground-card">
+                    <div className="edit-ground-banner">
+                        <div className="edit-ground-banner-icon">
+                            <EditGroundIcon name="trophy" size={22} />
                         </div>
-
-                        <div>
-
-                            <h2>
-                                Ground Information
-                            </h2>
-
+                        <div className="edit-ground-banner-copy">
+                            <h2>Ground Configuration</h2>
                             <p>
-                                Update the details of
-                                this cricket box.
+                                Modify box cricket ground capacity, hourly pricing,
+                                operating hours and availability status.
                             </p>
-
                         </div>
-
                     </div>
 
-                    {/* BASIC INFORMATION */}
-
-                    <div className="edit-ground-section">
-
-                        <h3>
-                            Basic Information
-                        </h3>
-
-                        <div className="edit-ground-fields">
-
-                            <div className="edit-ground-field">
-
-                                <label>
-                                    Ground / Box Name
-                                    <span>*</span>
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="name"
-                                    value={
-                                        formData.name
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    placeholder="e.g. Cricket Box A"
-                                    required
-                                />
-
-                            </div>
-
-                            <div className="edit-ground-field">
-
-                                <label>
-                                    Location
-                                </label>
-
-                                <input
-                                    type="text"
-                                    name="location"
-                                    value={
-                                        formData.location
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    placeholder="e.g. Main Hostel Ground"
-                                />
-
-                            </div>
-
-                            <div className="edit-ground-field full">
-
-                                <label>
-                                    Description
-                                </label>
-
-                                <textarea
-                                    name="description"
-                                    value={
-                                        formData.description
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    placeholder="Enter ground or cricket box description..."
-                                    rows="4"
-                                />
-
-                            </div>
-
+                    {loading && (
+                        <div className="edit-ground-loading-inline" role="status">
+                            Loading ground details...
                         </div>
+                    )}
 
-                    </div>
+                    {error && (
+                        <div className="edit-ground-error" role="alert">
+                            <EditGroundIcon name="alert" size={18} />
+                            <span>{error}</span>
+                        </div>
+                    )}
 
-                    {/* CAPACITY AND PRICE */}
-
-                    <div className="edit-ground-section">
-
-                        <h3>
-                            Capacity & Pricing
-                        </h3>
-
-                        <div className="edit-ground-fields">
-
-                            <div className="edit-ground-field">
-
-                                <label>
-                                    Capacity
-                                </label>
-
-                                <input
-                                    type="number"
-                                    name="capacity"
-                                    value={
-                                        formData.capacity
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    placeholder="e.g. 12"
-                                    min="1"
-                                />
-
-                                <small>
-                                    Maximum players
-                                </small>
-
+                    <form className="edit-ground-form" onSubmit={handleSubmit}>
+                        <div className="edit-ground-section">
+                            <div className="edit-ground-section-head">
+                                <span className="edit-ground-section-icon">
+                                    <EditGroundIcon name="info" size={16} />
+                                </span>
+                                <h3>Basic Information</h3>
                             </div>
 
-                            <div className="edit-ground-field">
-
-                                <label>
-                                    Price Per Hour
-                                    <span>*</span>
-                                </label>
-
-                                <div className="edit-ground-price-input">
-
-                                    <span>
-                                        ₹
-                                    </span>
-
+                            <div className="edit-ground-grid">
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-name">
+                                        Ground / Box Name <span>*</span>
+                                    </label>
                                     <input
-                                        type="number"
-                                        name="price_per_hour"
-                                        value={
-                                            formData.price_per_hour
-                                        }
-                                        onChange={
-                                            handleChange
-                                        }
-                                        placeholder="500"
-                                        min="0"
-                                        step="0.01"
+                                        id="edit-ground-name"
+                                        type="text"
+                                        name="name"
+                                        placeholder="e.g. Box Cricket Turf A"
+                                        value={formData.name}
+                                        onChange={handleChange}
+                                        disabled={loading}
                                         required
                                     />
-
                                 </div>
 
-                            </div>
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-location">
+                                        Location
+                                    </label>
+                                    <input
+                                        id="edit-ground-location"
+                                        type="text"
+                                        name="location"
+                                        placeholder="e.g. North Sports Complex"
+                                        value={formData.location}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                    />
+                                </div>
 
+                                <div className="edit-ground-field edit-ground-field--full">
+                                    <label htmlFor="edit-ground-description">
+                                        Description
+                                    </label>
+                                    <textarea
+                                        id="edit-ground-description"
+                                        name="description"
+                                        rows={3}
+                                        placeholder="Enter turf details, floodlights, net setup or rules..."
+                                        value={formData.description}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                    />
+                                </div>
+                            </div>
                         </div>
 
-                    </div>
-
-                    {/* TIMINGS */}
-
-                    <div className="edit-ground-section">
-
-                        <h3>
-                            Booking Timings
-                        </h3>
-
-                        <div className="edit-ground-fields">
-
-                            <div className="edit-ground-field">
-
-                                <label>
-                                    Opening Time
-                                    <span>*</span>
-                                </label>
-
-                                <input
-                                    type="time"
-                                    name="opening_time"
-                                    value={
-                                        formData.opening_time
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    required
-                                />
-
+                        <div className="edit-ground-section">
+                            <div className="edit-ground-section-head">
+                                <span className="edit-ground-section-icon">
+                                    <EditGroundIcon name="users" size={16} />
+                                </span>
+                                <h3>Capacity and Pricing</h3>
                             </div>
 
-                            <div className="edit-ground-field">
+                            <div className="edit-ground-grid">
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-capacity">
+                                        Capacity (Players)
+                                    </label>
+                                    <input
+                                        id="edit-ground-capacity"
+                                        type="number"
+                                        name="capacity"
+                                        min="1"
+                                        placeholder="e.g. 16"
+                                        value={formData.capacity}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                    />
+                                </div>
 
-                                <label>
-                                    Closing Time
-                                    <span>*</span>
-                                </label>
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-price">
+                                        Price Per Hour (₹) <span>*</span>
+                                    </label>
+                                    <input
+                                        id="edit-ground-price"
+                                        type="number"
+                                        name="price_per_hour"
+                                        min="0"
+                                        step="0.01"
+                                        placeholder="e.g. 800"
+                                        value={formData.price_per_hour}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                        required
+                                    />
+                                </div>
+                            </div>
+                        </div>
 
-                                <input
-                                    type="time"
-                                    name="closing_time"
-                                    value={
-                                        formData.closing_time
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    required
-                                />
-
+                        <div className="edit-ground-section">
+                            <div className="edit-ground-section-head">
+                                <span className="edit-ground-section-icon">
+                                    <EditGroundIcon name="clock" size={16} />
+                                </span>
+                                <h3>Booking Timings</h3>
                             </div>
 
-                            <div className="edit-ground-field">
+                            <div className="edit-ground-grid">
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-opening">
+                                        Opening Time <span>*</span>
+                                    </label>
+                                    <input
+                                        id="edit-ground-opening"
+                                        type="time"
+                                        name="opening_time"
+                                        value={formData.opening_time}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                        required
+                                    />
+                                </div>
 
-                                <label>
-                                    Slot Duration
-                                    <span>*</span>
-                                </label>
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-closing">
+                                        Closing Time <span>*</span>
+                                    </label>
+                                    <input
+                                        id="edit-ground-closing"
+                                        type="time"
+                                        name="closing_time"
+                                        value={formData.closing_time}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                        required
+                                    />
+                                </div>
 
-                                <select
-                                    name="slot_duration"
-                                    value={
-                                        formData.slot_duration
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                    required
+                                <div className="edit-ground-field">
+                                    <label htmlFor="edit-ground-slot">
+                                        Slot Duration <span>*</span>
+                                    </label>
+                                    <select
+                                        id="edit-ground-slot"
+                                        name="slot_duration"
+                                        value={formData.slot_duration}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                    >
+                                        <option value="30">30 Minutes</option>
+                                        <option value="60">60 Minutes</option>
+                                        <option value="90">90 Minutes</option>
+                                        <option value="120">120 Minutes</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="edit-ground-section">
+                            <div className="edit-ground-section-head">
+                                <span className="edit-ground-section-icon">
+                                    <EditGroundIcon name="check-circle" size={16} />
+                                </span>
+                                <h3>Ground Status</h3>
+                            </div>
+
+                            <div className="edit-ground-status-grid">
+                                <label
+                                    className={`edit-ground-status-option ${
+                                        formData.status === "active"
+                                            ? "is-selected"
+                                            : ""
+                                    }`}
                                 >
-                                    <option value="30">
-                                        30 Minutes
-                                    </option>
+                                    <input
+                                        type="radio"
+                                        name="status"
+                                        value="active"
+                                        checked={formData.status === "active"}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                    />
+                                    <div className="edit-ground-status-body">
+                                        <span className="edit-ground-status-title">
+                                            Active
+                                        </span>
+                                        <span className="edit-ground-status-desc">
+                                            Visible to students and open for slot
+                                            bookings.
+                                        </span>
+                                    </div>
+                                </label>
 
-                                    <option value="60">
-                                        1 Hour
-                                    </option>
-
-                                    <option value="90">
-                                        1.5 Hours
-                                    </option>
-
-                                    <option value="120">
-                                        2 Hours
-                                    </option>
-                                </select>
-
-                                <small>
-                                    Available slots are
-                                    generated automatically.
-                                </small>
-
+                                <label
+                                    className={`edit-ground-status-option ${
+                                        formData.status === "inactive"
+                                            ? "is-selected"
+                                            : ""
+                                    }`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="status"
+                                        value="inactive"
+                                        checked={formData.status === "inactive"}
+                                        onChange={handleChange}
+                                        disabled={loading}
+                                    />
+                                    <div className="edit-ground-status-body">
+                                        <span className="edit-ground-status-title">
+                                            Inactive
+                                        </span>
+                                        <span className="edit-ground-status-desc">
+                                            Hidden from new bookings until
+                                            reactivated.
+                                        </span>
+                                    </div>
+                                </label>
                             </div>
-
                         </div>
 
-                    </div>
-
-                    {/* STATUS */}
-
-                    <div className="edit-ground-section">
-
-                        <h3>
-                            Ground Status
-                        </h3>
-
-                        <div className="edit-ground-status-options">
-
-                            <label
-                                className={
-                                    formData.status ===
-                                        "Active"
-                                        ? "selected"
-                                        : ""
-                                }
+                        <div className="edit-ground-actions">
+                            <button
+                                type="button"
+                                className="edit-ground-cancel"
+                                onClick={() => navigate("/admin/cricket-box")}
+                                disabled={saving}
                             >
+                                Cancel
+                            </button>
 
-                                <input
-                                    type="radio"
-                                    name="status"
-                                    value="Active"
-                                    checked={
-                                        formData.status ===
-                                        "Active"
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                />
-
-                                <span className="status-dot active-dot">
-                                </span>
-
-                                <div>
-                                    <strong>
-                                        Active
-                                    </strong>
-
-                                    <small>
-                                        Students can book
-                                        this ground.
-                                    </small>
-                                </div>
-
-                            </label>
-
-                            <label
-                                className={
-                                    formData.status ===
-                                        "Inactive"
-                                        ? "selected"
-                                        : ""
-                                }
+                            <button
+                                type="submit"
+                                className="edit-ground-submit"
+                                disabled={saving || loading}
                             >
-
-                                <input
-                                    type="radio"
-                                    name="status"
-                                    value="Inactive"
-                                    checked={
-                                        formData.status ===
-                                        "Inactive"
-                                    }
-                                    onChange={
-                                        handleChange
-                                    }
-                                />
-
-                                <span className="status-dot inactive-dot">
-                                </span>
-
-                                <div>
-                                    <strong>
-                                        Inactive
-                                    </strong>
-
-                                    <small>
-                                        Students cannot
-                                        book this ground.
-                                    </small>
-                                </div>
-
-                            </label>
-
+                                {saving ? "Saving Changes..." : "Save Changes"}
+                            </button>
                         </div>
-
-                    </div>
-
-                    {/* ACTIONS */}
-
-                    <div className="edit-ground-form-actions">
-
-                        <button
-                            type="button"
-                            className="edit-ground-cancel"
-                            onClick={() =>
-                                navigate(
-                                    "/admin/cricket-box"
-                                )
-                            }
-                            disabled={saving}
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            type="submit"
-                            className="edit-ground-submit"
-                            disabled={saving}
-                        >
-                            {saving
-                                ? "Saving Changes..."
-                                : "✓ Save Changes"}
-                        </button>
-
-                    </div>
-
-                </form>
-
-                {/* FOOTER */}
-
-                <footer className="edit-ground-footer">
-
-                    <span>
-                        © 2026 Hostel Management System
-                    </span>
-
-                    <span>
-                        Admin Panel
-                    </span>
-
-                </footer>
-
+                    </form>
+                </section>
             </main>
-
         </div>
     );
 }
-
-export default EditGround
-

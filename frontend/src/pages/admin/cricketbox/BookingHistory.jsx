@@ -1,34 +1,92 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./BookingHistory.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const getAdminPhotoUrl = (photo) => {
-    if (!photo) return "";
-    const value = String(photo).trim();
-    if (
-        value.startsWith("data:") ||
-        value.startsWith("blob:") ||
-        value.startsWith("http://") ||
-        value.startsWith("https://")
-    ) return value;
-    const normalized = value.replace(/^\/+/, "");
-    if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
-    return `${API_URL}/uploads/admins/${normalized}`;
-};
+function HistoryIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
 
+    switch (name) {
+        case "arrow-left":
+            return (
+                <svg {...props}>
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                </svg>
+            );
+        case "calendar":
+            return (
+                <svg {...props}>
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+            );
+        case "check-circle":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            );
+        case "clock":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+            );
+        case "award":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="8" r="6" />
+                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                </svg>
+            );
+        case "search":
+            return (
+                <svg {...props}>
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        case "inbox":
+            return (
+                <svg {...props}>
+                    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+                    <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+                </svg>
+            );
+        default:
+            return null;
+    }
+}
 
-function BookingHistory() {
+export default function BookingHistory() {
     const navigate = useNavigate();
-    const [admin] = useState(() => {
-        try {
-            return JSON.parse(localStorage.getItem("admin") || "{}");
-        } catch {
-            return {};
-        }
-    });
+
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -36,731 +94,404 @@ function BookingHistory() {
     const [statusFilter, setStatusFilter] = useState("All");
 
     useEffect(() => {
-        fetchBookingHistory();
-    }, []);
-
-    const fetchBookingHistory = async () => {
         const token = localStorage.getItem("adminToken");
+        const adminData = localStorage.getItem("admin");
 
-        if (!token) {
-            navigate("/admin/login", {
-                replace: true
-            });
+        if (!token || !adminData) {
+            navigate("/admin/login", { replace: true });
             return;
         }
 
-        try {
-            setLoading(true);
-            setError("");
+        let cancelled = false;
 
-            const response = await fetch(
-                `${API_URL}/api/admin/cricket-bookings/history`,
-                {
-                    method: "GET",
-                    headers: {
-                        Authorization: `Bearer ${token}`
+        const fetchBookingHistory = async () => {
+            try {
+                setLoading(true);
+                setError("");
+
+                const response = await fetch(
+                    `${API_URL}/api/admin/cricket-bookings/history`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
                     }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message ||
-                    "Unable to load booking history."
                 );
+
+                if (response.status === 401 || response.status === 403) {
+                    localStorage.removeItem("adminToken");
+                    localStorage.removeItem("admin");
+                    navigate("/admin/login", { replace: true });
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.message || "Failed to fetch booking history."
+                    );
+                }
+
+                if (!cancelled) {
+                    setBookings(data.bookings || []);
+                }
+            } catch (err) {
+                console.error("Admin Booking History Error:", err);
+                if (!cancelled) {
+                    setError(
+                        err.message || "Unable to load cricket booking history."
+                    );
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
+        };
 
-            setBookings(
-                Array.isArray(data.bookings)
-                    ? data.bookings
-                    : []
-            );
-        } catch (err) {
-            console.error(
-                "Booking History Error:",
-                err
-            );
+        Promise.resolve().then(fetchBookingHistory);
 
-            setError(
-                err.message ||
-                "Cannot connect to backend server."
-            );
-        } finally {
-            setLoading(false);
-        }
+        return () => {
+            cancelled = true;
+        };
+    }, [navigate]);
+
+    const handleLogout = () => {
+        localStorage.removeItem("adminToken");
+        localStorage.removeItem("admin");
+        navigate("/admin/login", { replace: true });
     };
 
-    const formatDate = (date) => {
-        if (!date) {
-            return "—";
-        }
+    const filteredBookings = useMemo(() => {
+        const query = search.trim().toLowerCase();
 
-        const value = new Date(date);
-
-        if (Number.isNaN(value.getTime())) {
-            return date;
-        }
-
-        return value.toLocaleDateString(
-            "en-IN",
-            {
-                day: "2-digit",
-                month: "short",
-                year: "numeric"
-            }
-        );
-    };
-
-    const formatTime = (time) => {
-        if (!time) {
-            return "—";
-        }
-
-        const parts = String(time).split(":");
-        const hour = Number(parts[0]);
-        const minute = parts[1] || "00";
-
-        if (Number.isNaN(hour)) {
-            return time;
-        }
-
-        const period =
-            hour >= 12 ? "PM" : "AM";
-
-        const formattedHour =
-            hour % 12 || 12;
-
-        return `${formattedHour}:${minute} ${period}`;
-    };
-
-    const getBookingStatusClass = (status) => {
-        const value = String(
-            status || ""
-        ).toLowerCase();
-
-        if (value.includes("confirm")) {
-            return "confirmed";
-        }
-
-        if (value.includes("pending")) {
-            return "pending";
-        }
-
-        if (value.includes("reject")) {
-            return "rejected";
-        }
-
-        if (value.includes("complete")) {
-            return "completed";
-        }
-
-        return "default";
-    };
-
-    const getPaymentStatusClass = (status) => {
-        const value = String(
-            status || ""
-        ).toLowerCase();
-
-        if (value === "paid") {
-            return "paid";
-        }
-
-        if (value.includes("refund")) {
-            return "refund";
-        }
-
-        if (value === "failed") {
-            return "failed";
-        }
-
-        return "payment-pending";
-    };
-
-    const filteredBookings = bookings.filter(
-        (booking) => {
-            const searchText =
-                search.trim().toLowerCase();
-
+        return bookings.filter((b) => {
             const matchesSearch =
-                !searchText ||
-                String(
-                    booking.student_name || ""
-                )
+                !query ||
+                String(b.booking_id || b.id)
                     .toLowerCase()
-                    .includes(searchText) ||
-                String(
-                    booking.ground_name || ""
-                )
+                    .includes(query) ||
+                String(b.student_name || "")
                     .toLowerCase()
-                    .includes(searchText) ||
-                String(
-                    booking.booking_id ||
-                    booking.id ||
-                    ""
-                )
+                    .includes(query) ||
+                String(b.student_email || "")
                     .toLowerCase()
-                    .includes(searchText);
+                    .includes(query) ||
+                String(b.ground_name || "")
+                    .toLowerCase()
+                    .includes(query);
 
             const matchesStatus =
                 statusFilter === "All" ||
-                String(
-                    booking.booking_status || ""
-                ).toLowerCase() ===
+                String(b.booking_status || "").toLowerCase() ===
                     statusFilter.toLowerCase();
 
-    return (
-                matchesSearch &&
-                matchesStatus
-            );
-        }
-    );
-
-    const totalBookings =
-        bookings.length;
-
-    const confirmedBookings =
-        bookings.filter(
-            (booking) =>
-                String(
-                    booking.booking_status ||
-                    ""
-                ).toLowerCase() ===
-                "confirmed"
-        ).length;
-
-    const pendingBookings =
-        bookings.filter(
-            (booking) =>
-                String(
-                    booking.booking_status ||
-                    ""
-                ).toLowerCase() ===
-                "pending approval"
-        ).length;
-
-    const completedBookings =
-        bookings.filter(
-            (booking) =>
-                String(
-                    booking.booking_status ||
-                    ""
-                ).toLowerCase() ===
-                "completed"
-        ).length;
-
-    const handleLogout = () => {
-        localStorage.removeItem(
-            "adminToken"
-        );
-
-        localStorage.removeItem(
-            "admin"
-        );
-
-        navigate("/admin/login", {
-            replace: true
+            return matchesSearch && matchesStatus;
         });
+    }, [bookings, search, statusFilter]);
+
+    const totalBookings = bookings.length;
+    const confirmedBookings = bookings.filter(
+        (b) => String(b.booking_status || "").toLowerCase() === "confirmed"
+    ).length;
+    const pendingBookings = bookings.filter(
+        (b) =>
+            String(b.booking_status || "").toLowerCase() === "pending approval"
+    ).length;
+    const completedBookings = bookings.filter(
+        (b) => String(b.booking_status || "").toLowerCase() === "completed"
+    ).length;
+
+    const formatDate = (dateValue) => {
+        if (!dateValue) return "—";
+        const date = new Date(dateValue);
+        if (Number.isNaN(date.getTime())) return String(dateValue);
+        return date.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
+    };
+
+    const formatTime = (timeString) => {
+        if (!timeString) return "";
+        const [hourStr, minuteStr] = String(timeString).split(":");
+        const hour = Number(hourStr);
+        if (Number.isNaN(hour)) return String(timeString);
+        const period = hour >= 12 ? "PM" : "AM";
+        const displayHour = hour % 12 === 0 ? 12 : hour % 12;
+        return `${displayHour}:${minuteStr || "00"} ${period}`;
+    };
+
+    const getBookingStatusClass = (status) => {
+        const value = String(status || "").toLowerCase();
+        if (value === "confirmed") return "status-confirmed";
+        if (value === "pending approval") return "status-pending";
+        if (value === "rejected") return "status-rejected";
+        if (value === "completed") return "status-completed";
+        return "status-default";
+    };
+
+    const getPaymentStatusClass = (status) => {
+        const value = String(status || "").toLowerCase();
+        if (value === "paid") return "payment-paid";
+        if (value === "pending") return "payment-pending";
+        return "payment-default";
     };
 
     return (
         <div className="booking-history-page">
-
-            {/* SIDEBAR */}
-
             <AdminSidebar showMobileBar onLogout={handleLogout} />
 
-            {/* MAIN */}
-
             <main className="booking-history-main">
-
-                {/* HEADER */}
-
                 <header className="booking-history-header">
-
-                    <div>
-
-                        <span>
-                            CRICKET BOX MANAGEMENT
-                        </span>
-
-                        <h1>
-                            Booking History
-                        </h1>
-
+                    <div className="booking-history-header-text">
+                        <h1>Booking History</h1>
                         <p>
-                            View all cricket box
-                            booking records.
+                            View all student cricket box reservations and
+                            payment statuses.
                         </p>
-
                     </div>
 
                     <button
+                        type="button"
                         className="booking-history-back"
-                        onClick={() =>
-                            navigate(
-                                "/admin/cricket-box"
-                            )
-                        }
+                        onClick={() => navigate("/admin/cricket-box")}
                     >
-                        ← Back to Grounds
+                        <HistoryIcon name="arrow-left" size={16} />
+                        <span>Back to Grounds</span>
                     </button>
-
-                    <div className="admin-page-user">
-                        <button className="admin-page-user-button" onClick={() => navigate("/admin/profile")} aria-label="Open admin profile">
-                            {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : <span>👤</span>}
-                        </button>
-                    </div>
                 </header>
 
-                {/* STATISTICS */}
-
                 <section className="booking-history-stats">
-
                     <div className="booking-history-stat-card">
-
-                        <div className="booking-history-stat-icon">
-                            📋
+                        <div className="booking-history-stat-icon total-icon">
+                            <HistoryIcon name="calendar" size={20} />
                         </div>
-
-                        <div>
-                            <span>
-                                TOTAL BOOKINGS
-                            </span>
-
-                            <strong>
-                                {totalBookings}
-                            </strong>
+                        <div className="booking-history-stat-body">
+                            <span>TOTAL BOOKINGS</span>
+                            <strong>{loading ? "—" : totalBookings}</strong>
                         </div>
-
                     </div>
 
                     <div className="booking-history-stat-card">
-
                         <div className="booking-history-stat-icon confirmed-icon">
-                            ✓
+                            <HistoryIcon name="check-circle" size={20} />
                         </div>
-
-                        <div>
-                            <span>
-                                CONFIRMED
-                            </span>
-
-                            <strong>
-                                {confirmedBookings}
-                            </strong>
+                        <div className="booking-history-stat-body">
+                            <span>CONFIRMED</span>
+                            <strong>{loading ? "—" : confirmedBookings}</strong>
                         </div>
-
                     </div>
 
                     <div className="booking-history-stat-card">
-
                         <div className="booking-history-stat-icon pending-icon">
-                            ⏳
+                            <HistoryIcon name="clock" size={20} />
                         </div>
-
-                        <div>
-                            <span>
-                                PENDING
-                            </span>
-
-                            <strong>
-                                {pendingBookings}
-                            </strong>
+                        <div className="booking-history-stat-body">
+                            <span>PENDING</span>
+                            <strong>{loading ? "—" : pendingBookings}</strong>
                         </div>
-
                     </div>
 
                     <div className="booking-history-stat-card">
-
                         <div className="booking-history-stat-icon completed-icon">
-                            🏆
+                            <HistoryIcon name="award" size={20} />
                         </div>
-
-                        <div>
-                            <span>
-                                COMPLETED
-                            </span>
-
-                            <strong>
-                                {completedBookings}
-                            </strong>
+                        <div className="booking-history-stat-body">
+                            <span>COMPLETED</span>
+                            <strong>{loading ? "—" : completedBookings}</strong>
                         </div>
-
                     </div>
-
                 </section>
 
-                {/* TOOLBAR */}
-
                 <section className="booking-history-toolbar">
-
                     <div className="booking-history-search">
-
-                        <span>
-                            🔍
+                        <span className="booking-history-search-icon">
+                            <HistoryIcon name="search" size={16} />
                         </span>
-
                         <input
                             type="text"
                             value={search}
-                            onChange={(e) =>
-                                setSearch(
-                                    e.target.value
-                                )
-                            }
+                            onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search student, ground or booking ID..."
                         />
-
                     </div>
 
                     <select
+                        className="booking-history-filter"
                         value={statusFilter}
-                        onChange={(e) =>
-                            setStatusFilter(
-                                e.target.value
-                            )
-                        }
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        aria-label="Filter by booking status"
                     >
-                        <option value="All">
-                            All Status
-                        </option>
-
+                        <option value="All">All Status</option>
                         <option value="Pending Approval">
                             Pending Approval
                         </option>
-
-                        <option value="Confirmed">
-                            Confirmed
-                        </option>
-
-                        <option value="Rejected">
-                            Rejected
-                        </option>
-
-                        <option value="Completed">
-                            Completed
-                        </option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Rejected">Rejected</option>
+                        <option value="Completed">Completed</option>
                     </select>
-</section>
-
-                {/* ERROR */}
+                </section>
 
                 {error && (
-
-                    <div className="booking-history-error">
-
-                        <span>
-                            ⚠️
-                        </span>
-
-                        <p>
-                            {error}
-                        </p>
-
+                    <div className="booking-history-error" role="alert">
+                        <div className="booking-history-error-left">
+                            <HistoryIcon name="alert" size={18} />
+                            <span>{error}</span>
+                        </div>
                         <button
-                            onClick={() =>
-                                setError("")
-                            }
+                            type="button"
+                            onClick={() => setError("")}
+                            aria-label="Dismiss error"
                         >
                             ×
                         </button>
-
                     </div>
-
                 )}
 
-                {/* TABLE */}
-
                 <section className="booking-history-table-card">
-
                     <div className="booking-history-table-header">
-
-                        <div>
-                            <h2>
-                                Booking Records
-                            </h2>
-
-                            <p>
-                                {filteredBookings.length}
-                                {" records found"}
-                            </p>
-                        </div>
-
+                        <h2>Booking Records</h2>
+                        <span>
+                            {loading
+                                ? "Loading..."
+                                : `${filteredBookings.length} records found`}
+                        </span>
                     </div>
 
                     {loading ? (
-
-                        <div className="booking-history-state">
-
-                            <div>
-                                ⏳
-                            </div>
-
-                            <h3>
-                                Loading Booking History...
-                            </h3>
-
-                            <p>
-                                Please wait while
-                                records are loading.
-                            </p>
-
+                        <div
+                            className="booking-history-inline-loading"
+                            role="status"
+                        >
+                            Loading booking records...
                         </div>
-
                     ) : filteredBookings.length === 0 ? (
-
-                        <div className="booking-history-state">
-
-                            <div>
-                                🏏
+                        <div className="booking-history-empty">
+                            <div className="booking-history-empty-icon">
+                                <HistoryIcon name="inbox" size={26} />
                             </div>
-
-                            <h3>
-                                No Booking Records
-                            </h3>
-
+                            <h3>No Booking Records</h3>
                             <p>
-                                No cricket box
-                                bookings match
-                                your search.
+                                No cricket box bookings match your current
+                                search or status filter.
                             </p>
-
                         </div>
-
                     ) : (
-
                         <div className="booking-history-table-wrapper">
-
-                            <table>
-
+                            <table className="booking-history-table">
                                 <thead>
-
                                     <tr>
-
-                                        <th>
-                                            BOOKING
-                                        </th>
-
-                                        <th>
-                                            STUDENT
-                                        </th>
-
-                                        <th>
-                                            GROUND
-                                        </th>
-
-                                        <th>
-                                            DATE
-                                        </th>
-
-                                        <th>
-                                            TIME SLOT
-                                        </th>
-
-                                        <th>
-                                            AMOUNT
-                                        </th>
-
-                                        <th>
-                                            PAYMENT
-                                        </th>
-
-                                        <th>
-                                            STATUS
-                                        </th>
-
+                                        <th>Booking ID</th>
+                                        <th>Student</th>
+                                        <th>Ground</th>
+                                        <th>Booking Schedule</th>
+                                        <th>Amount</th>
+                                        <th>Payment</th>
+                                        <th>Status</th>
                                     </tr>
-
                                 </thead>
-
                                 <tbody>
+                                    {filteredBookings.map((booking) => (
+                                        <tr key={booking.id}>
+                                            <td>
+                                                <strong className="booking-history-id">
+                                                    #
+                                                    {booking.booking_id ||
+                                                        booking.id}
+                                                </strong>
+                                            </td>
 
-                                    {filteredBookings.map(
-                                        (booking) => (
-
-                                            <tr
-                                                key={
-                                                    booking.id
-                                                }
-                                            >
-
-                                                <td>
-
-                                                    <strong className="booking-history-id">
-                                                        #
-                                                        {
-                                                            booking.booking_id ||
-                                                            booking.id
-                                                        }
-                                                    </strong>
-
-                                                </td>
-
-                                                <td>
-
-                                                    <div className="booking-history-student">
-
-                                                        <div className="booking-history-student-avatar">
-                                                            {
-                                                                String(
-                                                                    booking.student_name ||
-                                                                    "S"
-                                                                )
-                                                                    .charAt(
-                                                                        0
-                                                                    )
-                                                                    .toUpperCase()
-                                                            }
-                                                        </div>
-
-                                                        <div>
-
-                                                            <strong>
-                                                                {
-                                                                    booking.student_name ||
-                                                                    "Unknown Student"
-                                                                }
-                                                            </strong>
-
-                                                            <span>
-                                                                {
-                                                                    booking.student_email ||
-                                                                    "—"
-                                                                }
-                                                            </span>
-
-                                                        </div>
-
-                                                    </div>
-
-                                                </td>
-
-                                                <td>
-
-                                                    <strong>
-                                                        {
-                                                            booking.ground_name ||
-                                                            "Unknown Ground"
-                                                        }
-                                                    </strong>
-
-                                                </td>
-
-                                                <td>
-                                                    {
-                                                        formatDate(
-                                                            booking.booking_date
+                                            <td>
+                                                <div className="booking-history-student">
+                                                    <div className="booking-history-student-avatar">
+                                                        {String(
+                                                            booking.student_name ||
+                                                                "S"
                                                         )
-                                                    }
-                                                </td>
+                                                            .charAt(0)
+                                                            .toUpperCase()}
+                                                    </div>
+                                                    <div className="booking-history-student-meta">
+                                                        <strong>
+                                                            {booking.student_name ||
+                                                                "Unknown Student"}
+                                                        </strong>
+                                                        <span>
+                                                            {booking.student_email ||
+                                                                "—"}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </td>
 
-                                                <td>
+                                            <td>
+                                                <span className="booking-history-ground">
+                                                    {booking.ground_name ||
+                                                        "Unknown Ground"}
+                                                </span>
+                                            </td>
 
-                                                    <span className="booking-history-time">
-                                                        {
-                                                            formatTime(
-                                                                booking.start_time
-                                                            )
-                                                        }
-
+                                            <td>
+                                                <div className="booking-history-schedule">
+                                                    <span className="booking-history-schedule-date">
+                                                        {formatDate(
+                                                            booking.booking_date
+                                                        )}
+                                                    </span>
+                                                    <span className="booking-history-schedule-time">
+                                                        {formatTime(
+                                                            booking.start_time
+                                                        )}
                                                         {" - "}
-
-                                                        {
-                                                            formatTime(
-                                                                booking.end_time
-                                                            )
-                                                        }
+                                                        {formatTime(
+                                                            booking.end_time
+                                                        )}
                                                     </span>
+                                                </div>
+                                            </td>
 
-                                                </td>
+                                            <td>
+                                                <strong className="booking-history-amount">
+                                                    ₹
+                                                    {Number(
+                                                        booking.total_amount ||
+                                                            0
+                                                    ).toLocaleString("en-IN")}
+                                                </strong>
+                                            </td>
 
-                                                <td>
+                                            <td>
+                                                <span
+                                                    className={`booking-history-badge ${getPaymentStatusClass(
+                                                        booking.payment_status
+                                                    )}`}
+                                                >
+                                                    {booking.payment_status ||
+                                                        "Pending"}
+                                                </span>
+                                            </td>
 
-                                                    <strong className="booking-history-amount">
-                                                        ₹
-                                                        {
-                                                            Number(
-                                                                booking.total_amount ||
-                                                                0
-                                                            ).toLocaleString(
-                                                                "en-IN"
-                                                            )
-                                                        }
-                                                    </strong>
-
-                                                </td>
-
-                                                <td>
-
-                                                    <span
-                                                        className={
-                                                            `booking-history-payment ${getPaymentStatusClass(
-                                                                booking.payment_status
-                                                            )}`
-                                                        }
-                                                    >
-                                                        {
-                                                            booking.payment_status ||
-                                                            "Pending"
-                                                        }
-                                                    </span>
-
-                                                </td>
-
-                                                <td>
-
-                                                    <span
-                                                        className={
-                                                            `booking-history-status ${getBookingStatusClass(
-                                                                booking.booking_status
-                                                            )}`
-                                                        }
-                                                    >
-                                                        {
-                                                            booking.booking_status ||
-                                                            "Unknown"
-                                                        }
-                                                    </span>
-
-                                                </td>
-
-                                            </tr>
-
-                                        )
-                                    )}
-
+                                            <td>
+                                                <span
+                                                    className={`booking-history-badge ${getBookingStatusClass(
+                                                        booking.booking_status
+                                                    )}`}
+                                                >
+                                                    {booking.booking_status ||
+                                                        "Unknown"}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
                                 </tbody>
-
                             </table>
-
                         </div>
-
                     )}
-
                 </section>
-
-                {/* FOOTER */}
-
-                <footer className="booking-history-footer">
-
-                    <span>
-                        © 2026 Hostel Management System
-                    </span>
-
-                    <span>
-                        Admin Panel
-                    </span>
-
-                </footer>
-
             </main>
-
         </div>
     );
 }
-
-export default BookingHistory
-                

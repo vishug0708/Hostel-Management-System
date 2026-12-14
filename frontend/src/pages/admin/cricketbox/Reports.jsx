@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./Reports.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const DEFAULT_FILTERS = {
     from_date: "",
@@ -17,54 +18,120 @@ const EMPTY_SUMMARY = {
     confirmedBookings: 0,
     pendingBookings: 0,
     completedBookings: 0,
-    rejectedBookings: 0,
     totalRevenue: 0,
     paidRevenue: 0
 };
 
-const getAdminPhotoUrl = (photo) => {
-    if (!photo) return "";
-    const value = String(photo).trim();
-    if (
-        value.startsWith("data:") ||
-        value.startsWith("blob:") ||
-        value.startsWith("http://") ||
-        value.startsWith("https://")
-    ) return value;
-    const normalized = value.replace(/^\/+/, "");
-    if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
-    return `${API_URL}/uploads/admins/${normalized}`;
-};
+function ReportIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
 
-const formatCurrency = (value) => {
-    return `₹${Number(value || 0).toLocaleString("en-IN")}`;
-};
-
-const formatBookingDate = (value) => {
-    const clean = String(value || "").trim().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-        return clean || "—";
+    switch (name) {
+        case "arrow-left":
+            return (
+                <svg {...props}>
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                </svg>
+            );
+        case "search":
+            return (
+                <svg {...props}>
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+            );
+        case "rotate-ccw":
+            return (
+                <svg {...props}>
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                    <path d="M3 3v5h5" />
+                </svg>
+            );
+        case "clipboard":
+            return (
+                <svg {...props}>
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                    <path d="M12 11h4" />
+                    <path d="M12 16h4" />
+                    <path d="M8 11h.01" />
+                    <path d="M8 16h.01" />
+                </svg>
+            );
+        case "check-circle":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            );
+        case "clock":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+            );
+        case "award":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="8" r="6" />
+                    <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                </svg>
+            );
+        case "indian-rupee":
+            return (
+                <svg {...props}>
+                    <path d="M6 3h12" />
+                    <path d="M6 8h12" />
+                    <path d="m6 13 8.5 8" />
+                    <path d="M6 13h3" />
+                    <path d="M9 13c6.667 0 6.667-10 0-10" />
+                </svg>
+            );
+        case "wallet":
+            return (
+                <svg {...props}>
+                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        case "inbox":
+            return (
+                <svg {...props}>
+                    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+                    <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+                </svg>
+            );
+        default:
+            return null;
     }
-    const parsed = new Date(`${clean}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) {
-        return clean;
-    }
-    return parsed.toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric"
-    });
-};
+}
 
-function Reports() {
+export default function Reports() {
     const navigate = useNavigate();
-    const [admin] = useState(() => {
-        try {
-            return JSON.parse(localStorage.getItem("admin") || "{}");
-        } catch {
-            return {};
-        }
-    });
+
+    const [filters, setFilters] = useState(DEFAULT_FILTERS);
+    const [appliedFilters, setAppliedFilters] = useState(DEFAULT_FILTERS);
+
     const [report, setReport] = useState({
         summary: EMPTY_SUMMARY,
         groundReport: [],
@@ -72,130 +139,120 @@ function Reports() {
         grounds: []
     });
 
-    const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const appliedFiltersRef = useRef(DEFAULT_FILTERS);
-    const requestIdRef = useRef(0);
     const abortControllerRef = useRef(null);
+    const requestIdRef = useRef(0);
 
-    const handleLogout = useCallback(() => {
-        localStorage.removeItem("adminToken");
-        localStorage.removeItem("admin");
-        navigate("/admin/login", { replace: true });
-    }, [navigate]);
+    const fetchReport = useCallback(
+        async (activeFilters) => {
+            const token = localStorage.getItem("adminToken");
+            const adminData = localStorage.getItem("admin");
 
-    const fetchReports = useCallback(async (activeFilters) => {
-        const nextFilters = activeFilters || DEFAULT_FILTERS;
+            if (!token || !adminData) {
+                navigate("/admin/login", { replace: true });
+                return;
+            }
 
-        if (
-            nextFilters.from_date &&
-            nextFilters.to_date &&
-            nextFilters.from_date > nextFilters.to_date
-        ) {
             if (abortControllerRef.current) {
                 abortControllerRef.current.abort();
             }
-            requestIdRef.current += 1;
-            setLoading(false);
-            setError("From Date cannot be after To Date.");
-            return;
-        }
 
-        const token = localStorage.getItem("adminToken");
-        if (!token) {
-            navigate("/admin/login", { replace: true });
-            return;
-        }
+            const controller = new AbortController();
+            abortControllerRef.current = controller;
+            const currentRequestId = ++requestIdRef.current;
 
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort();
-        }
-
-        const controller = new AbortController();
-        abortControllerRef.current = controller;
-        const currentRequestId = ++requestIdRef.current;
-
-        setLoading(true);
-        setError("");
-
-        try {
-            const params = new URLSearchParams();
-            if (nextFilters.from_date) params.append("from_date", nextFilters.from_date);
-            if (nextFilters.to_date) params.append("to_date", nextFilters.to_date);
-            if (nextFilters.ground_id) params.append("ground_id", nextFilters.ground_id);
-            if (nextFilters.status) params.append("status", nextFilters.status);
-
-            const queryString = params.toString();
-            const endpoint = queryString
-                ? `${API_URL}/api/admin/cricket-reports?${queryString}`
-                : `${API_URL}/api/admin/cricket-reports`;
-
-            const response = await fetch(endpoint, {
-                method: "GET",
-                headers: {
-                    Authorization: `Bearer ${token}`
-                },
-                signal: controller.signal
-            });
-
-            if (response.status === 401) {
-                handleLogout();
-                return;
-            }
-
-            const rawText = await response.text();
-            let data = {};
             try {
-                data = rawText ? JSON.parse(rawText) : {};
-            } catch {
-                data = {};
-            }
+                setLoading(true);
+                setError("");
 
-            if (currentRequestId !== requestIdRef.current) {
-                return;
-            }
+                const params = new URLSearchParams();
+                if (activeFilters.from_date) {
+                    params.append("from_date", activeFilters.from_date);
+                }
+                if (activeFilters.to_date) {
+                    params.append("to_date", activeFilters.to_date);
+                }
+                if (activeFilters.ground_id) {
+                    params.append("ground_id", activeFilters.ground_id);
+                }
+                if (activeFilters.status) {
+                    params.append("status", activeFilters.status);
+                }
 
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || `Failed to fetch cricket reports (HTTP ${response.status}).`);
-            }
+                const queryString = params.toString();
+                const url = queryString
+                    ? `${API_URL}/api/admin/cricket-reports?${queryString}`
+                    : `${API_URL}/api/admin/cricket-reports`;
 
-            setReport((prev) => ({
-                summary: { ...EMPTY_SUMMARY, ...(data.summary || {}) },
-                groundReport: Array.isArray(data.groundReport) ? data.groundReport : [],
-                dailyReport: Array.isArray(data.dailyReport) ? data.dailyReport : [],
-                grounds: Array.isArray(data.grounds) ? data.grounds : prev.grounds
-            }));
-        } catch (err) {
-            if (err.name === "AbortError") {
-                return;
-            }
+                const response = await fetch(url, {
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    },
+                    signal: controller.signal
+                });
 
-            console.error("Cricket Reports Error:", err);
-            if (currentRequestId === requestIdRef.current) {
-                setError(err.message || "Cannot connect to backend server.");
+                if (response.status === 401 || response.status === 403) {
+                    localStorage.removeItem("adminToken");
+                    localStorage.removeItem("admin");
+                    navigate("/admin/login", { replace: true });
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(
+                        data.message || "Failed to fetch cricket box report."
+                    );
+                }
+
+                if (currentRequestId !== requestIdRef.current) {
+                    return;
+                }
+
+                setReport({
+                    summary: data.summary || EMPTY_SUMMARY,
+                    groundReport: Array.isArray(data.groundReport)
+                        ? data.groundReport
+                        : [],
+                    dailyReport: Array.isArray(data.dailyReport)
+                        ? data.dailyReport
+                        : [],
+                    grounds: Array.isArray(data.grounds) ? data.grounds : []
+                });
+            } catch (err) {
+                if (err.name === "AbortError") {
+                    return;
+                }
+                if (currentRequestId !== requestIdRef.current) {
+                    return;
+                }
+                console.error("Admin Cricket Report Error:", err);
+                setError(
+                    err.message || "Unable to load cricket box reports."
+                );
+            } finally {
+                if (currentRequestId === requestIdRef.current) {
+                    setLoading(false);
+                }
             }
-        } finally {
-            if (currentRequestId === requestIdRef.current) {
-                setLoading(false);
-            }
-        }
-    }, [handleLogout, navigate]);
+        },
+        [navigate]
+    );
 
     useEffect(() => {
-        const timer = setTimeout(() => {
-            appliedFiltersRef.current = DEFAULT_FILTERS;
-            fetchReports(DEFAULT_FILTERS);
-        }, 0);
+        Promise.resolve().then(() => {
+            fetchReport(DEFAULT_FILTERS);
+        });
 
         return () => {
-            clearTimeout(timer);
             if (abortControllerRef.current) {
                 abortControllerRef.current.abort();
             }
         };
-    }, [fetchReports]);
+    }, [fetchReport]);
 
     const handleFilterChange = (e) => {
         const { name, value } = e.target;
@@ -206,20 +263,47 @@ function Reports() {
     };
 
     const handleApply = (e) => {
-        if (e) e.preventDefault();
-        const nextFilters = { ...filters };
-        appliedFiltersRef.current = nextFilters;
-        fetchReports(nextFilters);
+        e.preventDefault();
+        if (
+            filters.from_date &&
+            filters.to_date &&
+            filters.from_date > filters.to_date
+        ) {
+            setError("From Date cannot be later than To Date.");
+            return;
+        }
+        setAppliedFilters(filters);
+        fetchReport(filters);
     };
 
     const handleReset = () => {
         setFilters(DEFAULT_FILTERS);
-        appliedFiltersRef.current = DEFAULT_FILTERS;
-        fetchReports(DEFAULT_FILTERS);
+        setAppliedFilters(DEFAULT_FILTERS);
+        fetchReport(DEFAULT_FILTERS);
     };
 
     const handleRetry = () => {
-        fetchReports(appliedFiltersRef.current);
+        fetchReport(appliedFilters);
+    };
+
+    const handleLogout = () => {
+        localStorage.removeItem("adminToken");
+        localStorage.removeItem("admin");
+        navigate("/admin/login", { replace: true });
+    };
+
+    const formatCurrency = (amount) =>
+        `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+
+    const formatBookingDate = (value) => {
+        if (!value) return "—";
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        return date.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        });
     };
 
     const showCardPlaceholders = loading || Boolean(error);
@@ -227,22 +311,15 @@ function Reports() {
 
     return (
         <div className="cricket-reports-page">
-            {/* SIDEBAR */}
             <AdminSidebar showMobileBar onLogout={handleLogout} />
 
-            {/* MAIN */}
             <main className="cricket-reports-main">
-                {/* HEADER */}
                 <header className="cricket-reports-header">
-                    <div>
-                        <span className="cricket-reports-eyebrow">
-                            CRICKET BOX MANAGEMENT
-                        </span>
-
+                    <div className="cricket-reports-header-text">
                         <h1>Cricket Box Reports</h1>
-
                         <p>
-                            Analyze bookings, revenue and ground performance.
+                            Analyze ground performance, booking breakdowns and
+                            revenue collections.
                         </p>
                     </div>
 
@@ -251,36 +328,21 @@ function Reports() {
                         className="cricket-reports-back"
                         onClick={() => navigate("/admin/cricket-box")}
                     >
-                        ← Back to Grounds
+                        <ReportIcon name="arrow-left" size={16} />
+                        <span>Back to Grounds</span>
                     </button>
-
-                    <div className="admin-page-user">
-                        <button
-                            type="button"
-                            className="admin-page-user-button"
-                            onClick={() => navigate("/admin/profile")}
-                            aria-label="Open admin profile"
-                        >
-                            {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : <span>👤</span>}
-                        </button>
-                    </div>
                 </header>
 
-                {/* FILTERS */}
-                <section className="cricket-reports-filters">
-                    <form onSubmit={handleApply}>
-                        <div className="cricket-reports-filter-title">
-                            <div>
-                                <h3>Report Filters</h3>
-                                <p>
-                                    Select a date range, ground or booking status.
-                                </p>
-                            </div>
-                        </div>
-
+                <section className="cricket-reports-filter-card">
+                    <form
+                        className="cricket-reports-filter-form"
+                        onSubmit={handleApply}
+                    >
                         <div className="cricket-reports-filter-grid">
-                            <div>
-                                <label htmlFor="report-from-date">From Date</label>
+                            <div className="cricket-reports-field">
+                                <label htmlFor="report-from-date">
+                                    From Date
+                                </label>
                                 <input
                                     id="report-from-date"
                                     type="date"
@@ -290,7 +352,7 @@ function Reports() {
                                 />
                             </div>
 
-                            <div>
+                            <div className="cricket-reports-field">
                                 <label htmlFor="report-to-date">To Date</label>
                                 <input
                                     id="report-to-date"
@@ -301,8 +363,10 @@ function Reports() {
                                 />
                             </div>
 
-                            <div>
-                                <label htmlFor="report-ground-id">Ground</label>
+                            <div className="cricket-reports-field">
+                                <label htmlFor="report-ground-id">
+                                    Ground
+                                </label>
                                 <select
                                     id="report-ground-id"
                                     name="ground_id"
@@ -311,15 +375,20 @@ function Reports() {
                                 >
                                     <option value="">All Grounds</option>
                                     {report.grounds.map((ground) => (
-                                        <option key={ground.id} value={ground.id}>
+                                        <option
+                                            key={ground.id}
+                                            value={ground.id}
+                                        >
                                             {ground.name}
                                         </option>
                                     ))}
                                 </select>
                             </div>
 
-                            <div>
-                                <label htmlFor="report-status">Status</label>
+                            <div className="cricket-reports-field">
+                                <label htmlFor="report-status">
+                                    Booking Status
+                                </label>
                                 <select
                                     id="report-status"
                                     name="status"
@@ -327,7 +396,9 @@ function Reports() {
                                     onChange={handleFilterChange}
                                 >
                                     <option value="">All Status</option>
-                                    <option value="Pending Approval">Pending Approval</option>
+                                    <option value="Pending Approval">
+                                        Pending Approval
+                                    </option>
                                     <option value="Confirmed">Confirmed</option>
                                     <option value="Completed">Completed</option>
                                     <option value="Rejected">Rejected</option>
@@ -341,7 +412,8 @@ function Reports() {
                                 className="report-apply-btn"
                                 disabled={loading}
                             >
-                                🔍 Apply Filters
+                                <ReportIcon name="search" size={15} />
+                                <span>Apply Filters</span>
                             </button>
 
                             <button
@@ -350,107 +422,147 @@ function Reports() {
                                 onClick={handleReset}
                                 disabled={loading}
                             >
-                                ↻ Reset
+                                <ReportIcon name="rotate-ccw" size={15} />
+                                <span>Reset</span>
                             </button>
                         </div>
                     </form>
                 </section>
 
-                {/* ERROR */}
                 {error && (
                     <div className="cricket-reports-error" role="alert">
-                        <span>⚠️</span>
-                        <p>{error}</p>
+                        <div className="cricket-reports-error-left">
+                            <ReportIcon name="alert" size={18} />
+                            <span>{error}</span>
+                        </div>
                         <button type="button" onClick={handleRetry}>
                             Retry
                         </button>
                     </div>
                 )}
 
-                {/* SUMMARY CARDS */}
                 <section className="cricket-reports-summary">
                     <div className="report-card">
-                        <div className="report-card-icon blue">📋</div>
-                        <div>
-                            <span>Total Bookings</span>
+                        <div className="report-card-icon teal">
+                            <ReportIcon name="clipboard" size={20} />
+                        </div>
+                        <div className="report-card-body">
+                            <span>TOTAL BOOKINGS</span>
                             <strong>
-                                {showCardPlaceholders ? "—" : report.summary.totalBookings}
+                                {showCardPlaceholders
+                                    ? "—"
+                                    : report.summary.totalBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon green">✓</div>
-                        <div>
-                            <span>Confirmed</span>
+                        <div className="report-card-icon green">
+                            <ReportIcon name="check-circle" size={20} />
+                        </div>
+                        <div className="report-card-body">
+                            <span>CONFIRMED</span>
                             <strong>
-                                {showCardPlaceholders ? "—" : report.summary.confirmedBookings}
+                                {showCardPlaceholders
+                                    ? "—"
+                                    : report.summary.confirmedBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon yellow">⏳</div>
-                        <div>
-                            <span>Pending</span>
+                        <div className="report-card-icon amber">
+                            <ReportIcon name="clock" size={20} />
+                        </div>
+                        <div className="report-card-body">
+                            <span>PENDING</span>
                             <strong>
-                                {showCardPlaceholders ? "—" : report.summary.pendingBookings}
+                                {showCardPlaceholders
+                                    ? "—"
+                                    : report.summary.pendingBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon purple">🏆</div>
-                        <div>
-                            <span>Completed</span>
-                            <strong>
-                                {showCardPlaceholders ? "—" : report.summary.completedBookings}
-                            </strong>
+                        <div className="report-card-icon blue">
+                            <ReportIcon name="award" size={20} />
                         </div>
-                    </div>
-
-                    <div className="report-card revenue-card">
-                        <div className="report-card-icon green">₹</div>
-                        <div>
-                            <span>Total Revenue</span>
+                        <div className="report-card-body">
+                            <span>COMPLETED</span>
                             <strong>
-                                {showCardPlaceholders ? "—" : formatCurrency(report.summary.totalRevenue)}
+                                {showCardPlaceholders
+                                    ? "—"
+                                    : report.summary.completedBookings}
                             </strong>
                         </div>
                     </div>
 
                     <div className="report-card">
-                        <div className="report-card-icon teal">💳</div>
-                        <div>
-                            <span>Paid Revenue</span>
+                        <div className="report-card-icon green">
+                            <ReportIcon name="indian-rupee" size={20} />
+                        </div>
+                        <div className="report-card-body">
+                            <span>TOTAL REVENUE</span>
                             <strong>
-                                {showCardPlaceholders ? "—" : formatCurrency(report.summary.paidRevenue)}
+                                {showCardPlaceholders
+                                    ? "—"
+                                    : formatCurrency(
+                                          report.summary.totalRevenue
+                                      )}
+                            </strong>
+                        </div>
+                    </div>
+
+                    <div className="report-card">
+                        <div className="report-card-icon teal">
+                            <ReportIcon name="wallet" size={20} />
+                        </div>
+                        <div className="report-card-body">
+                            <span>PAID REVENUE</span>
+                            <strong>
+                                {showCardPlaceholders
+                                    ? "—"
+                                    : formatCurrency(
+                                          report.summary.paidRevenue
+                                      )}
                             </strong>
                         </div>
                     </div>
                 </section>
 
-                {/* GROUND REPORT */}
                 <section className="cricket-report-panel">
                     <div className="cricket-report-panel-header">
-                        <div>
-                            <span>GROUND PERFORMANCE</span>
-                            <h2>Ground-wise Booking Report</h2>
-                        </div>
+                        <h2>Ground-wise Booking Report</h2>
+                        <span>
+                            {loading
+                                ? "Loading..."
+                                : `${report.groundReport.length} grounds`}
+                        </span>
                     </div>
 
                     {loading ? (
-                        <div className="cricket-report-loading">
-                            Loading report...
+                        <div
+                            className="cricket-report-loading"
+                            role="status"
+                        >
+                            Loading ground-wise report...
                         </div>
                     ) : error ? (
                         <div className="cricket-report-empty compact">
-                            <div>⚠️</div>
-                            <p>Unable to load ground-wise report. Please retry above.</p>
+                            <div className="cricket-report-empty-icon">
+                                <ReportIcon name="alert" size={22} />
+                            </div>
+                            <p>
+                                Unable to load ground-wise report. Please retry
+                                above.
+                            </p>
                         </div>
                     ) : !hasBookings || report.groundReport.length === 0 ? (
                         <div className="cricket-report-empty">
-                            <div>🏏</div>
+                            <div className="cricket-report-empty-icon">
+                                <ReportIcon name="inbox" size={24} />
+                            </div>
                             <h3>No Booking Data</h3>
                             <p>No bookings found for the selected filters.</p>
                         </div>
@@ -459,41 +571,63 @@ function Reports() {
                             <table className="cricket-report-table">
                                 <thead>
                                     <tr>
-                                        <th>Ground Name</th>
-                                        <th>Total Bookings</th>
-                                        <th>Confirmed Bookings</th>
-                                        <th>Pending Bookings</th>
-                                        <th>Completed Bookings</th>
-                                        <th>Total Revenue</th>
+                                        <th>Ground</th>
+                                        <th>Bookings</th>
+                                        <th>Booking Breakdown</th>
+                                        <th>Revenue</th>
                                         <th>Paid Revenue</th>
                                     </tr>
                                 </thead>
-
                                 <tbody>
                                     {report.groundReport.map((ground) => (
                                         <tr key={ground.ground_id}>
                                             <td>
-                                                <div className="ground-name">
-                                                    <span>🏏</span>
-                                                    <div>
-                                                        <strong>{ground.ground_name}</strong>
-                                                        <small>
-                                                            {ground.location || "Location not available"}
-                                                        </small>
-                                                    </div>
+                                                <div className="report-ground-cell">
+                                                    <strong>
+                                                        {ground.ground_name}
+                                                    </strong>
+                                                    <span>
+                                                        {ground.location ||
+                                                            "Location not available"}
+                                                    </span>
                                                 </div>
                                             </td>
                                             <td>
-                                                <strong>{ground.total_bookings}</strong>
+                                                <strong className="report-count">
+                                                    {ground.total_bookings}
+                                                </strong>
                                             </td>
-                                            <td>{ground.confirmed_bookings}</td>
-                                            <td>{ground.pending_bookings}</td>
-                                            <td>{ground.completed_bookings}</td>
+                                            <td>
+                                                <div className="report-breakdown">
+                                                    <span className="breakdown-chip is-confirmed">
+                                                        Confirmed:{" "}
+                                                        {
+                                                            ground.confirmed_bookings
+                                                        }
+                                                    </span>
+                                                    <span className="breakdown-chip is-pending">
+                                                        Pending:{" "}
+                                                        {
+                                                            ground.pending_bookings
+                                                        }
+                                                    </span>
+                                                    <span className="breakdown-chip is-completed">
+                                                        Completed:{" "}
+                                                        {
+                                                            ground.completed_bookings
+                                                        }
+                                                    </span>
+                                                </div>
+                                            </td>
                                             <td className="total-revenue-text">
-                                                {formatCurrency(ground.total_revenue)}
+                                                {formatCurrency(
+                                                    ground.total_revenue
+                                                )}
                                             </td>
                                             <td className="revenue-text">
-                                                {formatCurrency(ground.paid_revenue)}
+                                                {formatCurrency(
+                                                    ground.paid_revenue
+                                                )}
                                             </td>
                                         </tr>
                                     ))}
@@ -503,27 +637,38 @@ function Reports() {
                     )}
                 </section>
 
-                {/* DAILY REPORT */}
                 <section className="cricket-report-panel">
                     <div className="cricket-report-panel-header">
-                        <div>
-                            <span>BOOKING ACTIVITY</span>
-                            <h2>Daily Booking Report</h2>
-                        </div>
+                        <h2>Daily Booking Report</h2>
+                        <span>
+                            {loading
+                                ? "Loading..."
+                                : `${report.dailyReport.length} days`}
+                        </span>
                     </div>
 
                     {loading ? (
-                        <div className="cricket-report-loading">
-                            Loading report...
+                        <div
+                            className="cricket-report-loading"
+                            role="status"
+                        >
+                            Loading daily booking report...
                         </div>
                     ) : error ? (
                         <div className="cricket-report-empty compact">
-                            <div>⚠️</div>
-                            <p>Unable to load daily booking report. Please retry above.</p>
+                            <div className="cricket-report-empty-icon">
+                                <ReportIcon name="alert" size={22} />
+                            </div>
+                            <p>
+                                Unable to load daily booking report. Please
+                                retry above.
+                            </p>
                         </div>
                     ) : report.dailyReport.length === 0 ? (
                         <div className="cricket-report-empty compact">
-                            <div>📅</div>
+                            <div className="cricket-report-empty-icon">
+                                <ReportIcon name="inbox" size={22} />
+                            </div>
                             <p>No bookings found for the selected filters.</p>
                         </div>
                     ) : (
@@ -532,32 +677,52 @@ function Reports() {
                                 <thead>
                                     <tr>
                                         <th>Booking Date</th>
-                                        <th>Total Bookings</th>
-                                        <th>Confirmed Bookings</th>
-                                        <th>Pending Bookings</th>
-                                        <th>Completed Bookings</th>
-                                        <th>Total Revenue</th>
+                                        <th>Bookings</th>
+                                        <th>Booking Breakdown</th>
+                                        <th>Revenue</th>
                                         <th>Paid Revenue</th>
                                     </tr>
                                 </thead>
-
                                 <tbody>
                                     {report.dailyReport.map((day) => (
                                         <tr key={day.booking_date}>
                                             <td>
-                                                <strong>{formatBookingDate(day.booking_date)}</strong>
+                                                <strong className="report-date">
+                                                    {formatBookingDate(
+                                                        day.booking_date
+                                                    )}
+                                                </strong>
                                             </td>
                                             <td>
-                                                <strong>{day.total_bookings}</strong>
+                                                <strong className="report-count">
+                                                    {day.total_bookings}
+                                                </strong>
                                             </td>
-                                            <td>{day.confirmed_bookings}</td>
-                                            <td>{day.pending_bookings}</td>
-                                            <td>{day.completed_bookings}</td>
+                                            <td>
+                                                <div className="report-breakdown">
+                                                    <span className="breakdown-chip is-confirmed">
+                                                        Confirmed:{" "}
+                                                        {day.confirmed_bookings}
+                                                    </span>
+                                                    <span className="breakdown-chip is-pending">
+                                                        Pending:{" "}
+                                                        {day.pending_bookings}
+                                                    </span>
+                                                    <span className="breakdown-chip is-completed">
+                                                        Completed:{" "}
+                                                        {day.completed_bookings}
+                                                    </span>
+                                                </div>
+                                            </td>
                                             <td className="total-revenue-text">
-                                                {formatCurrency(day.total_revenue)}
+                                                {formatCurrency(
+                                                    day.total_revenue
+                                                )}
                                             </td>
                                             <td className="revenue-text">
-                                                {formatCurrency(day.paid_revenue)}
+                                                {formatCurrency(
+                                                    day.paid_revenue
+                                                )}
                                             </td>
                                         </tr>
                                     ))}
@@ -566,14 +731,7 @@ function Reports() {
                         </div>
                     )}
                 </section>
-
-                <footer className="cricket-reports-footer">
-                    <span>© 2026 Hostel Management System</span>
-                    <span>Cricket Box Reports</span>
-                </footer>
             </main>
         </div>
     );
 }
-
-export default Reports;

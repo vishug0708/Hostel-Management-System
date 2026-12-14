@@ -1,359 +1,347 @@
 .cricket-reports-page {
+    display: flex;
     min-height: 100vh;
-    display: flex;
-    background: #f1f5f9;
-    color: #0f172a;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 14px;
-    overflow-x: clip;
-}
-
-.cricket-reports-page button,
-.cricket-reports-page input,
-.cricket-reports-page select,
-.cricket-reports-page textarea {
-    font-family: inherit;
-}
-
-.cricket-reports-sidebar {
-    width: 260px;
-    min-height: 100vh;
-    background: #0d172b;
-    padding: 28px 16px;
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    z-index: 10;
-}
-
-.cricket-reports-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 8px 12px 28px;
-    border-bottom: 1px solid rgba(255,255,255,.1);
-}
-
-.cricket-reports-logo {
-    width: 50px;
-    height: 50px;
-    border-radius: 13px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #07847d;
-    font-size: 25px;
-}
-
-.cricket-reports-brand h2 {
-    margin: 0;
-    color: #fff;
-    font-size: 20px;
-}
-
-.cricket-reports-brand span {
-    color: #aeb9cd;
-    font-size: 13px;
-}
-
-.cricket-reports-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    margin-top: 25px;
-}
-
-.cricket-reports-nav button {
-    border: 0;
-    background: transparent;
-    color: #aeb9cd;
-    text-align: left;
-    padding: 13px 16px;
-    border-radius: 10px;
-    font-size: 15px;
-    cursor: pointer;
-}
-
-.cricket-reports-nav button:hover {
-    background: rgba(255,255,255,.06);
-    color: #fff;
-}
-
-.cricket-reports-nav button.active {
-    background: #125d59;
-    color: #fff;
-    border-left: 3px solid #21d4c3;
-}
-
-.cricket-reports-logout {
-    margin-top: auto;
-    border: 1px solid #33415a;
-    background: transparent;
-    color: #ff9b9b;
-    padding: 13px;
-    border-radius: 10px;
-    cursor: pointer;
+    background: #EEF3F8;
+    font-family: "Inter", "Segoe UI", sans-serif;
+    color: #0F172A;
 }
 
 .cricket-reports-main {
-    width: calc(100% - 260px);
-    margin-left: 260px;
-    box-sizing: border-box;
-    padding: 30px 35px;
+    flex: 1;
+    min-width: 0;
+    margin-left: 255px;
+    padding: 28px 34px 36px;
 }
 
 .cricket-reports-header {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 20px;
-    margin-bottom: 25px;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
 }
 
-.cricket-reports-eyebrow {
-    display: block;
-    color: #0f766e;
-    font-weight: 800;
-    font-size: 12px;
-    letter-spacing: 1.4px;
-}
-
-.cricket-reports-header h1 {
-    margin: 6px 0 5px;
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.2;
-    color: #0f172a;
-}
-
-.cricket-reports-header p {
+.cricket-reports-header-text h1 {
     margin: 0;
-    color: #64748b;
+    font-size: 26px;
+    font-weight: 700;
+    color: #0F172A;
+    letter-spacing: -0.02em;
+}
+
+.cricket-reports-header-text p {
+    margin: 6px 0 0;
     font-size: 14px;
-    line-height: 1.5;
+    color: #64748B;
 }
 
 .cricket-reports-back {
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 9px;
-    padding: 10px 16px;
-    color: #475569;
-    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid #DCE4ED;
+    background: #FFFFFF;
+    color: #0F172A;
+    font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
-    white-space: nowrap;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
-.cricket-reports-filters {
-    background: #fff;
-    border: 1px solid #dce4ef;
-    border-radius: 15px;
-    padding: 22px;
-    margin-bottom: 24px;
+.cricket-reports-back:hover {
+    background: #F5F7FA;
+    border-color: #CBD5E1;
 }
 
-.cricket-reports-filter-title h3 {
-    margin: 0 0 4px;
-    font-size: 18px;
-    font-weight: 600;
-    color: #0f172a;
+.cricket-reports-filter-card {
+    background: #FFFFFF;
+    border: 1px solid #DCE4ED;
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
 }
 
-.cricket-reports-filter-title p {
-    margin: 0 0 18px;
-    color: #64748b;
-    font-size: 14px;
-    line-height: 1.45;
+.cricket-reports-filter-form {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
 .cricket-reports-filter-grid {
+    flex: 1;
+    min-width: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 15px;
+    grid-template-columns: repeat(4, minmax(140px, 1fr));
+    gap: 14px;
 }
 
-.cricket-reports-filter-grid label {
-    display: block;
-    margin-bottom: 7px;
-    color: #334155;
-    font-size: 14px;
+.cricket-reports-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cricket-reports-field label {
+    font-size: 12.5px;
     font-weight: 600;
+    color: #334155;
 }
 
-.cricket-reports-filter-grid input,
-.cricket-reports-filter-grid select {
+.cricket-reports-field input,
+.cricket-reports-field select {
     width: 100%;
-    height: 44px;
-    border: 1px solid #cbd5e1;
-    border-radius: 9px;
-    padding: 0 12px;
-    background: #fff;
-    color: #1e293b;
-    font-size: 15px;
-    outline: none;
+    height: 40px;
     box-sizing: border-box;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid #DCE4ED;
+    background: #FFFFFF;
+    color: #0F172A;
+    font-size: 13.5px;
+    font-family: inherit;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.cricket-reports-filter-grid input:focus,
-.cricket-reports-filter-grid select:focus {
-    border-color: #07847d;
+.cricket-reports-field input:focus,
+.cricket-reports-field select:focus {
+    outline: none;
+    border-color: #0F766E;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
 .cricket-reports-filter-actions {
     display: flex;
+    align-items: center;
     gap: 10px;
-    margin-top: 18px;
+    flex-shrink: 0;
 }
 
-.cricket-reports-filter-actions button {
-    min-height: 42px;
-    border: 0;
-    border-radius: 9px;
-    padding: 10px 18px;
-    font-size: 14px;
+.report-apply-btn,
+.report-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    font-size: 13.5px;
     font-weight: 600;
     cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
 .report-apply-btn {
-    background: #087f79;
-    color: #fff;
+    border: none;
+    background: #0F766E;
+    color: #FFFFFF;
 }
 
-.report-reset-btn,
-.report-refresh-btn {
-    background: #f1f5f9;
+.report-apply-btn:hover:not(:disabled) {
+    background: #115E59;
+}
+
+.report-reset-btn {
+    border: 1px solid #DCE4ED;
+    background: #FFFFFF;
     color: #334155;
 }
 
+.report-reset-btn:hover:not(:disabled) {
+    background: #F5F7FA;
+    border-color: #CBD5E1;
+}
+
+.report-apply-btn:disabled,
+.report-reset-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
 .cricket-reports-error {
-    background: #fff1f1;
-    border: 1px solid #ffcaca;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
     border-radius: 12px;
-    padding: 14px 17px;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #B91C1C;
+    font-size: 13.5px;
+    font-weight: 500;
+}
+
+.cricket-reports-error-left {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 22px;
-}
-
-.cricket-reports-error p {
-    margin: 0;
-    flex: 1;
-    color: #b42318;
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.45;
 }
 
 .cricket-reports-error button {
-    border: 0;
-    background: #087f79;
-    color: #fff;
-    padding: 10px 16px;
+    height: 32px;
+    padding: 0 12px;
     border-radius: 8px;
-    font-size: 14px;
+    border: 1px solid #FCA5A5;
+    background: #FFFFFF;
+    color: #B91C1C;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
 }
 
 .cricket-reports-summary {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
-    margin-bottom: 25px;
+    margin-bottom: 22px;
 }
 
 .report-card {
-    background: #fff;
-    border: 1px solid #dce4ef;
-    border-radius: 15px;
-    padding: 20px;
     display: flex;
     align-items: center;
-    gap: 15px;
+    gap: 14px;
+    padding: 16px 18px;
+    background: #FFFFFF;
+    border: 1px solid #DCE4ED;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
 }
 
 .report-card-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 21px;
-    font-weight: 800;
-}
-
-.report-card-icon.blue {
-    background: #edf5ff;
-}
-
-.report-card-icon.green {
-    background: #eafbf3;
-}
-
-.report-card-icon.yellow {
-    background: #fff8df;
-}
-
-.report-card-icon.purple {
-    background: #f1ebff;
+    flex-shrink: 0;
 }
 
 .report-card-icon.teal {
-    background: #e7faf8;
+    background: #F0FDFA;
+    color: #0F766E;
 }
 
-.report-card span {
-    display: block;
-    color: #64748b;
-    font-size: 12.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    line-height: 1.3;
+.report-card-icon.green {
+    background: #ECFDF5;
+    color: #059669;
 }
 
-.report-card strong {
-    display: block;
-    margin-top: 5px;
-    color: #0f172a;
-    font-size: 25px;
+.report-card-icon.amber {
+    background: #FFFBEB;
+    color: #D97706;
+}
+
+.report-card-icon.blue {
+    background: #EFF6FF;
+    color: #2563EB;
+}
+
+.report-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.report-card-body span {
+    font-size: 11.5px;
     font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #64748B;
+}
+
+.report-card-body strong {
+    font-size: 22px;
+    font-weight: 700;
+    color: #0F172A;
     line-height: 1.15;
 }
 
 .cricket-report-panel {
-    background: #fff;
-    border: 1px solid #dce4ef;
-    border-radius: 15px;
+    background: #FFFFFF;
+    border: 1px solid #DCE4ED;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
     overflow: hidden;
-    margin-bottom: 25px;
+    margin-bottom: 22px;
+}
+
+.cricket-report-panel:last-child {
+    margin-bottom: 0;
 }
 
 .cricket-report-panel-header {
-    padding: 20px 22px;
-    border-bottom: 1px solid #e5eaf2;
-}
-
-.cricket-report-panel-header span {
-    display: block;
-    color: #0f766e;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 1.3px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #EEF2F6;
 }
 
 .cricket-report-panel-header h2 {
-    margin: 5px 0 0;
-    color: #0f172a;
-    font-size: 18px;
+    margin: 0;
+    font-size: 16px;
     font-weight: 700;
+    color: #0F172A;
+}
+
+.cricket-report-panel-header span {
+    font-size: 13px;
+    font-weight: 600;
+    color: #64748B;
+}
+
+.cricket-report-loading {
+    padding: 28px 22px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 500;
+    color: #0F766E;
+}
+
+.cricket-report-empty {
+    padding: 38px 22px;
+    text-align: center;
+}
+
+.cricket-report-empty.compact {
+    padding: 28px 22px;
+}
+
+.cricket-report-empty-icon {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 10px;
+    border-radius: 12px;
+    background: #F5F7FA;
+    color: #64748B;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.cricket-report-empty h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0F172A;
+}
+
+.cricket-report-empty p {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    color: #64748B;
 }
 
 .cricket-report-table-wrapper {
@@ -363,423 +351,154 @@
 
 .cricket-report-table {
     width: 100%;
-    min-width: 780px;
     border-collapse: collapse;
+    min-width: 720px;
 }
 
-.cricket-report-table th {
-    background: #f8fafc;
-    color: #64748b;
+.cricket-report-table thead th {
+    padding: 12px 18px;
     text-align: left;
-    padding: 14px 20px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
-    letter-spacing: 0.4px;
+    color: #64748B;
+    background: #F5F7FA;
+    border-bottom: 1px solid #DCE4ED;
     white-space: nowrap;
 }
 
-.cricket-report-table td {
-    padding: 15px 20px;
-    border-top: 1px solid #edf1f6;
-    color: #334155;
-    font-size: 14px;
-    line-height: 1.45;
+.cricket-report-table tbody td {
+    padding: 14px 18px;
+    font-size: 13.5px;
+    color: #0F172A;
+    border-bottom: 1px solid #EEF2F6;
+    vertical-align: middle;
 }
 
-.ground-name {
+.cricket-report-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.cricket-report-table tbody tr:hover {
+    background: #F8FAFC;
+}
+
+.report-ground-cell {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    flex-direction: column;
+    gap: 2px;
 }
 
-.ground-name > span {
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
-    background: #e9f8f6;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    flex-shrink: 0;
+.report-ground-cell strong {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #0F172A;
 }
 
-.ground-name strong {
-    display: block;
-    color: #0f172a;
-    font-size: 14px;
+.report-ground-cell span {
+    font-size: 12px;
+    color: #64748B;
+}
+
+.report-date,
+.report-count {
     font-weight: 700;
+    color: #0F172A;
+    white-space: nowrap;
 }
 
-.ground-name small {
-    display: block;
-    margin-top: 3px;
-    color: #64748b;
-    font-size: 12.5px;
+.report-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.breakdown-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.breakdown-chip.is-confirmed {
+    background: #ECFDF5;
+    color: #059669;
+}
+
+.breakdown-chip.is-pending {
+    background: #FFFBEB;
+    color: #D97706;
+}
+
+.breakdown-chip.is-completed {
+    background: #EFF6FF;
+    color: #2563EB;
 }
 
 .total-revenue-text {
-    color: #0f172a;
     font-weight: 700;
+    color: #0F172A;
     white-space: nowrap;
 }
 
 .revenue-text {
-    color: #0f766e;
     font-weight: 700;
+    color: #0F766E;
     white-space: nowrap;
 }
 
-.share-cell {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 130px;
-}
-
-.share-bar {
-    width: 80px;
-    height: 7px;
-    background: #e7edf4;
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-.share-fill {
-    height: 100%;
-    background: #087f79;
-    border-radius: 10px;
-}
-
-.share-cell > span {
-    font-size: 13px;
-    color: #475569;
-    font-weight: 700;
-}
-
-.cricket-report-loading,
-.cricket-report-empty {
-    padding: 55px 20px;
-    text-align: center;
-    color: #64748b;
-    font-size: 14px;
-}
-
-.cricket-report-loading {
-    font-size: 15px;
-    font-weight: 600;
-}
-
-.cricket-report-empty > div {
-    font-size: 35px;
-    margin-bottom: 10px;
-}
-
-.cricket-report-empty h3 {
-    margin: 0 0 6px;
-    color: #0f172a;
-    font-size: 18px;
-    font-weight: 600;
-}
-
-.cricket-report-empty p {
-    margin: 0;
-    color: #64748b;
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.cricket-report-empty.compact {
-    padding: 35px 20px;
-}
-
-.cricket-reports-footer {
-    display: flex;
-    justify-content: space-between;
-    color: #64748b;
-    font-size: 13px;
-    padding: 8px 2px 25px;
-}
-
-@media (max-width: 1000px) {
-    .cricket-reports-sidebar {
-        width: 220px;
-    }
-
+@media (max-width: 1024px) {
     .cricket-reports-main {
-        width: calc(100% - 220px);
-        margin-left: 220px;
-        padding: 25px;
-    }
-
-    .cricket-reports-filter-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .cricket-reports-summary {
-        grid-template-columns: repeat(2, 1fr);
-    }
-}
-
-@media (max-width: 700px) {
-    .cricket-reports-sidebar {
-        display: none;
-    }
-
-    .cricket-reports-main {
-        width: 100%;
         margin-left: 0;
-        padding: 20px;
-    }
-
-    .cricket-reports-header {
-        flex-direction: column;
     }
 
     .cricket-reports-filter-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .cricket-reports-summary {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-
-    .cricket-reports-footer {
-        flex-direction: column;
-        gap: 5px;
-    }
-}
-
-/* =====================================================
-   SHARED ADMIN HEADER / PHOTO / MOBILE MENU
-===================================================== */
-
-.cricket-reports-sidebar {
-    width: 255px !important;
-    padding: 22px 15px !important;
-    background: #0f172a !important;
-}
-
-.cricket-reports-main {
-    width: calc(100% - 255px) !important;
-    margin-left: 255px !important;
-}
-
-.admin-page-user {
-    display: flex;
-    align-items: center;
-    margin-left: auto;
-    flex-shrink: 0;
-}
-
-.admin-page-user-button {
-    width: 52px;
-    height: 52px;
-    padding: 2px;
-    border: 1px solid #dbe3ea;
-    border-radius: 50%;
-    background: #ffffff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    overflow: hidden;
-    box-shadow: 0 3px 12px rgba(15,23,42,.08);
-}
-
-.admin-page-user-button img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: 50%;
-}
-
-.admin-page-user-button span {
-    font-size: 24px;
-}
-
-.admin-mobile-header {
-    display: none;
-}
-
-.admin-mobile-overlay {
-    display: none;
 }
 
 @media (max-width: 768px) {
     .cricket-reports-page {
-        display: block;
-        width: 100%;
-        min-width: 0;
-    }
-
-    .cricket-reports-sidebar {
-        position: fixed !important;
-        top: 0;
-        left: 0;
-        width: 270px !important;
-        height: 100vh !important;
-        z-index: 1100 !important;
-        transform: translateX(-100%);
-        transition: transform .28s ease;
-        box-shadow: 8px 0 30px rgba(0,0,0,.18);
-        overflow-y: auto;
-    }
-
-    .cricket-reports-sidebar.mobile-open {
-        transform: translateX(0);
+        flex-direction: column;
     }
 
     .cricket-reports-main {
-        width: 100% !important;
-        margin-left: 0 !important;
-        padding: 20px 15px;
+        padding: 18px 16px 28px;
     }
 
-    .cricket-reports-filter-grid input,
-    .cricket-reports-filter-grid select {
-        font-size: 16px;
+    .cricket-reports-header-text h1 {
+        font-size: 22px;
     }
 
-    .cricket-reports-back {
+    .cricket-reports-filter-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cricket-reports-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .cricket-reports-filter-actions {
         width: 100%;
     }
 
-    .admin-mobile-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        width: calc(100% + 30px);
-        min-height: 64px;
-        padding: 10px 16px;
-        margin: -20px -15px 20px;
-        background: #ffffff;
-        border-bottom: 1px solid #e5e7eb;
-        position: sticky;
-        top: 0;
-        z-index: 1000;
-        box-sizing: border-box;
-    }
-
-    .admin-mobile-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        min-width: 0;
-    }
-
-    .admin-mobile-menu-btn {
-        width: 42px;
-        height: 42px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: none;
-        border-radius: 10px;
-        background: #0f766e;
-        color: #ffffff;
-        font-size: 23px;
-        cursor: pointer;
-        flex-shrink: 0;
-    }
-
-    .admin-mobile-brand {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        min-width: 0;
-    }
-
-    .admin-mobile-brand-icon {
-        width: 38px;
-        height: 38px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 10px;
-        background: #0f766e;
-        font-size: 19px;
-        flex-shrink: 0;
-    }
-
-    .admin-mobile-brand strong {
-        display: block;
-        font-size: 15px;
-        line-height: 18px;
-        color: #111827;
-        white-space: nowrap;
-    }
-
-    .admin-mobile-brand span {
-        display: block;
-        font-size: 11px;
-        line-height: 14px;
-        color: #6b7280;
-        white-space: nowrap;
-    }
-
-    .admin-mobile-profile-btn {
-        width: 44px;
-        height: 44px;
-        padding: 2px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid #dbe3ea;
-        border-radius: 50%;
-        background: #f8fafc;
-        font-size: 21px;
-        cursor: pointer;
-        flex-shrink: 0;
-        overflow: hidden;
-    }
-
-    .admin-mobile-profile-btn img {
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-        border-radius: 50%;
-    }
-
-    .admin-mobile-overlay {
-        display: block;
-        position: fixed;
-        inset: 0;
-        z-index: 1050;
-        background: rgba(0,0,0,.42);
-    }
-
-    .cricket-reports-header {
-        align-items: flex-start;
-        flex-wrap: wrap;
-    }
-
-    .admin-page-user {
-        display: none;
+    .report-apply-btn,
+    .report-reset-btn {
+        flex: 1;
     }
 }
 
 @media (max-width: 480px) {
-    .cricket-reports-header h1 {
-        font-size: 24px;
-    }
-
-    .admin-mobile-header {
-        min-height: 60px;
-        padding: 8px 12px;
-    }
-
-    .admin-mobile-menu-btn {
-        width: 40px;
-        height: 40px;
-        font-size: 22px;
-    }
-
-    .admin-mobile-profile-btn {
-        width: 40px;
-        height: 40px;
+    .cricket-reports-summary {
+        grid-template-columns: 1fr;
     }
 }
-
-.cricket-reports-refresh, .cricket-reports-refresh-btn, .report-refresh-btn, .booking-history-refresh, .manage-ground-refresh { display:none !important; }
