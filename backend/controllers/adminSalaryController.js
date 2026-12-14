@@ -1,21 +1,19 @@
 const db = require("../config/database");
 const jwt = require("jsonwebtoken");
 const {
+    ensureSalarySchema,
     generateMonthlySalaryRecords,
-    createPaidNotification
+    createPaidNotification,
+    generateTransactionReference,
+    generateReceiptNumber,
+    getKolkataDateParts,
+    getMonthName,
+    buildSalaryReceiptPdfBuffer
 } = require("../services/salaryService");
-
-const {
-    createPayout,
-    getPayout
-} = require("../services/razorpayXService");
 
 const requireAdmin = (req, res) => {
     const header = req.headers.authorization || "";
-    const token = header.startsWith("Bearer ")
-        ? header.slice(7).trim()
-        : "";
-
+    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const secret = process.env.JWT_SECRET;
 
     if (!token) {
@@ -36,7 +34,6 @@ const requireAdmin = (req, res) => {
 
     try {
         const decoded = jwt.verify(token, secret);
-
         if (String(decoded.role).toLowerCase() !== "admin") {
             res.status(403).json({
                 success: false,
@@ -44,9 +41,8 @@ const requireAdmin = (req, res) => {
             });
             return null;
         }
-
         return decoded;
-    } catch (error) {
+    } catch {
         res.status(401).json({
             success: false,
             message: "Invalid or expired admin token."
@@ -55,13 +51,59 @@ const requireAdmin = (req, res) => {
     }
 };
 
+const SALARY_SELECT_FIELDS = `
+    s.id,
+    s.person_id,
+    s.person_type,
+    CASE
+        WHEN s.person_type = 'staff' THEN st.staff_id
+        WHEN s.person_type = 'rector' THEN r.rector_id
+    END AS person_code,
+    CASE
+        WHEN s.person_type = 'staff' THEN st.name
+        WHEN s.person_type = 'rector' THEN r.name
+    END AS person_name,
+    CASE
+        WHEN s.person_type = 'staff' THEN st.email
+        WHEN s.person_type = 'rector' THEN r.email
+    END AS email,
+    CASE
+        WHEN s.person_type = 'staff' THEN st.photo
+        WHEN s.person_type = 'rector' THEN r.photo
+    END AS person_photo,
+    CASE
+        WHEN s.person_type = 'staff' THEN COALESCE(st.role, 'Staff')
+        WHEN s.person_type = 'rector' THEN 'Rector'
+    END AS person_role,
+    CASE
+        WHEN s.person_type = 'staff' AND st.id IS NULL THEN 1
+        WHEN s.person_type = 'rector' AND r.id IS NULL THEN 1
+        ELSE 0
+    END AS is_orphaned,
+    s.salary_month,
+    s.salary_year,
+    s.monthly_salary,
+    s.payment_status,
+    s.payment_date,
+    s.paid_at,
+    s.payment_method,
+    s.transaction_reference,
+    s.receipt_number,
+    s.remarks,
+    s.created_at
+`;
+
 const buildSalaryQuery = async ({
     personType = null,
     paymentStatus = null,
     month = null,
     year = null
 }) => {
-    const conditions = [];
+    await ensureSalarySchema();
+
+    const conditions = [
+        "NOT (s.payment_status = 'pending' AND COALESCE(s.monthly_salary, 0) <= 0)"
+    ];
     const params = [];
 
     if (personType === "staff" || personType === "rector") {
@@ -92,111 +134,52 @@ const buildSalaryQuery = async ({
         params.push(Number(year));
     }
 
-    const where = conditions.length
-        ? `WHERE ${conditions.join(" AND ")}`
-        : "";
+    const where = `WHERE ${conditions.join(" AND ")}`;
 
     const query = `
-        SELECT
-            s.id,
-            s.person_id,
-            s.person_type,
-
-            CASE
-                WHEN s.person_type = 'staff'
-                THEN st.staff_id
-                WHEN s.person_type = 'rector'
-                THEN r.rector_id
-            END AS person_code,
-
-            CASE
-                WHEN s.person_type = 'staff'
-                THEN st.name
-                WHEN s.person_type = 'rector'
-                THEN r.name
-            END AS person_name,
-
-            CASE
-                WHEN s.person_type = 'staff'
-                THEN st.email
-                WHEN s.person_type = 'rector'
-                THEN r.email
-            END AS email,
-
-            s.salary_month,
-            s.salary_year,
-            s.monthly_salary,
-            s.payment_status,
-            s.payment_date,
-            s.payment_method,
-            s.transaction_reference,
-            s.remarks,
-            s.created_at
-
+        SELECT ${SALARY_SELECT_FIELDS}
         FROM salary s
-
         LEFT JOIN staff st
             ON s.person_type = 'staff'
             AND s.person_id = st.id
-
         LEFT JOIN rectors r
             ON s.person_type = 'rector'
             AND s.person_id = r.id
-
         ${where}
-
         ORDER BY
             s.salary_year DESC,
             s.salary_month DESC,
-            person_name ASC
+            s.id DESC
     `;
 
     const [rows] = await db.query(query, params);
-
     return rows;
 };
 
-const generateMonthly = async (req, res) => {
-    if (!requireAdmin(req, res)) return;
-
-    try {
-        const result = await generateMonthlySalaryRecords();
-
-        return res.json({
-            success: true,
-            message: "Monthly salary records generated successfully.",
-            ...result
-        });
-    } catch (error) {
-        console.error("Generate monthly salary error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to generate monthly salary records."
-        });
-    }
-};
-
-const getAllSalary = async (req, res) => {
+const listSalaries = async (req, res, fixedFilters = {}) => {
     if (!requireAdmin(req, res)) return;
 
     try {
         await generateMonthlySalaryRecords();
-
-        const rows = await buildSalaryQuery({
-            personType: req.query.personType,
-            paymentStatus: req.query.paymentStatus,
+        const salaries = await buildSalaryQuery({
+            personType: fixedFilters.personType ?? req.query.person_type ?? null,
+            paymentStatus:
+                fixedFilters.paymentStatus ?? req.query.payment_status ?? null,
             month: req.query.month,
             year: req.query.year
         });
 
+        const orphanedCount = salaries.filter(
+            (row) => Number(row.is_orphaned) === 1
+        ).length;
+
         return res.json({
             success: true,
-            salaries: rows
+            salaries,
+            orphanedCount
         });
     } catch (error) {
-        console.error("Admin salary list error:", error);
-
+        console.error("Load salaries error:", error);
         return res.status(500).json({
             success: false,
             message: "Failed to load salary records."
@@ -204,118 +187,51 @@ const getAllSalary = async (req, res) => {
     }
 };
 
-const getStaffSalary = async (req, res) => {
+const generateMonthly = async (req, res) => {
     if (!requireAdmin(req, res)) return;
 
     try {
-        await generateMonthlySalaryRecords();
-
-        const rows = await buildSalaryQuery({
-            personType: "staff",
-            paymentStatus: req.query.paymentStatus,
-            month: req.query.month,
-            year: req.query.year
-        });
-
+        const result = await generateMonthlySalaryRecords({ force: true });
         return res.json({
             success: true,
-            salaries: rows
+            message: "Monthly salaries generated successfully.",
+            result
         });
     } catch (error) {
-        console.error("Admin staff salary error:", error);
-
+        console.error("Generate monthly salary error:", error);
         return res.status(500).json({
             success: false,
-            message: "Failed to load staff salary records."
+            message: "Failed to generate monthly salaries."
         });
     }
 };
 
-const getRectorSalary = async (req, res) => {
-    if (!requireAdmin(req, res)) return;
+const getAllSalary = (req, res) => listSalaries(req, res);
+const getStaffSalary = (req, res) =>
+    listSalaries(req, res, { personType: "staff" });
+const getRectorSalary = (req, res) =>
+    listSalaries(req, res, { personType: "rector" });
+const getPendingSalary = (req, res) =>
+    listSalaries(req, res, { paymentStatus: "pending" });
+const getSalaryHistory = (req, res) =>
+    listSalaries(req, res, { paymentStatus: "paid" });
 
-    try {
-        await generateMonthlySalaryRecords();
-
-        const rows = await buildSalaryQuery({
-            personType: "rector",
-            paymentStatus: req.query.paymentStatus,
-            month: req.query.month,
-            year: req.query.year
-        });
-
-        return res.json({
-            success: true,
-            salaries: rows
-        });
-    } catch (error) {
-        console.error("Admin rector salary error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load rector salary records."
-        });
-    }
-};
-
-const getPendingSalary = async (req, res) => {
-    if (!requireAdmin(req, res)) return;
-
-    try {
-        await generateMonthlySalaryRecords();
-
-        const rows = await buildSalaryQuery({
-            paymentStatus: "pending",
-            personType:
-                req.query.personType === "staff" ||
-                req.query.personType === "rector"
-                    ? req.query.personType
-                    : null,
-            month: req.query.month,
-            year: req.query.year
-        });
-
-        return res.json({
-            success: true,
-            salaries: rows
-        });
-    } catch (error) {
-        console.error("Pending salary error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load pending salary records."
-        });
-    }
-};
-
-const getSalaryHistory = async (req, res) => {
-    if (!requireAdmin(req, res)) return;
-
-    try {
-        const rows = await buildSalaryQuery({
-            paymentStatus: "paid",
-            personType:
-                req.query.personType === "staff" ||
-                req.query.personType === "rector"
-                    ? req.query.personType
-                    : null,
-            month: req.query.month,
-            year: req.query.year
-        });
-
-        return res.json({
-            success: true,
-            salaries: rows
-        });
-    } catch (error) {
-        console.error("Salary history error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to load salary payment history."
-        });
-    }
+const fetchSalaryRowById = async (id) => {
+    await ensureSalarySchema();
+    const [rows] = await db.query(
+        `SELECT ${SALARY_SELECT_FIELDS}
+         FROM salary s
+         LEFT JOIN staff st
+            ON s.person_type = 'staff'
+            AND s.person_id = st.id
+         LEFT JOIN rectors r
+            ON s.person_type = 'rector'
+            AND s.person_id = r.id
+         WHERE s.id = ?
+         LIMIT 1`,
+        [id]
+    );
+    return rows[0] || null;
 };
 
 const getSalaryById = async (req, res) => {
@@ -323,7 +239,6 @@ const getSalaryById = async (req, res) => {
 
     try {
         const id = Number(req.params.id);
-
         if (!Number.isInteger(id) || id <= 0) {
             return res.status(400).json({
                 success: false,
@@ -331,49 +246,8 @@ const getSalaryById = async (req, res) => {
             });
         }
 
-        const [rows] = await db.query(
-            `
-            SELECT
-                s.*,
-
-                CASE
-                    WHEN s.person_type = 'staff'
-                    THEN st.staff_id
-                    WHEN s.person_type = 'rector'
-                    THEN r.rector_id
-                END AS person_code,
-
-                CASE
-                    WHEN s.person_type = 'staff'
-                    THEN st.name
-                    WHEN s.person_type = 'rector'
-                    THEN r.name
-                END AS person_name,
-
-                CASE
-                    WHEN s.person_type = 'staff'
-                    THEN st.email
-                    WHEN s.person_type = 'rector'
-                    THEN r.email
-                END AS email
-
-            FROM salary s
-
-            LEFT JOIN staff st
-                ON s.person_type = 'staff'
-                AND s.person_id = st.id
-
-            LEFT JOIN rectors r
-                ON s.person_type = 'rector'
-                AND s.person_id = r.id
-
-            WHERE s.id = ?
-            LIMIT 1
-            `,
-            [id]
-        );
-
-        if (!rows[0]) {
+        const salary = await fetchSalaryRowById(id);
+        if (!salary) {
             return res.status(404).json({
                 success: false,
                 message: "Salary record not found."
@@ -382,11 +256,10 @@ const getSalaryById = async (req, res) => {
 
         return res.json({
             success: true,
-            salary: rows[0]
+            salary
         });
     } catch (error) {
         console.error("Get salary by ID error:", error);
-
         return res.status(500).json({
             success: false,
             message: "Failed to load salary record."
@@ -397,34 +270,53 @@ const getSalaryById = async (req, res) => {
 const paySalary = async (req, res) => {
     if (!requireAdmin(req, res)) return;
 
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid salary ID."
+        });
+    }
+
+    let connection;
     try {
-        const id = Number(req.params.id);
+        await ensureSalarySchema();
+        connection = await db.getConnection();
+        await connection.beginTransaction();
 
-        if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid salary ID."
-            });
-        }
-
-        const [rows] = await db.query(
-            `
-            SELECT
+        const [rows] = await connection.query(
+            `SELECT
                 s.id,
                 s.person_id,
                 s.person_type,
                 s.salary_month,
                 s.salary_year,
                 s.monthly_salary,
-                s.payment_status
-            FROM salary s
-            WHERE s.id = ?
-            LIMIT 1
-            `,
+                s.payment_status,
+                CASE
+                    WHEN s.person_type = 'staff' THEN st.id
+                    WHEN s.person_type = 'rector' THEN r.id
+                END AS resolved_pk,
+                CASE
+                    WHEN s.person_type = 'staff' THEN st.name
+                    WHEN s.person_type = 'rector' THEN r.name
+                END AS person_name,
+                CASE
+                    WHEN s.person_type = 'staff' THEN st.staff_id
+                    WHEN s.person_type = 'rector' THEN r.rector_id
+                END AS person_code
+             FROM salary s
+             LEFT JOIN staff st
+                ON s.person_type = 'staff' AND s.person_id = st.id
+             LEFT JOIN rectors r
+                ON s.person_type = 'rector' AND s.person_id = r.id
+             WHERE s.id = ?
+             FOR UPDATE`,
             [id]
         );
 
         if (!rows[0]) {
+            await connection.rollback();
             return res.status(404).json({
                 success: false,
                 message: "Salary record not found."
@@ -433,174 +325,305 @@ const paySalary = async (req, res) => {
 
         const salary = rows[0];
 
-        if (salary.payment_status === "paid") {
+        if (!salary.resolved_pk) {
+            await connection.rollback();
             return res.status(400).json({
                 success: false,
-                message: "This salary is already paid."
+                message:
+                    "Cannot process payment for an orphaned salary record with no linked employee."
             });
         }
 
-        // Find RazorpayX salary account
-        const [accountRows] = await db.query(
-            `
-            SELECT
-                id,
-                person_id,
-                person_type,
-                razorpay_contact_id,
-                razorpay_fund_account_id,
-                status
-            FROM salary_accounts
-            WHERE person_id = ?
-              AND person_type = ?
-              AND status = 'active'
-            LIMIT 1
-            `,
-            [
-                salary.person_id,
-                salary.person_type
-            ]
+        if (String(salary.payment_status).toLowerCase() === "paid") {
+            await connection.rollback();
+            return res.status(400).json({
+                success: false,
+                message: "This salary has already been paid."
+            });
+        }
+
+        if (Number(salary.monthly_salary || 0) <= 0) {
+            await connection.rollback();
+            return res.status(400).json({
+                success: false,
+                message: "Cannot process payment for a zero-salary record."
+            });
+        }
+
+        const { isoDate } = getKolkataDateParts();
+        const requestedDate = String(req.body?.payment_date || "").trim();
+        const paymentDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
+            ? requestedDate
+            : isoDate;
+        const remarks = req.body?.remarks
+            ? String(req.body.remarks).trim().slice(0, 500)
+            : null;
+
+        const transactionReference = generateTransactionReference(
+            salary.salary_year,
+            salary.salary_month
+        );
+        const receiptNumber = generateReceiptNumber(
+            salary.salary_year,
+            salary.id
         );
 
-        if (!accountRows[0]) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "RazorpayX salary account is not configured for this Staff/Rector."
-            });
-        }
-
-        const salaryAccount = accountRows[0];
-
-        if (!salaryAccount.razorpay_fund_account_id) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "RazorpayX Fund Account is missing. Please configure the salary account first."
-            });
-        }
-
-        /*
-         * Unique salary reference.
-         * Example:
-         * SAL-2026-09-25
-         */
-        const referenceId =
-            `SAL-${salary.salary_year}-${String(
-                salary.salary_month
-            ).padStart(2, "0")}-${salary.id}`;
-
-        /*
-         * Create RazorpayX Test Payout
-         */
-        const payout = await createPayout({
-            fundAccountId:
-                salaryAccount.razorpay_fund_account_id,
-
-            amount: salary.monthly_salary,
-
-            referenceId,
-
-            narration:
-                `${salary.person_type === "staff" ? "Staff" : "Rector"} Salary`,
-
-            salaryId: salary.id
-        });
-
-        if (!payout || !payout.id) {
-            return res.status(500).json({
-                success: false,
-                message:
-                    "RazorpayX payout was not created."
-            });
-        }
-
-        /*
-         * IMPORTANT:
-         * RazorpayX may initially return processing.
-         * Do NOT immediately mark salary as paid.
-         */
-        const razorpayStatus =
-            String(payout.status || "processing").toLowerCase();
-
-        const paymentStatus =
-            razorpayStatus === "processed"
-                ? "paid"
-                : "pending";
-
-        const paymentDate =
-            paymentStatus === "paid"
-                ? new Date().toISOString().slice(0, 10)
-                : null;
-
-        /*
-         * Save RazorpayX payout information.
-         */
-        await db.query(
-            `
-            UPDATE salary
-            SET
-                payment_status = ?,
+        const [updateResult] = await connection.query(
+            `UPDATE salary
+             SET
+                payment_status = 'paid',
                 payment_date = ?,
-                payment_method = 'RazorpayX Test',
+                paid_at = NOW(),
+                payment_method = 'Simulated Payment',
                 transaction_reference = ?,
-                razorpay_payout_id = ?,
-                razorpay_status = ?
-            WHERE id = ?
-              AND payment_status = 'pending'
-            `,
+                receipt_number = ?,
+                remarks = ?
+             WHERE id = ?
+               AND payment_status = 'pending'`,
             [
-                paymentStatus,
                 paymentDate,
-                payout.id,
-                payout.id,
-                razorpayStatus,
+                transactionReference,
+                receiptNumber,
+                remarks,
                 salary.id
             ]
         );
 
-        /*
-         * Create paid notification only when
-         * RazorpayX says the payout is processed.
-         */
-        if (paymentStatus === "paid") {
-            await createPaidNotification(
-                salary.id,
-                paymentDate
-            );
+        if (!updateResult.affectedRows) {
+            await connection.rollback();
+            return res.status(409).json({
+                success: false,
+                message: "Salary payment could not be completed because it is no longer pending."
+            });
+        }
+
+        await createPaidNotification(connection, salary, paymentDate);
+
+        await connection.commit();
+
+        const updated = await fetchSalaryRowById(salary.id);
+
+        return res.json({
+            success: true,
+            message: "Simulated salary payment completed successfully.",
+            salary_status: "paid",
+            salary: updated,
+            receipt: {
+                receipt_number: receiptNumber,
+                transaction_reference: transactionReference,
+                payment_date: paymentDate,
+                payment_method: "Simulated Payment",
+                monthly_salary: Number(salary.monthly_salary)
+            }
+        });
+    } catch (error) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch {
+                // Ignore rollback errors
+            }
+        }
+        console.error("Pay salary error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to process salary payment."
+        });
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+};
+
+const formatReceiptSnapshot = (row) => {
+    const paymentDateDisplay = row.payment_date
+        ? new Date(row.payment_date).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric"
+          })
+        : "-";
+
+    return {
+        id: row.id,
+        receipt_number:
+            row.receipt_number ||
+            generateReceiptNumber(row.salary_year, row.id),
+        person_name:
+            row.person_name || `Unmapped Employee (Record #${row.id})`,
+        person_code: row.person_code || `ID-${row.person_id}`,
+        person_type: row.person_type,
+        person_role: row.person_role || (row.person_type === "rector" ? "Rector" : "Staff"),
+        email: row.email || "-",
+        salary_month: row.salary_month,
+        salary_year: row.salary_year,
+        salary_period: `${getMonthName(row.salary_month, row.salary_year)} ${
+            row.salary_year
+        }`,
+        monthly_salary: Number(row.monthly_salary || 0),
+        paid_amount: Number(row.monthly_salary || 0),
+        payment_date: row.payment_date,
+        payment_date_display: paymentDateDisplay,
+        paid_at: row.paid_at,
+        payment_method: row.payment_method || "Simulated Payment",
+        transaction_reference: row.transaction_reference || "-",
+        payment_status: "Paid",
+        remarks: row.remarks || ""
+    };
+};
+
+const getSalaryReceipt = async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid salary ID."
+            });
+        }
+
+        const row = await fetchSalaryRowById(id);
+        if (!row) {
+            return res.status(404).json({
+                success: false,
+                message: "Salary record not found."
+            });
+        }
+
+        if (String(row.payment_status).toLowerCase() !== "paid") {
+            return res.status(400).json({
+                success: false,
+                message: "Receipt is only available for paid salaries."
+            });
         }
 
         return res.json({
             success: true,
-            message:
-                paymentStatus === "paid"
-                    ? "Salary paid successfully through RazorpayX Test Mode."
-                    : "RazorpayX Test payout created successfully. Payment is processing.",
-
-            salary_status: paymentStatus,
-
-            payout: {
-                id: payout.id,
-                status: payout.status,
-                amount: payout.amount,
-                currency: payout.currency,
-                reference_id: payout.reference_id
-            }
+            receipt: formatReceiptSnapshot(row)
         });
-
     } catch (error) {
-        console.error(
-            "Pay salary / RazorpayX error:",
-            error.response?.data || error
-        );
-
+        console.error("Get salary receipt error:", error);
         return res.status(500).json({
             success: false,
-            message:
-                error.response?.data?.error?.description ||
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to process salary payment through RazorpayX."
+            message: "Failed to load salary receipt."
+        });
+    }
+};
+
+const downloadSalaryReceiptPdf = async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid salary ID."
+            });
+        }
+
+        const row = await fetchSalaryRowById(id);
+        if (!row) {
+            return res.status(404).json({
+                success: false,
+                message: "Salary record not found."
+            });
+        }
+
+        if (String(row.payment_status).toLowerCase() !== "paid") {
+            return res.status(400).json({
+                success: false,
+                message: "Receipt is only available for paid salaries."
+            });
+        }
+
+        const receipt = formatReceiptSnapshot(row);
+        const pdfBuffer = buildSalaryReceiptPdfBuffer(receipt);
+
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${receipt.receipt_number}.pdf"`
+        );
+        return res.send(pdfBuffer);
+    } catch (error) {
+        console.error("Download salary receipt PDF error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to generate salary receipt PDF."
+        });
+    }
+};
+
+const getAdminSalaryNotifications = async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+
+    try {
+        await ensureSalarySchema();
+        await generateMonthlySalaryRecords();
+
+        const [rows] = await db.query(
+            `SELECT id, notification_type, title, message, link, period_key, is_read, created_at
+             FROM salary_notifications
+             WHERE person_type = 'admin'
+             ORDER BY created_at DESC, id DESC
+             LIMIT 15`
+        );
+
+        const unreadCount = rows.filter((n) => Number(n.is_read) === 0).length;
+
+        return res.json({
+            success: true,
+            notifications: rows,
+            unreadCount
+        });
+    } catch (error) {
+        console.error("Admin salary notifications error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to load admin salary notifications."
+        });
+    }
+};
+
+const markAdminSalaryNotificationRead = async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+
+    try {
+        const notificationId = Number(req.params.id);
+        if (!Number.isInteger(notificationId) || notificationId <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid notification ID."
+            });
+        }
+
+        const [result] = await db.query(
+            `UPDATE salary_notifications
+             SET is_read = 1
+             WHERE id = ? AND person_type = 'admin'`,
+            [notificationId]
+        );
+
+        if (!result.affectedRows) {
+            return res.status(404).json({
+                success: false,
+                message: "Notification not found."
+            });
+        }
+
+        return res.json({
+            success: true,
+            message: "Notification marked as read."
+        });
+    } catch (error) {
+        console.error("Mark admin notification read error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update notification."
         });
     }
 };
@@ -613,5 +636,9 @@ module.exports = {
     getPendingSalary,
     getSalaryHistory,
     getSalaryById,
-    paySalary
+    paySalary,
+    getSalaryReceipt,
+    downloadSalaryReceiptPdf,
+    getAdminSalaryNotifications,
+    markAdminSalaryNotificationRead
 };

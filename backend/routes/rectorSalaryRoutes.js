@@ -1,9 +1,13 @@
 const express = require("express");
 const router = express.Router();
-const { getMySalary } = require("../controllers/rectorSalaryController");
+const {
+    getMySalary,
+    getMySalaryReceipt,
+    downloadMySalaryReceiptPdf
+} = require("../controllers/rectorSalaryController");
 
-// No rectorAuthMiddleware exists in the current project.
-// rectorSalaryController validates the existing rector-<id> token and active status.
 router.get("/", getMySalary);
+router.get("/:id/receipt/pdf", downloadMySalaryReceiptPdf);
+router.get("/:id/receipt", getMySalaryReceipt);
 
 module.exports = router;

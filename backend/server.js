@@ -12,7 +12,7 @@ const db = require("./config/database");
 // salary PROTECTED ROUTES
 // =====================================================
 
-const { generateMonthlySalaries } = require("./services/salaryService");
+const { startSalaryScheduler } = require("./services/salaryService");
 const { initFeeTables } = require("./services/feeService");
 const { startAnnouncementScheduler } = require("./services/announcementScheduler");
 const salaryAccountRoutes = require("./routes/salaryAccountRoutes");
@@ -405,4 +405,5 @@ app.listen(PORT, "0.0.0.0", () => {
     console.log(`🚀 Server running on http://localhost:${PORT}`);
     initFeeTables().catch((err) => console.warn("Fee table init warning:", err.message));
     startAnnouncementScheduler();
+    startSalaryScheduler();
 });

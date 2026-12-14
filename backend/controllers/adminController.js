@@ -543,6 +543,60 @@ const getAdminDashboard = async (req, res) => {
             }
         }
 
+        try {
+            const [salaryPayments] = await db.query(`
+                SELECT
+                    s.id,
+                    s.person_id,
+                    s.person_type,
+                    s.salary_month,
+                    s.salary_year,
+                    s.monthly_salary,
+                    s.receipt_number,
+                    s.transaction_reference,
+                    COALESCE(s.paid_at, s.payment_date) AS timestamp,
+                    CASE
+                        WHEN s.person_type = 'staff' THEN st.name
+                        WHEN s.person_type = 'rector' THEN r.name
+                    END AS person_name,
+                    CASE
+                        WHEN s.person_type = 'staff' THEN st.staff_id
+                        WHEN s.person_type = 'rector' THEN r.rector_id
+                    END AS person_code
+                FROM salary s
+                LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+                LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+                WHERE s.payment_status = 'paid'
+                ORDER BY COALESCE(s.paid_at, s.payment_date) DESC, s.id DESC
+                LIMIT 15
+            `);
+            for (const row of salaryPayments) {
+                const monthLabel = new Date(
+                    Number(row.salary_year),
+                    Number(row.salary_month) - 1,
+                    1
+                ).toLocaleString("en-IN", { month: "long" });
+                const amt = Number(row.monthly_salary || 0).toLocaleString("en-IN");
+                const name = row.person_name || `Employee #${row.person_id}`;
+                const code = row.person_code ? ` (${row.person_code})` : "";
+                const receipt =
+                    row.receipt_number ||
+                    `SAL-RCP-${row.salary_year}-${String(row.id).padStart(5, "0")}`;
+                pushActivity({
+                    id: `salary-pay-${row.id}`,
+                    type: "salary_payment",
+                    title: "Salary Payment Completed",
+                    description: `${monthLabel} ${row.salary_year} salary of ₹${amt} processed for ${name}${code}.`,
+                    meta: receipt,
+                    timestamp: row.timestamp
+                });
+            }
+        } catch (salErr) {
+            if (salErr.code !== "ER_NO_SUCH_TABLE" && salErr.code !== "ER_BAD_FIELD_ERROR") {
+                throw salErr;
+            }
+        }
+
         activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
         return res.status(200).json({
