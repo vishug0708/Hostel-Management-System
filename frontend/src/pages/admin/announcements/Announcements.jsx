@@ -24,8 +24,6 @@ function Announcements() {
             return null;
         }
     });
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
     const [announcements, setAnnouncements] = useState([]);
     const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -217,42 +215,9 @@ function Announcements() {
 
     return (
         <div className="admin-ann-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={() => setMobileMenuOpen(false)}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main className="admin-ann-main">
-                {/* MOBILE NAVBAR */}
-                <div className="admin-ann-mobile-header">
-                    <div className="admin-ann-mobile-left">
-                        <button
-                            type="button"
-                            className="admin-ann-hamburger"
-                            onClick={() => setMobileMenuOpen(true)}
-                            aria-label="Open menu"
-                        >
-                            ☰
-                        </button>
-                        <div className="admin-ann-mobile-brand">
-                            <div className="admin-ann-mobile-brand-icon">🏠</div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        className="admin-ann-mobile-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open admin profile"
-                    >
-                        {adminPhoto ? <img src={adminPhoto} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
-
                 {/* PAGE HEADER */}
                 <header className="admin-ann-header">
                     <div>

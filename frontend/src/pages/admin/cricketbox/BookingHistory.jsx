@@ -22,15 +22,13 @@ const getAdminPhotoUrl = (photo) => {
 
 function BookingHistory() {
     const navigate = useNavigate();
-    const [admin, setAdmin] = useState(() => {
+    const [admin] = useState(() => {
         try {
             return JSON.parse(localStorage.getItem("admin") || "{}");
         } catch {
             return {};
         }
     });
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
     const [bookings, setBookings] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -181,10 +179,6 @@ function BookingHistory() {
         return "payment-pending";
     };
 
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
-
     const filteredBookings = bookings.filter(
         (booking) => {
             const searchText =
@@ -276,28 +270,11 @@ function BookingHistory() {
 
             {/* SIDEBAR */}
 
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             {/* MAIN */}
 
             <main className="booking-history-main">
-
-                <div className="admin-mobile-header">
-                    <div className="admin-mobile-left">
-                        <button className="admin-mobile-menu-btn" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
-                        <div className="admin-mobile-brand">
-                            <div className="admin-mobile-brand-icon">🏠</div>
-                            <div><strong>Hostel</strong><span>Admin Panel</span></div>
-                        </div>
-                    </div>
-                    <button className="admin-mobile-profile-btn" onClick={() => navigate("/admin/profile")} aria-label="Open profile">
-                        {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
 
                 {/* HEADER */}
 

@@ -22,15 +22,13 @@ const getAdminPhotoUrl = (photo) => {
 
 function ManageGround() {
     const navigate = useNavigate();
-    const [admin, setAdmin] = useState(() => {
+    const [admin] = useState(() => {
         try {
             return JSON.parse(localStorage.getItem("admin") || "{}");
         } catch {
             return {};
         }
     });
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
     const [grounds, setGrounds] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -169,10 +167,6 @@ function ManageGround() {
         return `${formattedHour}:${minute} ${period}`;
     };
 
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
-
     const filteredGrounds = grounds.filter(
         (ground) => {
             const searchText =
@@ -216,28 +210,11 @@ function ManageGround() {
 
             {/* SIDEBAR */}
 
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             {/* MAIN */}
 
             <main className="manage-ground-main">
-
-                <div className="admin-mobile-header">
-                    <div className="admin-mobile-left">
-                        <button className="admin-mobile-menu-btn" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
-                        <div className="admin-mobile-brand">
-                            <div className="admin-mobile-brand-icon">🏠</div>
-                            <div><strong>Hostel</strong><span>Admin Panel</span></div>
-                        </div>
-                    </div>
-                    <button className="admin-mobile-profile-btn" onClick={() => navigate("/admin/profile")} aria-label="Open profile">
-                        {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
 
                 {/* HEADER */}
 

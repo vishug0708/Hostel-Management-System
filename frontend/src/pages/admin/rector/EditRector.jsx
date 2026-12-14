@@ -26,7 +26,6 @@ function EditRector() {
     const navigate = useNavigate();
     const { id } = useParams();
     const [admin, setAdmin] = useState(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -100,12 +99,6 @@ function EditRector() {
         }
     };
 
-    const closeMobileMenu = () => setMobileMenuOpen(false);
-
-    const nav = (path) => {
-        closeMobileMenu();
-        navigate(path);
-    };
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -214,21 +207,9 @@ function EditRector() {
 
     return (
         <div className="rector-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main>
-                <div className="rector-mobile-header">
-                    <button onClick={() => setMobileMenuOpen(true)} aria-label="Open menu">☰</button>
-                    <strong>Rector Management</strong>
-                    <button onClick={() => navigate("/admin/profile")} aria-label="Open profile">
-                        {admin?.photo ? <img src={getPhotoUrl(admin.photo)} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
-
                 <header className="rector-header">
                     <div>
                         <span>RECTOR MANAGEMENT</span>

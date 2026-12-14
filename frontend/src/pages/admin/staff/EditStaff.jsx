@@ -39,7 +39,6 @@ function EditStaff() {
     const { id } = useParams();
 
     const [admin, setAdmin] = useState(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -178,10 +177,6 @@ function EditStaff() {
                 }
             }
         }
-    };
-
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
     };
 
     const handleLogout = () => {
@@ -323,43 +318,9 @@ function EditStaff() {
 
     return (
         <div className="edit-staff-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main className="edit-staff-main">
-                <div className="edit-staff-mobile-header">
-                    <button
-                        className="edit-staff-hamburger"
-                        onClick={() => setMobileMenuOpen(true)}
-                        aria-label="Open admin menu"
-                    >
-                        ☰
-                    </button>
-
-                    <div className="edit-staff-mobile-brand">
-                        <div className="edit-staff-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Admin Panel</span>
-                        </div>
-                    </div>
-
-                    <button
-                        className="edit-staff-mobile-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {admin?.photo ? (
-                            <img src={getPhotoUrl(admin.photo)} alt="Admin profile" />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
-                </div>
-
                 <header className="edit-staff-header">
                     <div>
                         <span>STAFF MANAGEMENT</span>

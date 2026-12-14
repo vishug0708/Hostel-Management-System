@@ -36,8 +36,6 @@ function AnnouncementForm({ mode = "create", announcementId = null }) {
             return null;
         }
     });
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
     const [loadingExisting, setLoadingExisting] = useState(isEdit);
     const [loadError, setLoadError] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -553,42 +551,9 @@ function AnnouncementForm({ mode = "create", announcementId = null }) {
 
     return (
         <div className="admin-ann-form-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={() => setMobileMenuOpen(false)}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main className="admin-ann-form-main">
-                {/* MOBILE HEADER */}
-                <div className="admin-ann-form-mobile-header">
-                    <div className="admin-ann-form-mobile-left">
-                        <button
-                            type="button"
-                            className="admin-ann-form-hamburger"
-                            onClick={() => setMobileMenuOpen(true)}
-                            aria-label="Open menu"
-                        >
-                            ☰
-                        </button>
-                        <div className="admin-ann-form-mobile-brand">
-                            <div className="admin-ann-form-mobile-brand-icon">🏠</div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        className="admin-ann-form-mobile-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {adminPhoto ? <img src={adminPhoto} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
-
                 {/* PAGE HEADER */}
                 <header className="admin-ann-form-header">
                     <div>

@@ -19,7 +19,6 @@ const getAdminPhotoUrl = (photo) => {
 export default function AddRector() {
     const navigate = useNavigate();
     const [admin, setAdmin] = useState(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [file, setFile] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
     const [error, setError] = useState("");
@@ -52,10 +51,6 @@ export default function AddRector() {
         }
     }, [navigate]);
 
-    const nav = (path) => {
-        setMobileMenuOpen(false);
-        navigate(path);
-    };
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -122,21 +117,9 @@ export default function AddRector() {
 
     return (
         <div className="rector-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={() => setMobileMenuOpen(false)}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main>
-                <div className="rector-mobile-header">
-                    <button className="rector-mobile-menu" onClick={() => setMobileMenuOpen(true)}>☰</button>
-                    <div className="rector-mobile-title">Add Rector</div>
-                    <button className="rector-mobile-profile" onClick={() => navigate("/admin/profile")}>
-                        {admin?.photo ? <img src={getAdminPhotoUrl(admin.photo)} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
-
                 <div className="rector-page-intro">
                     <div>
                         <span>RECTOR INFORMATION</span>

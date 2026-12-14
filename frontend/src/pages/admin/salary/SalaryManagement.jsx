@@ -96,8 +96,6 @@ export default function SalaryManagement() {
     const details = modeDetails[mode];
 
     const [admin, setAdmin] = useState(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
     const [salaries, setSalaries] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -242,10 +240,6 @@ export default function SalaryManagement() {
         } finally {
             setLoading(false);
         }
-    };
-
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
     };
 
     const nav = (path) => {
@@ -671,28 +665,13 @@ export default function SalaryManagement() {
 
             {/* SIDEBAR */}
 
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             {/* MAIN */}
 
             <main className="salary-main">
 
                 <header className="salary-topbar">
-
-                    <button
-                        className="salary-hamburger"
-                        onClick={() =>
-                            setMobileMenuOpen(
-                                true
-                            )
-                        }
-                    >
-                        ☰
-                    </button>
 
                     <div className="salary-page-heading">
                         <h1>

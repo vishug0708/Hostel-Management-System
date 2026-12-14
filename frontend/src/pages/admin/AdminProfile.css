@@ -509,11 +509,18 @@
 
     .profile-password-info {
         flex-direction: column;
-        align-items: flex-start;
+        align-items: stretch;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
     }
 
     .profile-password-btn {
         width: 100%;
+        max-width: 100%;
+        margin-left: 0;
+        white-space: normal;
+        text-align: center;
     }
 
     .profile-form-actions {

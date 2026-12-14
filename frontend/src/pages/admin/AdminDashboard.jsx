@@ -89,7 +89,6 @@ function AdminDashboard() {
         }
     });
     const [photoError, setPhotoError] = useState(false);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [profileMenuOpen, setProfileMenuOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
 
@@ -123,16 +122,11 @@ function AdminDashboard() {
     };
 
     const handleLogout = useCallback(() => {
-        setMobileMenuOpen(false);
         setProfileMenuOpen(false);
         localStorage.removeItem("adminToken");
         localStorage.removeItem("admin");
         navigate("/admin/login", { replace: true });
     }, [navigate]);
-
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
 
     const fetchDashboard = useCallback(async ({ background = false } = {}) => {
         const token = localStorage.getItem("adminToken");
@@ -326,7 +320,6 @@ function AdminDashboard() {
             if (event.key === "Escape") {
                 setProfileMenuOpen(false);
                 setNotifOpen(false);
-                setMobileMenuOpen(false);
             }
         };
 
@@ -500,59 +493,12 @@ function AdminDashboard() {
             {/* =================================================
                 SIDEBAR
             ================================================= */}
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             {/* =================================================
                 MAIN CONTENT AREA
             ================================================= */}
             <main className="admin-main">
-
-                {/* MOBILE TOP HEADER */}
-                <div className="admin-mobile-header">
-                    <div className="admin-mobile-left">
-                        <button
-                            type="button"
-                            className="admin-mobile-menu-btn"
-                            onClick={() => setMobileMenuOpen(true)}
-                            aria-label="Open menu"
-                        >
-                            ☰
-                        </button>
-
-                        <div className="admin-mobile-brand">
-                            <div className="admin-mobile-brand-icon">
-                                🏠
-                            </div>
-                            <div>
-                                <strong>Hostel</strong>
-                                <span>Admin Panel</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="admin-mobile-profile-btn"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {adminPhotoSrc ? (
-                            <img
-                                src={adminPhotoSrc}
-                                alt={admin?.name || "Admin profile"}
-                                onError={() => setPhotoError(true)}
-                            />
-                        ) : (
-                            <span className="admin-dashboard-avatar-initials">
-                                {getInitials(admin?.name)}
-                            </span>
-                        )}
-                    </button>
-                </div>
 
                 {/* DESKTOP TOP HEADER */}
                 <header className="admin-dashboard-topbar">

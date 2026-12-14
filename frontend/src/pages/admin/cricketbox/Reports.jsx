@@ -65,8 +65,6 @@ function Reports() {
             return {};
         }
     });
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
     const [report, setReport] = useState({
         summary: EMPTY_SUMMARY,
         groundReport: [],
@@ -224,49 +222,16 @@ function Reports() {
         fetchReports(appliedFiltersRef.current);
     };
 
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
-    };
-
     const showCardPlaceholders = loading || Boolean(error);
     const hasBookings = Number(report.summary.totalBookings || 0) > 0;
 
     return (
         <div className="cricket-reports-page">
             {/* SIDEBAR */}
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             {/* MAIN */}
             <main className="cricket-reports-main">
-                <div className="admin-mobile-header">
-                    <div className="admin-mobile-left">
-                        <button
-                            type="button"
-                            className="admin-mobile-menu-btn"
-                            onClick={() => setMobileMenuOpen(true)}
-                            aria-label="Open menu"
-                        >
-                            ☰
-                        </button>
-                        <div className="admin-mobile-brand">
-                            <div className="admin-mobile-brand-icon">🏠</div>
-                            <div><strong>Hostel</strong><span>Admin Panel</span></div>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        className="admin-mobile-profile-btn"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {getAdminPhotoUrl(admin?.photo) ? <img src={getAdminPhotoUrl(admin?.photo)} alt="Admin" /> : "👤"}
-                    </button>
-                </div>
-
                 {/* HEADER */}
                 <header className="cricket-reports-header">
                     <div>

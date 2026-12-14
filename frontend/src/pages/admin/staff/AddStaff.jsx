@@ -38,7 +38,6 @@ function AddStaff() {
     const navigate = useNavigate();
 
     const [admin, setAdmin] = useState(null);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [form, setForm] = useState({
         staff_id: "",
         name: "",
@@ -123,10 +122,6 @@ function AddStaff() {
                 }
             }
         }
-    };
-
-    const closeMobileMenu = () => {
-        setMobileMenuOpen(false);
     };
 
     const handleLogout = () => {
@@ -259,46 +254,9 @@ function AddStaff() {
 
     return (
         <div className="add-staff-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main className="add-staff-main">
-                <div className="add-staff-mobile-header">
-                    <button
-                        className="add-staff-hamburger"
-                        onClick={() => setMobileMenuOpen(true)}
-                        aria-label="Open admin menu"
-                    >
-                        ☰
-                    </button>
-
-                    <div className="add-staff-mobile-brand">
-                        <div className="add-staff-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Admin Panel</span>
-                        </div>
-                    </div>
-
-                    <button
-                        className="add-staff-mobile-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {admin?.photo ? (
-                            <img
-                                src={getPhotoUrl(admin.photo)}
-                                alt="Admin profile"
-                            />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
-                </div>
-
                 <header className="add-staff-header">
                     <div>
                         <span>STAFF MANAGEMENT</span>

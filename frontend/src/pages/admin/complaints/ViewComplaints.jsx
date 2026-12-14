@@ -186,7 +186,6 @@ function ViewComplaints() {
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState("");
 
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [admin, setAdmin] = useState(() => {
         try {
             const saved = localStorage.getItem("admin");
@@ -202,10 +201,7 @@ function ViewComplaints() {
     const closeModalBtnRef = useRef(null);
     const lastTriggerBtnRef = useRef(null);
 
-    const closeMobileMenu = () => setMobileMenuOpen(false);
-
     const handleLogout = useCallback(() => {
-        setMobileMenuOpen(false);
         localStorage.removeItem("adminToken");
         localStorage.removeItem("admin");
         navigate("/admin/login", { replace: true });
@@ -588,50 +584,12 @@ function ViewComplaints() {
         [selectedComplaint]
     );
 
-    const adminPhotoSrc = admin?.photo ? resolveUploadUrl(admin.photo, "admins") : "";
 
     return (
         <div className="view-complaints-page">
-            <AdminSidebar
-                mobileOpen={mobileMenuOpen}
-                onClose={closeMobileMenu}
-                onLogout={handleLogout}
-            />
+            <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main className="view-complaints-main">
-                {/* MOBILE HEADER */}
-                <div className="view-complaints-mobile-header">
-                    <button
-                        type="button"
-                        className="view-complaints-hamburger"
-                        onClick={() => setMobileMenuOpen(true)}
-                        aria-label="Open complaints menu"
-                    >
-                        ☰
-                    </button>
-
-                    <div className="view-complaints-mobile-brand">
-                        <div className="view-complaints-mobile-brand-icon">🏠</div>
-                        <div>
-                            <strong>Hostel</strong>
-                            <span>Admin Panel</span>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        className="view-complaints-mobile-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {adminPhotoSrc ? (
-                            <img src={adminPhotoSrc} alt="Admin profile" />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
-                </div>
-
                 {/* PAGE HEADER */}
                 <header className="view-complaints-header">
                     <div>
