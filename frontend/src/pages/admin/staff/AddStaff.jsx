@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import PasswordInput from "../../components/common/PasswordInput";
 import { isCricketBoxStaffRole } from "../../components/cricketPortalUtils";
 import "./AddStaff.css";
 
@@ -16,28 +17,87 @@ const PRESET_STAFF_ROLES = [
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-function getPhotoUrl(photo) {
-    if (!photo) return "";
-    const value = String(photo).trim();
-    if (
-        value.startsWith("data:") ||
-        value.startsWith("blob:") ||
-        value.startsWith("http://") ||
-        value.startsWith("https://")
-    ) {
-        return value;
+function AddStaffIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
+
+    switch (name) {
+        case "arrow-left":
+            return (
+                <svg {...props}>
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                </svg>
+            );
+        case "user-plus":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <line x1="19" y1="8" x2="19" y2="14" />
+                    <line x1="22" y1="11" x2="16" y2="11" />
+                </svg>
+            );
+        case "user":
+            return (
+                <svg {...props}>
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+            );
+        case "upload":
+            return (
+                <svg {...props}>
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+            );
+        case "shield":
+            return (
+                <svg {...props}>
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                </svg>
+            );
+        case "briefcase":
+            return (
+                <svg {...props}>
+                    <rect x="2" y="7" width="20" height="14" rx="2" />
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        case "check-circle":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            );
+        default:
+            return null;
     }
-    const normalized = value.replace(/^\/+/, "");
-    if (normalized.startsWith("uploads/")) {
-        return `${API_URL}/${normalized}`;
-    }
-    return `${API_URL}/uploads/admins/${normalized}`;
 }
 
 function AddStaff() {
     const navigate = useNavigate();
 
-    const [admin, setAdmin] = useState(null);
     const [form, setForm] = useState({
         staff_id: "",
         name: "",
@@ -57,72 +117,43 @@ function AddStaff() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
-    const fetchCricketGrounds = async (token) => {
-        try {
-            const response = await fetch(`${API_URL}/api/admin/cricket-grounds`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            const data = await response.json();
-            if (response.ok && data.success && Array.isArray(data.grounds)) {
-                setGrounds(data.grounds);
-            }
-        } catch {
-            // Non-blocking
-        }
-    };
-
     useEffect(() => {
         const token = localStorage.getItem("adminToken");
-
         if (!token) {
             navigate("/admin/login", { replace: true });
             return;
         }
 
-        fetchAdminProfile();
-        fetchCricketGrounds(token);
-    }, [navigate]);
+        let cancelled = false;
 
-    const fetchAdminProfile = async () => {
-        const token = localStorage.getItem("adminToken");
-
-        if (!token) return;
-
-        try {
-            const response = await fetch(
-                `${API_URL}/api/admin/profile`,
-                {
-                    method: "GET",
-                    headers: {
-                        Authorization: `Bearer ${token}`
+        const fetchCricketGrounds = async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/admin/cricket-grounds`,
+                    {
+                        headers: { Authorization: `Bearer ${token}` }
                     }
-                }
-            );
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Unable to load admin profile."
                 );
-            }
-
-            setAdmin(data.admin);
-            localStorage.setItem("admin", JSON.stringify(data.admin));
-        } catch (err) {
-            console.error("Admin Profile Error:", err);
-
-            const savedAdmin = localStorage.getItem("admin");
-
-            if (savedAdmin) {
-                try {
-                    setAdmin(JSON.parse(savedAdmin));
-                } catch (parseError) {
-                    console.error("Admin data parse error:", parseError);
+                const data = await response.json();
+                if (
+                    !cancelled &&
+                    response.ok &&
+                    data.success &&
+                    Array.isArray(data.grounds)
+                ) {
+                    setGrounds(data.grounds);
                 }
+            } catch {
+                // Non-blocking
             }
-        }
-    };
+        };
+
+        Promise.resolve().then(fetchCricketGrounds);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [navigate]);
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -132,7 +163,6 @@ function AddStaff() {
 
     const handleChange = (event) => {
         const { name, value } = event.target;
-
         setForm((previous) => ({
             ...previous,
             [name]: value
@@ -141,9 +171,7 @@ function AddStaff() {
 
     const handlePhotoChange = (event) => {
         const file = event.target.files?.[0] || null;
-
         setPhoto(file);
-
         if (file) {
             setPhotoPreview(URL.createObjectURL(file));
         } else {
@@ -153,11 +181,12 @@ function AddStaff() {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        if (saving) return;
+
         setError("");
         setSuccess("");
 
         const token = localStorage.getItem("adminToken");
-
         if (!token) {
             navigate("/admin/login", { replace: true });
             return;
@@ -179,7 +208,6 @@ function AddStaff() {
             setSaving(true);
 
             const body = new FormData();
-
             body.append("staff_id", form.staff_id.trim());
             body.append("name", form.name.trim());
             body.append("email", form.email.trim());
@@ -195,33 +223,32 @@ function AddStaff() {
 
             if (isCricketBoxStaffRole(form.role)) {
                 if (selectedGroundIds.length === 0) {
-                    setError("Please assign at least one Cricket Ground for Cricket Box Staff.");
+                    setError(
+                        "Please assign at least one Cricket Ground for Cricket Box Staff."
+                    );
                     return;
                 }
-                body.append("assigned_ground_ids", JSON.stringify(selectedGroundIds));
+                body.append(
+                    "assigned_ground_ids",
+                    JSON.stringify(selectedGroundIds)
+                );
             }
 
-            const response = await fetch(
-                `${API_URL}/api/admin/staff`,
-                {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    },
-                    body
-                }
-            );
+            const response = await fetch(`${API_URL}/api/admin/staff`, {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                body
+            });
 
             const data = await response.json();
 
             if (!response.ok || !data.success) {
-                throw new Error(
-                    data.message || "Failed to add staff."
-                );
+                throw new Error(data.message || "Failed to add staff.");
             }
 
             setSuccess("Staff added successfully.");
-
             setForm({
                 staff_id: "",
                 name: "",
@@ -232,15 +259,12 @@ function AddStaff() {
                 status: "active",
                 salary: ""
             });
-
             setPhoto(null);
             setPhotoPreview("");
             setSelectedGroundIds([]);
             setUseCustomRole(false);
 
-            const fileInput =
-                document.getElementById("staff-photo");
-
+            const fileInput = document.getElementById("staff-photo");
             if (fileInput) {
                 fileInput.value = "";
             }
@@ -258,266 +282,373 @@ function AddStaff() {
 
             <main className="add-staff-main">
                 <header className="add-staff-header">
-                    <div>
-                        <span>STAFF MANAGEMENT</span>
+                    <div className="add-staff-header-text">
+                        <span className="add-staff-eyebrow">
+                            STAFF MANAGEMENT
+                        </span>
                         <h1>Add Staff</h1>
                         <p>Create a new staff account for the hostel.</p>
                     </div>
 
                     <button
-                        className="add-staff-header-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
+                        type="button"
+                        className="add-staff-back"
+                        onClick={() => navigate("/admin/staff")}
                     >
-                        {admin?.photo ? (
-                            <img
-                                src={getPhotoUrl(admin.photo)}
-                                alt="Admin profile"
-                            />
-                        ) : (
-                            "👤"
-                        )}
+                        <AddStaffIcon name="arrow-left" size={16} />
+                        <span>Back to Staff</span>
                     </button>
                 </header>
 
                 <section className="add-staff-card">
-                    <div className="add-staff-card-heading">
-                        <div>
-                            <span>STAFF INFORMATION</span>
+                    <div className="add-staff-banner">
+                        <div className="add-staff-banner-icon">
+                            <AddStaffIcon name="user-plus" size={22} />
+                        </div>
+                        <div className="add-staff-banner-copy">
                             <h2>Add New Staff</h2>
+                            <p>
+                                Enter staff profile details, role permissions and
+                                monthly salary information.
+                            </p>
                         </div>
                     </div>
 
                     {error && (
-                        <div className="add-staff-message error">
-                            {error}
+                        <div className="add-staff-message error" role="alert">
+                            <AddStaffIcon name="alert" size={18} />
+                            <span>{error}</span>
                         </div>
                     )}
 
                     {success && (
-                        <div className="add-staff-message success">
-                            {success}
+                        <div
+                            className="add-staff-message success"
+                            role="status"
+                        >
+                            <AddStaffIcon name="check-circle" size={18} />
+                            <span>{success}</span>
                         </div>
                     )}
 
-                    <form
-                        className="add-staff-form"
-                        onSubmit={handleSubmit}
-                    >
-                        <div className="add-staff-photo-section">
-                            <div className="add-staff-photo-preview">
-                                {photoPreview ? (
-                                    <img
-                                        src={photoPreview}
-                                        alt="Staff preview"
-                                    />
-                                ) : (
-                                    <span>👤</span>
-                                )}
+                    <form className="add-staff-form" onSubmit={handleSubmit}>
+                        <div className="add-staff-section">
+                            <div className="add-staff-section-head">
+                                <span className="add-staff-section-icon">
+                                    <AddStaffIcon name="user" size={16} />
+                                </span>
+                                <h3>Staff Photo</h3>
                             </div>
 
-                            <div className="add-staff-photo-content">
-                                <label htmlFor="staff-photo">
-                                    Staff Photo
-                                </label>
-                                <input
-                                    id="staff-photo"
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={handlePhotoChange}
-                                />
+                            <div className="add-staff-photo-box">
+                                <div className="add-staff-photo-preview">
+                                    {photoPreview ? (
+                                        <img
+                                            src={photoPreview}
+                                            alt="Staff preview"
+                                        />
+                                    ) : (
+                                        <AddStaffIcon name="user" size={28} />
+                                    )}
+                                </div>
+
+                                <div className="add-staff-photo-info">
+                                    <label
+                                        htmlFor="staff-photo"
+                                        className="add-staff-upload-btn"
+                                    >
+                                        <AddStaffIcon name="upload" size={15} />
+                                        <span>Upload Photo</span>
+                                    </label>
+                                    <input
+                                        id="staff-photo"
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handlePhotoChange}
+                                        className="add-staff-file-input"
+                                    />
+                                    <p className="add-staff-photo-hint">
+                                        {photo
+                                            ? `Selected: ${photo.name}`
+                                            : "Supported formats: JPG, PNG, WEBP. Maximum file size: 5 MB."}
+                                    </p>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="add-staff-form-grid">
-                            <div className="add-staff-field">
-                                <label htmlFor="staff_id">
-                                    Staff ID <span>*</span>
-                                </label>
-                                <input
-                                    id="staff_id"
-                                    name="staff_id"
-                                    type="text"
-                                    value={form.staff_id}
-                                    onChange={handleChange}
-                                    placeholder="Enter staff ID"
-                                    required
-                                />
+                        <div className="add-staff-section">
+                            <div className="add-staff-section-head">
+                                <span className="add-staff-section-icon">
+                                    <AddStaffIcon name="user" size={16} />
+                                </span>
+                                <h3>Personal Information</h3>
                             </div>
 
-                            <div className="add-staff-field">
-                                <label htmlFor="name">
-                                    Name <span>*</span>
-                                </label>
-                                <input
-                                    id="name"
-                                    name="name"
-                                    type="text"
-                                    value={form.name}
-                                    onChange={handleChange}
-                                    placeholder="Enter staff name"
-                                    required
-                                />
-                            </div>
-
-                            <div className="add-staff-field">
-                                <label htmlFor="email">
-                                    Email <span>*</span>
-                                </label>
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    value={form.email}
-                                    onChange={handleChange}
-                                    placeholder="Enter staff email"
-                                    required
-                                />
-                            </div>
-
-                            <div className="add-staff-field">
-                                <label htmlFor="mobile">
-                                    Mobile
-                                </label>
-                                <input
-                                    id="mobile"
-                                    name="mobile"
-                                    type="tel"
-                                    value={form.mobile}
-                                    onChange={handleChange}
-                                    placeholder="Enter mobile number"
-                                />
-                            </div>
-
-                            <div className="add-staff-field">
-                                <label htmlFor="password">
-                                    Password <span>*</span>
-                                </label>
-                                <input
-                                    id="password"
-                                    name="password"
-                                    type="password"
-                                    value={form.password}
-                                    onChange={handleChange}
-                                    placeholder="Enter password"
-                                    required
-                                />
-                            </div>
-
-                            <div className="add-staff-field">
-                                <label htmlFor="role">
-                                    Role <span>*</span>
-                                </label>
-                                <select
-                                    id="role"
-                                    name="role"
-                                    value={useCustomRole ? "__custom__" : form.role}
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        if (val === "__custom__") {
-                                            setUseCustomRole(true);
-                                            setForm((prev) => ({ ...prev, role: "" }));
-                                            setSelectedGroundIds([]);
-                                        } else {
-                                            setUseCustomRole(false);
-                                            setForm((prev) => ({ ...prev, role: val }));
-                                            if (!isCricketBoxStaffRole(val)) {
-                                                setSelectedGroundIds([]);
-                                            }
-                                        }
-                                    }}
-                                    required={!useCustomRole}
-                                >
-                                    <option value="">Select staff role</option>
-                                    {PRESET_STAFF_ROLES.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>
-                                            {opt.label}
-                                        </option>
-                                    ))}
-                                    <option value="__custom__">Other (Custom Role)</option>
-                                </select>
-                                {useCustomRole && (
+                            <div className="add-staff-form-grid">
+                                <div className="add-staff-field">
+                                    <label htmlFor="staff_id">
+                                        Staff ID <span>*</span>
+                                    </label>
                                     <input
-                                        name="role"
+                                        id="staff_id"
+                                        name="staff_id"
                                         type="text"
-                                        value={form.role}
+                                        value={form.staff_id}
                                         onChange={handleChange}
-                                        placeholder="Enter custom role"
-                                        style={{ marginTop: "8px" }}
+                                        placeholder="Enter staff ID"
                                         required
                                     />
-                                )}
+                                </div>
+
+                                <div className="add-staff-field">
+                                    <label htmlFor="name">
+                                        Full Name <span>*</span>
+                                    </label>
+                                    <input
+                                        id="name"
+                                        name="name"
+                                        type="text"
+                                        value={form.name}
+                                        onChange={handleChange}
+                                        placeholder="Enter full name"
+                                        required
+                                    />
+                                </div>
+
+                                <div className="add-staff-field">
+                                    <label htmlFor="email">
+                                        Email Address <span>*</span>
+                                    </label>
+                                    <input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        value={form.email}
+                                        onChange={handleChange}
+                                        placeholder="Enter email address"
+                                        required
+                                    />
+                                </div>
+
+                                <div className="add-staff-field">
+                                    <label htmlFor="mobile">
+                                        Mobile Number
+                                    </label>
+                                    <input
+                                        id="mobile"
+                                        name="mobile"
+                                        type="tel"
+                                        value={form.mobile}
+                                        onChange={handleChange}
+                                        placeholder="Enter mobile number"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="add-staff-section">
+                            <div className="add-staff-section-head">
+                                <span className="add-staff-section-icon">
+                                    <AddStaffIcon name="shield" size={16} />
+                                </span>
+                                <h3>Account Information</h3>
                             </div>
 
-                            {isCricketBoxStaffRole(form.role) && (
-                                <div className="add-staff-field add-staff-grounds-field">
-                                    <label>
-                                        Assigned Cricket Grounds <span>*</span>
+                            <div className="add-staff-form-grid">
+                                <div className="add-staff-field">
+                                    <label htmlFor="password">
+                                        Password <span>*</span>
                                     </label>
-                                    {grounds.length === 0 ? (
-                                        <small style={{ color: "#64748b" }}>
-                                            No active cricket grounds found.
-                                        </small>
-                                    ) : (
-                                        <div className="staff-grounds-checklist">
-                                            {grounds.map((ground) => {
-                                                const gid = Number(ground.id);
-                                                const checked = selectedGroundIds.includes(gid);
-                                                return (
-                                                    <label
-                                                        key={gid}
-                                                        className={`staff-ground-option${checked ? " selected" : ""}`}
-                                                    >
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={checked}
-                                                            onChange={() =>
-                                                                setSelectedGroundIds((prev) =>
-                                                                    checked
-                                                                        ? prev.filter((idVal) => idVal !== gid)
-                                                                        : [...prev, gid]
-                                                                )
-                                                            }
-                                                        />
-                                                        <span>
-                                                            <strong>{ground.name}</strong>
-                                                            {ground.location ? ` (${ground.location})` : ""}
-                                                        </span>
-                                                    </label>
-                                                );
-                                            })}
-                                        </div>
+                                    <PasswordInput
+                                        id="password"
+                                        name="password"
+                                        value={form.password}
+                                        onChange={handleChange}
+                                        placeholder="Enter password"
+                                        className="add-staff-password-input"
+                                        required
+                                    />
+                                </div>
+
+                                <div className="add-staff-field">
+                                    <label htmlFor="role">
+                                        Staff Role <span>*</span>
+                                    </label>
+                                    <select
+                                        id="role"
+                                        name="role"
+                                        value={
+                                            useCustomRole
+                                                ? "__custom__"
+                                                : form.role
+                                        }
+                                        onChange={(e) => {
+                                            const val = e.target.value;
+                                            if (val === "__custom__") {
+                                                setUseCustomRole(true);
+                                                setForm((prev) => ({
+                                                    ...prev,
+                                                    role: ""
+                                                }));
+                                                setSelectedGroundIds([]);
+                                            } else {
+                                                setUseCustomRole(false);
+                                                setForm((prev) => ({
+                                                    ...prev,
+                                                    role: val
+                                                }));
+                                                if (
+                                                    !isCricketBoxStaffRole(val)
+                                                ) {
+                                                    setSelectedGroundIds([]);
+                                                }
+                                            }
+                                        }}
+                                        required={!useCustomRole}
+                                    >
+                                        <option value="">
+                                            Select staff role
+                                        </option>
+                                        {PRESET_STAFF_ROLES.map((opt) => (
+                                            <option
+                                                key={opt.value}
+                                                value={opt.value}
+                                            >
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                        <option value="__custom__">
+                                            Other (Custom Role)
+                                        </option>
+                                    </select>
+
+                                    {useCustomRole && (
+                                        <input
+                                            name="role"
+                                            type="text"
+                                            className="add-staff-custom-role"
+                                            value={form.role}
+                                            onChange={handleChange}
+                                            placeholder="Enter custom role"
+                                            required
+                                        />
                                     )}
                                 </div>
-                            )}
 
-                            <div className="add-staff-field">
-                                <label htmlFor="status">
-                                    Status
-                                </label>
-                                <input
-                                    id="status"
-                                    type="text"
-                                    value="Active"
-                                    readOnly
-                                />
+                                <div className="add-staff-field">
+                                    <label htmlFor="status">Status</label>
+                                    <input
+                                        id="status"
+                                        type="text"
+                                        value="Active"
+                                        readOnly
+                                    />
+                                </div>
+
+                                {isCricketBoxStaffRole(form.role) && (
+                                    <div className="add-staff-field add-staff-field--full">
+                                        <label>
+                                            Assigned Cricket Grounds{" "}
+                                            <span>*</span>
+                                        </label>
+                                        {grounds.length === 0 ? (
+                                            <p className="add-staff-field-note">
+                                                No active cricket grounds found.
+                                            </p>
+                                        ) : (
+                                            <div className="staff-grounds-checklist">
+                                                {grounds.map((ground) => {
+                                                    const gid = Number(
+                                                        ground.id
+                                                    );
+                                                    const checked =
+                                                        selectedGroundIds.includes(
+                                                            gid
+                                                        );
+                                                    return (
+                                                        <label
+                                                            key={gid}
+                                                            className={`staff-ground-option${
+                                                                checked
+                                                                    ? " selected"
+                                                                    : ""
+                                                            }`}
+                                                        >
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={
+                                                                    checked
+                                                                }
+                                                                onChange={() =>
+                                                                    setSelectedGroundIds(
+                                                                        (
+                                                                            prev
+                                                                        ) =>
+                                                                            checked
+                                                                                ? prev.filter(
+                                                                                      (
+                                                                                          idVal
+                                                                                      ) =>
+                                                                                          idVal !==
+                                                                                          gid
+                                                                                  )
+                                                                                : [
+                                                                                      ...prev,
+                                                                                      gid
+                                                                                  ]
+                                                                    )
+                                                                }
+                                                            />
+                                                            <span>
+                                                                <strong>
+                                                                    {
+                                                                        ground.name
+                                                                    }
+                                                                </strong>
+                                                                {ground.location
+                                                                    ? ` (${ground.location})`
+                                                                    : ""}
+                                                            </span>
+                                                        </label>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="add-staff-section">
+                            <div className="add-staff-section-head">
+                                <span className="add-staff-section-icon">
+                                    <AddStaffIcon name="briefcase" size={16} />
+                                </span>
+                                <h3>Employment Information</h3>
                             </div>
 
-                            <div className="add-staff-field">
-                                <label htmlFor="salary">
-                                    Monthly Salary <span>*</span>
-                                </label>
-                                <input
-                                    id="salary"
-                                    name="salary"
-                                    type="number"
-                                    min="0"
-                                    step="0.01"
-                                    value={form.salary}
-                                    onChange={handleChange}
-                                    placeholder="Enter monthly salary"
-                                    required
-                                />
+                            <div className="add-staff-form-grid">
+                                <div className="add-staff-field">
+                                    <label htmlFor="salary">
+                                        Monthly Salary <span>*</span>
+                                    </label>
+                                    <div className="add-staff-currency-input">
+                                        <span className="add-staff-currency-prefix">
+                                            ₹
+                                        </span>
+                                        <input
+                                            id="salary"
+                                            name="salary"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={form.salary}
+                                            onChange={handleChange}
+                                            placeholder="Enter monthly salary"
+                                            required
+                                        />
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -536,7 +667,7 @@ function AddStaff() {
                                 className="add-staff-submit"
                                 disabled={saving}
                             >
-                                {saving ? "Adding..." : "Add Staff"}
+                                {saving ? "Adding Staff..." : "Add Staff"}
                             </button>
                         </div>
                     </form>

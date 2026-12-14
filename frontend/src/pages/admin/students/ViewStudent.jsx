@@ -195,10 +195,6 @@ function ViewStudent() {
                     </section>
                 )}
 
-                <footer className="sm-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

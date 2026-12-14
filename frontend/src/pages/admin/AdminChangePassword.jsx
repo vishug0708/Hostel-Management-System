@@ -210,10 +210,6 @@ function AdminChangePassword() {
                     </form>
                 </section>
 
-                <footer className="change-password-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

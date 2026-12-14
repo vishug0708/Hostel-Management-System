@@ -503,10 +503,6 @@ function AdminProfile() {
                     </form>
                 </section>
 
-                <footer className="admin-profile-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

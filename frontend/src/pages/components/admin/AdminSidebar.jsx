@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import "./AdminSidebar.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -562,6 +562,22 @@ function AdminSidebar({
                 </div>
             </aside>
         </>
+    );
+}
+
+export function AdminPanelLayout() {
+    return (
+        <div className="admin-global-shell">
+            <div className="admin-global-shell-content">
+                <Outlet />
+            </div>
+            <footer className="admin-global-footer">
+                <div className="admin-global-footer-inner">
+                    <p>© 2026 Hostel Management System. All rights reserved.</p>
+                    <span>Admin Panel</span>
+                </div>
+            </footer>
+        </div>
     );
 }
 

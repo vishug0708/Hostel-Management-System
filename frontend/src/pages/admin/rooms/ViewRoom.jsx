@@ -342,10 +342,6 @@ const ViewRoom = () => {
                     </>
                 )}
 
-                <footer className="rm-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

@@ -348,11 +348,6 @@ function PendingFees() {
                     </section>
                 )}
 
-                {/* FOOTER */}
-                <footer className="pending-fees-footer">
-                    <span>© 2026 Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

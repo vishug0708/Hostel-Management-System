@@ -311,10 +311,6 @@ function ManageGround() {
                     </section>
                 )}
 
-                <footer className="manage-ground-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

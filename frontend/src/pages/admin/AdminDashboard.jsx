@@ -915,11 +915,6 @@ function AdminDashboard() {
                     </>
                 )}
 
-                {/* FOOTER */}
-                <footer className="admin-dashboard-footer">
-                    <p>© {currentYear} Hostel Management System. All rights reserved.</p>
-                    <span>Admin Panel</span>
-                </footer>
 
             </main>
         </div>

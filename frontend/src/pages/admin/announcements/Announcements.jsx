@@ -511,10 +511,6 @@ function Announcements() {
                     )}
                 </section>
 
-                <footer className="admin-ann-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
 
             {/* DELETE CONFIRMATION DIALOG */}

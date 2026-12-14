@@ -391,10 +391,6 @@ function AddStudent() {
                     </div>
                 </form>
 
-                <footer className="sm-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

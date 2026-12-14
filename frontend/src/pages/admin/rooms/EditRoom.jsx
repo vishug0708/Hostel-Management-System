@@ -419,10 +419,6 @@ const EditRoom = () => {
                     </>
                 )}
 
-                <footer className="rm-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

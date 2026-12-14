@@ -473,11 +473,6 @@ function FeeRecords() {
                     </div>
                 )}
 
-                {/* FOOTER */}
-                <footer className="fee-records-footer">
-                    <span>© 2026 Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

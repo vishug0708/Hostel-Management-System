@@ -24,91 +24,162 @@ function getPhotoUrl(photo) {
     return `${API_URL}/uploads/staff/${normalized}`;
 }
 
+function getInitials(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "ST";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+}
+
+function StaffIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
+
+    switch (name) {
+        case "users":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+            );
+        case "user-check":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <polyline points="16 11 18 13 22 9" />
+                </svg>
+            );
+        case "user-x":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <line x1="17" y1="8" x2="22" y2="13" />
+                    <line x1="22" y1="8" x2="17" y2="13" />
+                </svg>
+            );
+        case "search":
+            return (
+                <svg {...props}>
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+            );
+        case "plus":
+            return (
+                <svg {...props}>
+                    <line x1="12" y1="5" x2="12" y2="19" />
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+            );
+        case "pencil":
+            return (
+                <svg {...props}>
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                </svg>
+            );
+        case "power":
+            return (
+                <svg {...props}>
+                    <path d="M12 2v10" />
+                    <path d="M18.4 6.6a9 9 0 1 1-12.77.04" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        default:
+            return null;
+    }
+}
+
 function ManageStaff() {
     const navigate = useNavigate();
     const [staff, setStaff] = useState([]);
-    const [admin, setAdmin] = useState(null);
     const [loading, setLoading] = useState(true);
     const [actionId, setActionId] = useState(null);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
+    const [brokenPhotos, setBrokenPhotos] = useState({});
+
     useEffect(() => {
         const token = localStorage.getItem("adminToken");
         if (!token) {
             navigate("/admin/login", { replace: true });
             return;
         }
-        fetchStaff();
-        fetchAdminProfile();
+
+        let cancelled = false;
+
+        const loadStaff = async () => {
+            try {
+                setLoading(true);
+                setError("");
+
+                const response = await fetch(`${API_URL}/api/admin/staff`, {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+
+                if (response.status === 401 || response.status === 403) {
+                    localStorage.removeItem("adminToken");
+                    localStorage.removeItem("admin");
+                    navigate("/admin/login", { replace: true });
+                    return;
+                }
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.message || "Failed to fetch staff.");
+                }
+
+                if (!cancelled) {
+                    setStaff(Array.isArray(data.staff) ? data.staff : []);
+                }
+            } catch (err) {
+                console.error("Fetch Staff Error:", err);
+                if (!cancelled) {
+                    setError(err.message || "Unable to load staff.");
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        Promise.resolve().then(loadStaff);
+
+        return () => {
+            cancelled = true;
+        };
     }, [navigate]);
-
-    const fetchStaff = async () => {
-        try {
-            setLoading(true);
-            setError("");
-            const token = localStorage.getItem("adminToken");
-
-            if (!token) {
-                navigate("/admin/login", { replace: true });
-                return;
-            }
-
-            const response = await fetch(`${API_URL}/api/admin/staff`, {
-                method: "GET",
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || "Failed to fetch staff.");
-            }
-
-            setStaff(Array.isArray(data.staff) ? data.staff : []);
-        } catch (err) {
-            console.error("Fetch Staff Error:", err);
-            setError(err.message || "Unable to load staff.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchAdminProfile = async () => {
-        const token = localStorage.getItem("adminToken");
-        if (!token) return;
-
-        try {
-            const response = await fetch(`${API_URL}/api/admin/profile`, {
-                method: "GET",
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            });
-
-            const data = await response.json();
-
-            if (!response.ok || !data.success) {
-                throw new Error(data.message || "Unable to load admin profile.");
-            }
-
-            setAdmin(data.admin);
-            localStorage.setItem("admin", JSON.stringify(data.admin));
-        } catch (err) {
-            console.error("Admin Profile Error:", err);
-            const savedAdmin = localStorage.getItem("admin");
-
-            if (savedAdmin) {
-                try {
-                    setAdmin(JSON.parse(savedAdmin));
-                } catch (parseError) {
-                    console.error("Admin data parse error:", parseError);
-                }
-            }
-        }
-    };
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -122,7 +193,6 @@ function ManageStaff() {
             setError("");
 
             const token = localStorage.getItem("adminToken");
-
             if (!token) {
                 navigate("/admin/login", { replace: true });
                 return;
@@ -144,18 +214,16 @@ function ManageStaff() {
 
             if (!response.ok || !data.success) {
                 throw new Error(
-                    data.message || `Failed to ${status === "active" ? "activate" : "deactivate"} staff.`
+                    data.message ||
+                        `Failed to ${
+                            status === "active" ? "activate" : "deactivate"
+                        } staff.`
                 );
             }
 
             setStaff((previous) =>
                 previous.map((member) =>
-                    member.id === id
-                        ? {
-                              ...member,
-                              status
-                          }
-                        : member
+                    member.id === id ? { ...member, status } : member
                 )
             );
         } catch (err) {
@@ -175,16 +243,27 @@ function ManageStaff() {
                 : "";
             const matchesSearch =
                 !searchText ||
-                String(member.staff_id || "").toLowerCase().includes(searchText) ||
-                String(member.name || "").toLowerCase().includes(searchText) ||
-                String(member.email || "").toLowerCase().includes(searchText) ||
-                String(member.mobile || "").toLowerCase().includes(searchText) ||
-                String(member.role || "").toLowerCase().includes(searchText) ||
-                formatStaffRoleDisplay(member.role).toLowerCase().includes(searchText) ||
+                String(member.staff_id || "")
+                    .toLowerCase()
+                    .includes(searchText) ||
+                String(member.name || "")
+                    .toLowerCase()
+                    .includes(searchText) ||
+                String(member.email || "")
+                    .toLowerCase()
+                    .includes(searchText) ||
+                String(member.mobile || "")
+                    .toLowerCase()
+                    .includes(searchText) ||
+                String(member.role || "")
+                    .toLowerCase()
+                    .includes(searchText) ||
+                formatStaffRoleDisplay(member.role)
+                    .toLowerCase()
+                    .includes(searchText) ||
                 assignedNames.toLowerCase().includes(searchText);
 
             const currentStatus = String(member.status || "active").toLowerCase();
-
             const matchesStatus =
                 statusFilter === "All" ||
                 currentStatus === statusFilter.toLowerCase();
@@ -201,73 +280,65 @@ function ManageStaff() {
         (member) => String(member.status || "").toLowerCase() === "inactive"
     ).length;
 
-    if (loading) {
-        return (
-            <div className="manage-staff-loading">
-                <div className="manage-staff-spinner">⏳</div>
-                <p>Loading staff...</p>
-            </div>
-        );
-    }
-
     return (
         <div className="manage-staff-page">
             <AdminSidebar showMobileBar onLogout={handleLogout} />
 
             <main className="manage-staff-main">
                 <header className="manage-staff-header">
-                    <div>
-                        <span>STAFF MANAGEMENT</span>
+                    <div className="manage-staff-header-text">
+                        <span className="manage-staff-eyebrow">
+                            STAFF MANAGEMENT
+                        </span>
                         <h1>Manage Staff</h1>
-                        <p>Search, edit, activate and deactivate hostel staff.</p>
+                        <p>Manage hostel staff accounts and responsibilities.</p>
                     </div>
-
-                    <button
-                        className="manage-staff-header-profile"
-                        onClick={() => navigate("/admin/profile")}
-                        aria-label="Open profile"
-                    >
-                        {admin?.photo ? (
-                            <img src={getPhotoUrl(admin.photo)} alt="Admin profile" />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
                 </header>
 
                 <section className="manage-staff-summary">
                     <div className="manage-staff-summary-card">
-                        <span>👨‍💼</span>
-                        <div>
+                        <div className="manage-staff-summary-icon total">
+                            <StaffIcon name="users" size={20} />
+                        </div>
+                        <div className="manage-staff-summary-body">
                             <small>TOTAL STAFF</small>
-                            <strong>{totalStaff}</strong>
+                            <strong>{loading ? "—" : totalStaff}</strong>
                         </div>
                     </div>
-                    <div className="manage-staff-summary-card active-card">
-                        <span>✓</span>
-                        <div>
-                            <small>ACTIVE</small>
-                            <strong>{activeStaff}</strong>
+
+                    <div className="manage-staff-summary-card">
+                        <div className="manage-staff-summary-icon active">
+                            <StaffIcon name="user-check" size={20} />
+                        </div>
+                        <div className="manage-staff-summary-body">
+                            <small>ACTIVE STAFF</small>
+                            <strong>{loading ? "—" : activeStaff}</strong>
                         </div>
                     </div>
-                    <div className="manage-staff-summary-card inactive-card">
-                        <span>⏸</span>
-                        <div>
-                            <small>INACTIVE</small>
-                            <strong>{inactiveStaff}</strong>
+
+                    <div className="manage-staff-summary-card">
+                        <div className="manage-staff-summary-icon inactive">
+                            <StaffIcon name="user-x" size={20} />
+                        </div>
+                        <div className="manage-staff-summary-body">
+                            <small>INACTIVE STAFF</small>
+                            <strong>{loading ? "—" : inactiveStaff}</strong>
                         </div>
                     </div>
                 </section>
 
                 {error && (
-                    <div className="manage-staff-error">
-                        {error}
+                    <div className="manage-staff-error" role="alert">
+                        <StaffIcon name="alert" size={18} />
+                        <span>{error}</span>
                     </div>
                 )}
 
                 <section className="manage-staff-toolbar">
                     <div className="manage-staff-search">
-                        <span>🔍</span>
+                        <span className="manage-staff-search-icon">
+                            <StaffIcon name="search" size={16} />
+                        </span>
                         <input
                             type="text"
                             value={search}
@@ -277,8 +348,12 @@ function ManageStaff() {
                     </div>
 
                     <select
+                        className="manage-staff-filter"
                         value={statusFilter}
-                        onChange={(event) => setStatusFilter(event.target.value)}
+                        onChange={(event) =>
+                            setStatusFilter(event.target.value)
+                        }
+                        aria-label="Filter by staff status"
                     >
                         <option value="All">All Status</option>
                         <option value="Active">Active</option>
@@ -286,27 +361,37 @@ function ManageStaff() {
                     </select>
 
                     <button
+                        type="button"
                         className="manage-staff-add-button"
                         onClick={() => navigate("/admin/staff/add")}
                     >
-                        + Add Staff
+                        <StaffIcon name="plus" size={16} />
+                        <span>Add Staff</span>
                     </button>
                 </section>
 
                 <section className="manage-staff-card">
                     <div className="manage-staff-card-header">
-                        <div>
-                            <span>STAFF LIST</span>
-                            <h2>All Staff</h2>
-                        </div>
-                        <div className="manage-staff-count">
-                            {filteredStaff.length} Records
-                        </div>
+                        <h2>Staff Directory</h2>
+                        <span className="manage-staff-count">
+                            {loading
+                                ? "Loading..."
+                                : `${filteredStaff.length} Records`}
+                        </span>
                     </div>
 
-                    {filteredStaff.length === 0 ? (
+                    {loading ? (
+                        <div
+                            className="manage-staff-inline-loading"
+                            role="status"
+                        >
+                            Loading staff directory...
+                        </div>
+                    ) : filteredStaff.length === 0 ? (
                         <div className="manage-staff-empty">
-                            <div>👨‍💼</div>
+                            <div className="manage-staff-empty-icon">
+                                <StaffIcon name="users" size={24} />
+                            </div>
                             <h3>No Staff Found</h3>
                             <p>No staff members match the selected filters.</p>
                         </div>
@@ -316,99 +401,212 @@ function ManageStaff() {
                                 <thead>
                                     <tr>
                                         <th>Staff</th>
-                                        <th>Email</th>
-                                        <th>Mobile</th>
+                                        <th>Contact</th>
                                         <th>Role</th>
-                                        <th>Salary</th>
+                                        <th>Monthly Salary</th>
                                         <th>Status</th>
-                                        <th>Action</th>
+                                        <th>Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {filteredStaff.map((member) => {
                                         const isActive =
-                                            String(member.status || "active").toLowerCase() === "active";
+                                            String(
+                                                member.status || "active"
+                                            ).toLowerCase() === "active";
+                                        const photoUrl = getPhotoUrl(
+                                            member.photo
+                                        );
+                                        const showPhoto =
+                                            Boolean(photoUrl) &&
+                                            !brokenPhotos[member.id];
 
                                         return (
                                             <tr key={member.id}>
                                                 <td>
                                                     <div className="manage-staff-person">
                                                         <div className="manage-staff-avatar">
-                                                            {member.photo ? (
+                                                            {showPhoto ? (
                                                                 <img
-                                                                    src={getPhotoUrl(member.photo)}
-                                                                    alt={member.name || "Staff"}
+                                                                    src={
+                                                                        photoUrl
+                                                                    }
+                                                                    alt={
+                                                                        member.name ||
+                                                                        "Staff"
+                                                                    }
+                                                                    onError={() =>
+                                                                        setBrokenPhotos(
+                                                                            (
+                                                                                prev
+                                                                            ) => ({
+                                                                                ...prev,
+                                                                                [member.id]: true
+                                                                            })
+                                                                        )
+                                                                    }
                                                                 />
                                                             ) : (
-                                                                member.name?.charAt(0)?.toUpperCase() || "S"
+                                                                getInitials(
+                                                                    member.name
+                                                                )
                                                             )}
                                                         </div>
-                                                        <div>
-                                                            <strong>{member.name || "Unknown"}</strong>
-                                                            <span>{member.staff_id || "—"}</span>
+                                                        <div className="manage-staff-person-meta">
+                                                            <strong>
+                                                                {member.name ||
+                                                                    "Unknown"}
+                                                            </strong>
+                                                            <span>
+                                                                {member.staff_id ||
+                                                                    "—"}
+                                                            </span>
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td>{member.email || "—"}</td>
-                                                <td>{member.mobile || "—"}</td>
+
                                                 <td>
-                                                    <div>{formatStaffRoleDisplay(member.role)}</div>
-                                                    {Array.isArray(member.assigned_grounds) &&
-                                                        member.assigned_grounds.length > 0 && (
-                                                            <div
-                                                                style={{
-                                                                    marginTop: "3px",
-                                                                    fontSize: "11.5px",
-                                                                    color: "#0f766e",
-                                                                    fontWeight: 600
-                                                                }}
-                                                            >
-                                                                {member.assigned_grounds
-                                                                    .map((g) => g.name)
-                                                                    .join(", ")}
-                                                            </div>
-                                                        )}
+                                                    <div className="manage-staff-contact">
+                                                        <span className="manage-staff-email">
+                                                            {member.email ||
+                                                                "—"}
+                                                        </span>
+                                                        <span className="manage-staff-mobile">
+                                                            {member.mobile ||
+                                                                "—"}
+                                                        </span>
+                                                    </div>
                                                 </td>
-                                                <td>₹{Number(member.salary || 0).toLocaleString("en-IN")}</td>
+
+                                                <td>
+                                                    <div className="manage-staff-role-cell">
+                                                        <span className="manage-staff-role">
+                                                            {formatStaffRoleDisplay(
+                                                                member.role
+                                                            )}
+                                                        </span>
+                                                        {Array.isArray(
+                                                            member.assigned_grounds
+                                                        ) &&
+                                                            member
+                                                                .assigned_grounds
+                                                                .length > 0 && (
+                                                                <span className="manage-staff-grounds">
+                                                                    {member.assigned_grounds
+                                                                        .map(
+                                                                            (
+                                                                                g
+                                                                            ) =>
+                                                                                g.name
+                                                                        )
+                                                                        .join(
+                                                                            ", "
+                                                                        )}
+                                                                </span>
+                                                            )}
+                                                    </div>
+                                                </td>
+
+                                                <td>
+                                                    <strong className="manage-staff-salary">
+                                                        ₹
+                                                        {Number(
+                                                            member.salary || 0
+                                                        ).toLocaleString(
+                                                            "en-IN"
+                                                        )}
+                                                    </strong>
+                                                </td>
+
                                                 <td>
                                                     <span
                                                         className={`manage-staff-status ${
-                                                            isActive ? "active" : "inactive"
+                                                            isActive
+                                                                ? "active"
+                                                                : "inactive"
                                                         }`}
                                                     >
-                                                        {isActive ? "Active" : "Inactive"}
+                                                        {isActive
+                                                            ? "Active"
+                                                            : "Inactive"}
                                                     </span>
                                                 </td>
+
                                                 <td>
                                                     <div className="manage-staff-actions">
                                                         <button
+                                                            type="button"
                                                             className="manage-staff-edit"
+                                                            aria-label={`Edit ${member.name || "staff"}`}
+                                                            title="Edit Staff"
                                                             onClick={() =>
-                                                                navigate(`/admin/staff/edit/${member.id}`)
+                                                                navigate(
+                                                                    `/admin/staff/edit/${member.id}`
+                                                                )
                                                             }
                                                         >
-                                                            Edit
+                                                            <StaffIcon
+                                                                name="pencil"
+                                                                size={14}
+                                                            />
+                                                            <span>Edit</span>
                                                         </button>
 
                                                         {isActive ? (
                                                             <button
+                                                                type="button"
                                                                 className="manage-staff-deactivate"
-                                                                disabled={actionId === member.id}
+                                                                aria-label={`Deactivate ${member.name || "staff"}`}
+                                                                title="Deactivate Staff"
+                                                                disabled={
+                                                                    actionId ===
+                                                                    member.id
+                                                                }
                                                                 onClick={() =>
-                                                                    changeStatus(member.id, "inactive")
+                                                                    changeStatus(
+                                                                        member.id,
+                                                                        "inactive"
+                                                                    )
                                                                 }
                                                             >
-                                                                {actionId === member.id ? "..." : "Deactivate"}
+                                                                <StaffIcon
+                                                                    name="power"
+                                                                    size={14}
+                                                                />
+                                                                <span>
+                                                                    {actionId ===
+                                                                    member.id
+                                                                        ? "..."
+                                                                        : "Deactivate"}
+                                                                </span>
                                                             </button>
                                                         ) : (
                                                             <button
+                                                                type="button"
                                                                 className="manage-staff-activate"
-                                                                disabled={actionId === member.id}
+                                                                aria-label={`Activate ${member.name || "staff"}`}
+                                                                title="Activate Staff"
+                                                                disabled={
+                                                                    actionId ===
+                                                                    member.id
+                                                                }
                                                                 onClick={() =>
-                                                                    changeStatus(member.id, "active")
+                                                                    changeStatus(
+                                                                        member.id,
+                                                                        "active"
+                                                                    )
                                                                 }
                                                             >
-                                                                {actionId === member.id ? "..." : "Activate"}
+                                                                <StaffIcon
+                                                                    name="power"
+                                                                    size={14}
+                                                                />
+                                                                <span>
+                                                                    {actionId ===
+                                                                    member.id
+                                                                        ? "..."
+                                                                        : "Activate"}
+                                                                </span>
                                                             </button>
                                                         )}
                                                     </div>

@@ -152,10 +152,6 @@ export default function AdminCancellations() {
           )}
         </section>
 
-        <footer className="hc-footer">
-          <span>© {new Date().getFullYear()} Hostel Management System</span>
-          <span>Admin Panel</span>
-        </footer>
       </main>
     </div>
   );

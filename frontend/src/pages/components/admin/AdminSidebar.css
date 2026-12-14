@@ -430,3 +430,59 @@
         margin-left: 255px;
     }
 }
+
+/* =========================================================
+   GLOBAL ADMIN PANEL SHELL & FOOTER
+   ========================================================= */
+
+.admin-global-shell {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: #eef3f8;
+}
+
+.admin-global-shell-content {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.admin-global-shell .admin-global-shell-content > * {
+    flex: 1 0 auto;
+    min-height: 0;
+}
+
+.admin-global-footer {
+    margin-left: 255px;
+    padding: 0 34px 20px;
+    background: #eef3f8;
+}
+
+.admin-global-footer-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 0 6px;
+    border-top: 1px solid #e2e8f0;
+    color: #94a3b8;
+    font-size: 11.5px;
+}
+
+.admin-global-footer-inner p {
+    margin: 0;
+}
+
+@media (max-width: 768px) {
+    .admin-global-footer {
+        margin-left: 0;
+        padding: 0 16px 20px;
+    }
+
+    .admin-global-footer-inner {
+        flex-direction: column;
+        gap: 6px;
+        text-align: center;
+    }
+}

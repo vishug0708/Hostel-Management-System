@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Index from "./pages/index";
 import AdminLogin from "./pages/admin/AdminLogin";
+import { AdminPanelLayout } from "./pages/components/admin/AdminSidebar";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminProfile from "./pages/admin/AdminProfile";
 import AdminChangePassword from "./pages/admin/AdminChangePassword";
@@ -165,6 +166,7 @@ function App() {
 
         <Route path="/admin/login" element={<AdminLogin />} />
 
+        <Route element={<AdminPanelLayout />}>
         <Route path="/admin/dashboard" element={<AdminDashboard />} />
 
         <Route path="/admin/profile" element={<AdminProfile />} />
@@ -248,6 +250,7 @@ function App() {
           path="/admin/salary"
           element={<Navigate to="/admin/salary/staff" replace />}
         />
+        </Route>
 
         {/* =========================================
                     RECTOR DASHBOARD

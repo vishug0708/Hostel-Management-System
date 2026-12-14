@@ -305,10 +305,6 @@ function AddGround() {
                     </div>
                 </form>
 
-                <footer className="add-ground-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

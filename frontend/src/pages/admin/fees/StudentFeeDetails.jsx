@@ -508,11 +508,6 @@ function StudentFeeDetails() {
                     </div>
                 )}
 
-                {/* FOOTER */}
-                <footer className="student-fee-details-footer">
-                    <span>© 2026 Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

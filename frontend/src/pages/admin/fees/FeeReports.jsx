@@ -382,11 +382,6 @@ function FeeReports() {
                     </>
                 )}
 
-                {/* FOOTER */}
-                <footer className="fee-reports-footer">
-                    <span>© 2026 Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );

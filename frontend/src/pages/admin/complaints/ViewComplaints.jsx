@@ -934,11 +934,6 @@ function ViewComplaints() {
                     )}
                 </section>
 
-                {/* FOOTER */}
-                <footer className="view-complaints-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
 
             {/* READ-ONLY COMPLAINT DETAILS MODAL */}

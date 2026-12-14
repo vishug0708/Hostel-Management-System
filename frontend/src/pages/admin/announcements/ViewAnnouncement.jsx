@@ -511,10 +511,6 @@ function ViewAnnouncement() {
                     </>
                 ) : null}
 
-                <footer className="admin-ann-view-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
 
             {showDeleteModal && announcement && (

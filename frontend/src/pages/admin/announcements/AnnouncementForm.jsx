@@ -1146,10 +1146,6 @@ function AnnouncementForm({ mode = "create", announcementId = null }) {
                     </form>
                 )}
 
-                <footer className="admin-ann-form-footer">
-                    <span>© {new Date().getFullYear()} Hostel Management System</span>
-                    <span>Admin Panel</span>
-                </footer>
             </main>
         </div>
     );
