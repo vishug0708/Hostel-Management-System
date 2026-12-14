@@ -948,8 +948,9 @@ export default function SalaryManagement() {
                                     {mode === "pending" && (
                                         <tr>
                                             <th>Employee</th>
+                                            <th>Employee Type</th>
                                             <th>Salary Month</th>
-                                            <th>Payable Amount</th>
+                                            <th>Salary Amount</th>
                                             <th>Status</th>
                                             <th>Action</th>
                                         </tr>
@@ -960,16 +961,16 @@ export default function SalaryManagement() {
                                             <th>Salary Month</th>
                                             <th>Paid Amount</th>
                                             <th>Payment Date</th>
-                                            <th>Reference</th>
-                                            <th>Receipt</th>
+                                            <th>Payment Reference</th>
+                                            <th>Action</th>
                                         </tr>
                                     )}
                                     {mode === "slips" && (
                                         <tr>
-                                            <th>Receipt Number</th>
                                             <th>Employee</th>
                                             <th>Salary Month</th>
-                                            <th>Amount</th>
+                                            <th>Receipt Number</th>
+                                            <th>Paid Amount</th>
                                             <th>Action</th>
                                         </tr>
                                     )}
@@ -1052,17 +1053,17 @@ export default function SalaryManagement() {
                                             return (
                                                 <tr key={salary.id}>
                                                     <td>
-                                                        <strong className="salary-receipt-code">
-                                                            {receiptNum}
-                                                        </strong>
-                                                    </td>
-                                                    <td>
                                                         {renderPersonCell(
                                                             salary,
                                                             { showType: true }
                                                         )}
                                                     </td>
                                                     <td>{periodLabel}</td>
+                                                    <td>
+                                                        <strong className="salary-receipt-code">
+                                                            {receiptNum}
+                                                        </strong>
+                                                    </td>
                                                     <td>
                                                         <strong className="salary-amount">
                                                             {formatMoney(
@@ -1127,11 +1128,19 @@ export default function SalaryManagement() {
                                                 <td>
                                                     {renderPersonCell(salary, {
                                                         showRole:
-                                                            mode === "staff",
-                                                        showType:
-                                                            mode === "pending"
+                                                            mode === "staff"
                                                     })}
                                                 </td>
+                                                {mode === "pending" && (
+                                                    <td>
+                                                        <span className="salary-type-pill">
+                                                            {salary.person_type ===
+                                                            "rector"
+                                                                ? "Rector"
+                                                                : "Staff"}
+                                                        </span>
+                                                    </td>
+                                                )}
                                                 <td>{periodLabel}</td>
                                                 <td>
                                                     <strong className="salary-amount">
