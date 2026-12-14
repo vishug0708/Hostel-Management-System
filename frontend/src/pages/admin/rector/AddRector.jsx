@@ -1,24 +1,94 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import PasswordInput from "../../components/common/PasswordInput";
 import "./AddRector.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const getAdminPhotoUrl = (photo) => {
-    if (!photo) return "";
-    const value = String(photo).trim();
-    if (value.startsWith("data:") || value.startsWith("blob:") || value.startsWith("http://") || value.startsWith("https://")) {
-        return value;
+function getInitials(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
     }
-    const normalized = value.replace(/^\/+/, "");
-    if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
-    return `${API_URL}/uploads/admins/${normalized}`;
-};
+    return clean.slice(0, 2).toUpperCase();
+}
+
+function AddRectorIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
+
+    switch (name) {
+        case "arrow-left":
+            return (
+                <svg {...props}>
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                </svg>
+            );
+        case "user-plus":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <line x1="19" y1="8" x2="19" y2="14" />
+                    <line x1="22" y1="11" x2="16" y2="11" />
+                </svg>
+            );
+        case "user":
+            return (
+                <svg {...props}>
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                </svg>
+            );
+        case "upload":
+            return (
+                <svg {...props}>
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="17 8 12 3 7 8" />
+                    <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+            );
+        case "shield":
+            return (
+                <svg {...props}>
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                </svg>
+            );
+        case "briefcase":
+            return (
+                <svg {...props}>
+                    <rect x="2" y="7" width="20" height="14" rx="2" />
+                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        default:
+            return null;
+    }
+}
 
 export default function AddRector() {
     const navigate = useNavigate();
-    const [admin, setAdmin] = useState(null);
     const [file, setFile] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
     const [error, setError] = useState("");
@@ -30,6 +100,7 @@ export default function AddRector() {
         email: "",
         phone: "",
         password: "",
+        confirmPassword: "",
         status: "active",
         salary: ""
     });
@@ -38,19 +109,8 @@ export default function AddRector() {
         const token = localStorage.getItem("adminToken");
         if (!token) {
             navigate("/admin/login", { replace: true });
-            return;
-        }
-
-        const savedAdmin = localStorage.getItem("admin");
-        if (savedAdmin) {
-            try {
-                setAdmin(JSON.parse(savedAdmin));
-            } catch (err) {
-                console.error("Admin data parse error:", err);
-            }
         }
     }, [navigate]);
-
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -71,10 +131,24 @@ export default function AddRector() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (saving) return;
+
         setError("");
 
-        if (!form.rector_id.trim() || !form.name.trim() || !form.email.trim() || !form.password.trim() || form.salary === "") {
+        if (
+            !form.rector_id.trim() ||
+            !form.name.trim() ||
+            !form.email.trim() ||
+            !form.password.trim() ||
+            !form.confirmPassword.trim() ||
+            form.salary === ""
+        ) {
             setError("Please fill all required fields.");
+            return;
+        }
+
+        if (form.password !== form.confirmPassword) {
+            setError("Password and Confirm Password do not match.");
             return;
         }
 
@@ -90,7 +164,9 @@ export default function AddRector() {
             body.append("status", form.status);
             body.append("salary", form.salary);
 
-            if (file) body.append("photo", file);
+            if (file) {
+                body.append("photo", file);
+            }
 
             const response = await fetch(`${API_URL}/api/admin/rectors`, {
                 method: "POST",
@@ -115,91 +191,274 @@ export default function AddRector() {
         }
     };
 
+    const initials = getInitials(form.name);
+
     return (
-        <div className="rector-page">
+        <div className="add-rector-page">
             <AdminSidebar showMobileBar onLogout={handleLogout} />
 
-            <main>
-                <div className="rector-page-intro">
-                    <div>
-                        <span>RECTOR INFORMATION</span>
-                        <h1>Add New Rector</h1>
+            <main className="add-rector-main">
+                <header className="add-rector-header">
+                    <div className="add-rector-header-text">
+                        <span className="add-rector-eyebrow">
+                            RECTOR MANAGEMENT
+                        </span>
+                        <h1>Add Rector</h1>
                         <p>Create a new rector account for the hostel.</p>
                     </div>
-                    <button className="rector-top-profile" onClick={() => navigate("/admin/profile")}>
-                        {admin?.photo ? <img src={getAdminPhotoUrl(admin.photo)} alt="Admin profile" /> : "👤"}
-                    </button>
-                </div>
 
-                <section className="rector-card">
-                    <form onSubmit={handleSubmit}>
-                        <div className="rector-photo-box">
-                            <div className="rector-photo-preview">
-                                {photoPreview ? <img src={photoPreview} alt="Rector" /> : <span>👨‍🏫</span>}
+                    <button
+                        type="button"
+                        className="add-rector-back"
+                        onClick={() => navigate("/admin/rectors")}
+                    >
+                        <AddRectorIcon name="arrow-left" size={16} />
+                        <span>Back to Rectors</span>
+                    </button>
+                </header>
+
+                <section className="add-rector-card">
+                    <div className="add-rector-banner">
+                        <div className="add-rector-banner-icon">
+                            <AddRectorIcon name="user-plus" size={22} />
+                        </div>
+                        <div className="add-rector-banner-copy">
+                            <h2>Add New Rector</h2>
+                            <p>
+                                Enter rector profile details, account
+                                credentials and monthly salary information.
+                            </p>
+                        </div>
+                    </div>
+
+                    {error && (
+                        <div className="add-rector-message error" role="alert">
+                            <AddRectorIcon name="alert" size={18} />
+                            <span>{error}</span>
+                        </div>
+                    )}
+
+                    <form className="add-rector-form" onSubmit={handleSubmit}>
+                        <div className="add-rector-section">
+                            <div className="add-rector-section-head">
+                                <span className="add-rector-section-icon">
+                                    <AddRectorIcon name="user" size={16} />
+                                </span>
+                                <h3>Rector Photo</h3>
                             </div>
-                            <div className="rector-photo-info">
-                                <strong>Rector Photo</strong>
-                                <div className="rector-photo-file-row">
-                                    <label className="rector-file-btn">
-                                        Choose File
-                                        <input type="file" accept="image/jpeg,image/jpg,image/png,image/webp" onChange={handlePhotoChange} />
+
+                            <div className="add-rector-photo-box">
+                                <div className="add-rector-photo-preview">
+                                    {photoPreview ? (
+                                        <img
+                                            src={photoPreview}
+                                            alt="Rector preview"
+                                        />
+                                    ) : initials ? (
+                                        <span className="add-rector-initials">
+                                            {initials}
+                                        </span>
+                                    ) : (
+                                        <AddRectorIcon name="user" size={28} />
+                                    )}
+                                </div>
+
+                                <div className="add-rector-photo-info">
+                                    <label
+                                        htmlFor="rector-photo"
+                                        className="add-rector-upload-btn"
+                                    >
+                                        <AddRectorIcon
+                                            name="upload"
+                                            size={15}
+                                        />
+                                        <span>Upload Photo</span>
                                     </label>
-                                    <span>{file ? file.name : "No file chosen"}</span>
+                                    <input
+                                        id="rector-photo"
+                                        type="file"
+                                        accept="image/jpeg,image/jpg,image/png,image/webp"
+                                        onChange={handlePhotoChange}
+                                        className="add-rector-file-input"
+                                    />
+                                    <p className="add-rector-photo-hint">
+                                        {file
+                                            ? `Selected: ${file.name}`
+                                            : "Supported formats: JPG, PNG, WEBP. Maximum file size: 5 MB."}
+                                    </p>
                                 </div>
                             </div>
                         </div>
 
-                        <div className="rector-line" />
+                        <div className="add-rector-section">
+                            <div className="add-rector-section-head">
+                                <span className="add-rector-section-icon">
+                                    <AddRectorIcon name="user" size={16} />
+                                </span>
+                                <h3>Personal Information</h3>
+                            </div>
 
-                        <div className="rector-form-grid">
-                            <label>
-                                Rector ID <b>*</b>
-                                <input name="rector_id" value={form.rector_id} onChange={handleChange} placeholder="Enter rector ID" required />
-                            </label>
+                            <div className="add-rector-form-grid">
+                                <div className="add-rector-field">
+                                    <label htmlFor="rector_id">
+                                        Rector ID <span>*</span>
+                                    </label>
+                                    <input
+                                        id="rector_id"
+                                        name="rector_id"
+                                        type="text"
+                                        value={form.rector_id}
+                                        onChange={handleChange}
+                                        placeholder="Enter rector ID"
+                                        required
+                                    />
+                                </div>
 
-                            <label>
-                                Name <b>*</b>
-                                <input name="name" value={form.name} onChange={handleChange} placeholder="Enter rector name" required />
-                            </label>
+                                <div className="add-rector-field">
+                                    <label htmlFor="name">
+                                        Full Name <span>*</span>
+                                    </label>
+                                    <input
+                                        id="name"
+                                        name="name"
+                                        type="text"
+                                        value={form.name}
+                                        onChange={handleChange}
+                                        placeholder="Enter full name"
+                                        required
+                                    />
+                                </div>
 
-                            <label>
-                                Email <b>*</b>
-                                <input name="email" type="email" value={form.email} onChange={handleChange} placeholder="Enter rector email" required />
-                            </label>
+                                <div className="add-rector-field">
+                                    <label htmlFor="email">
+                                        Email Address <span>*</span>
+                                    </label>
+                                    <input
+                                        id="email"
+                                        name="email"
+                                        type="email"
+                                        value={form.email}
+                                        onChange={handleChange}
+                                        placeholder="Enter email address"
+                                        required
+                                    />
+                                </div>
 
-                            <label>
-                                Mobile
-                                <input name="phone" value={form.phone} onChange={handleChange} placeholder="Enter mobile number" />
-                            </label>
-
-                            <label>
-                                Password <b>*</b>
-                                <input name="password" type="password" value={form.password} onChange={handleChange} placeholder="Enter password" required />
-                            </label>
-
-                            <label>
-                                Confirm Password <b>*</b>
-                                <input name="confirmPassword" type="password" value={form.confirmPassword} onChange={handleChange} placeholder="Confirm password" required />
-                            </label>
-
-                            <label>
-                                Status
-                                <div className="rector-status">Active</div>
-                            </label>
-
-                            <label>
-                                Monthly Salary <b>*</b>
-                                <input name="salary" type="number" min="0" step="0.01" value={form.salary} onChange={handleChange} placeholder="Enter monthly salary" required />
-                            </label>
+                                <div className="add-rector-field">
+                                    <label htmlFor="phone">Mobile Number</label>
+                                    <input
+                                        id="phone"
+                                        name="phone"
+                                        type="tel"
+                                        value={form.phone}
+                                        onChange={handleChange}
+                                        placeholder="Enter mobile number"
+                                    />
+                                </div>
+                            </div>
                         </div>
 
-                        {error && <div className="rector-error">{error}</div>}
+                        <div className="add-rector-section">
+                            <div className="add-rector-section-head">
+                                <span className="add-rector-section-icon">
+                                    <AddRectorIcon name="shield" size={16} />
+                                </span>
+                                <h3>Account Information</h3>
+                            </div>
 
-                        <div className="rector-line rector-bottom-line" />
+                            <div className="add-rector-form-grid">
+                                <div className="add-rector-field">
+                                    <label htmlFor="password">
+                                        Password <span>*</span>
+                                    </label>
+                                    <PasswordInput
+                                        id="password"
+                                        name="password"
+                                        value={form.password}
+                                        onChange={handleChange}
+                                        placeholder="Enter password"
+                                        className="add-rector-password-input"
+                                        required
+                                    />
+                                </div>
 
-                        <div className="rector-actions">
-                            <button type="button" onClick={() => navigate("/admin/rectors")} disabled={saving}>Cancel</button>
-                            <button type="submit" disabled={saving}>{saving ? "Adding..." : "Add Rector"}</button>
+                                <div className="add-rector-field">
+                                    <label htmlFor="confirmPassword">
+                                        Confirm Password <span>*</span>
+                                    </label>
+                                    <PasswordInput
+                                        id="confirmPassword"
+                                        name="confirmPassword"
+                                        value={form.confirmPassword}
+                                        onChange={handleChange}
+                                        placeholder="Confirm password"
+                                        className="add-rector-password-input"
+                                        required
+                                    />
+                                </div>
+
+                                <div className="add-rector-field">
+                                    <label htmlFor="status">Status</label>
+                                    <input
+                                        id="status"
+                                        type="text"
+                                        value="Active"
+                                        readOnly
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="add-rector-section">
+                            <div className="add-rector-section-head">
+                                <span className="add-rector-section-icon">
+                                    <AddRectorIcon name="briefcase" size={16} />
+                                </span>
+                                <h3>Employment Information</h3>
+                            </div>
+
+                            <div className="add-rector-form-grid">
+                                <div className="add-rector-field">
+                                    <label htmlFor="salary">
+                                        Monthly Salary <span>*</span>
+                                    </label>
+                                    <div className="add-rector-currency-input">
+                                        <span className="add-rector-currency-prefix">
+                                            ₹
+                                        </span>
+                                        <input
+                                            id="salary"
+                                            name="salary"
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={form.salary}
+                                            onChange={handleChange}
+                                            placeholder="Enter monthly salary"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="add-rector-form-actions">
+                            <button
+                                type="button"
+                                className="add-rector-cancel"
+                                onClick={() => navigate("/admin/rectors")}
+                                disabled={saving}
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="submit"
+                                className="add-rector-submit"
+                                disabled={saving}
+                            >
+                                {saving ? "Adding Rector..." : "Add Rector"}
+                            </button>
                         </div>
                     </form>
                 </section>
