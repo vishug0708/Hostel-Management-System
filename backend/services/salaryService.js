@@ -202,15 +202,13 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
             const [staffRows] = await connection.query(
                 `SELECT id, salary, created_at
                  FROM staff
-                 WHERE LOWER(status) = 'active'
-                   AND COALESCE(salary, 0) > 0`
+                 WHERE LOWER(status) = 'active'`
             );
 
             const [rectorRows] = await connection.query(
                 `SELECT id, salary
                  FROM rectors
-                 WHERE LOWER(status) = 'active'
-                   AND COALESCE(salary, 0) > 0`
+                 WHERE LOWER(status) = 'active'`
             );
 
             let insertedCount = 0;
@@ -230,7 +228,7 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                     `INSERT IGNORE INTO salary
                         (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
                      VALUES (?, 'staff', ?, ?, ?, 'pending')`,
-                    [person.id, month, year, Number(person.salary)]
+                    [person.id, month, year, Number(person.salary || 0)]
                 );
                 if (res.affectedRows > 0) insertedCount += 1;
             }
@@ -240,7 +238,7 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                     `INSERT IGNORE INTO salary
                         (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
                      VALUES (?, 'rector', ?, ?, ?, 'pending')`,
-                    [person.id, month, year, Number(person.salary)]
+                    [person.id, month, year, Number(person.salary || 0)]
                 );
                 if (res.affectedRows > 0) insertedCount += 1;
             }
@@ -583,7 +581,7 @@ async function syncEmployeeCurrentMonthSalary(
         if (String(row.razorpay_status || "").toLowerCase() === "processing") {
             return;
         }
-        if (Number(row.is_archived || 0) === 0 && numericSalary > 0) {
+        if (Number(row.is_archived || 0) === 0 && numericSalary >= 0) {
             await connectionOrDb.query(
                 `UPDATE salary
                  SET monthly_salary = ?
@@ -594,7 +592,7 @@ async function syncEmployeeCurrentMonthSalary(
         return;
     }
 
-    if (String(status || "").toLowerCase() === "active" && numericSalary > 0) {
+    if (String(status || "").toLowerCase() === "active" && numericSalary >= 0) {
         await connectionOrDb.query(
             `INSERT IGNORE INTO salary
                 (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)

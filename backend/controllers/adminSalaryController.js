@@ -105,8 +105,7 @@ const buildSalaryQuery = async ({
 
     const conditions = [
         "COALESCE(s.is_archived, 0) = 0",
-        "((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))",
-        "NOT (s.payment_status = 'pending' AND COALESCE(s.monthly_salary, 0) <= 0)"
+        "((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))"
     ];
     const params = [];
 
@@ -118,6 +117,9 @@ const buildSalaryQuery = async ({
     if (paymentStatus === "pending" || paymentStatus === "paid") {
         conditions.push("s.payment_status = ?");
         params.push(paymentStatus);
+        if (paymentStatus === "pending") {
+            conditions.push("COALESCE(s.monthly_salary, 0) > 0");
+        }
     }
 
     if (
@@ -164,7 +166,7 @@ const listSalaries = async (req, res, fixedFilters = {}) => {
     if (!requireAdmin(req, res)) return;
 
     try {
-        await generateMonthlySalaryRecords();
+        await generateMonthlySalaryRecords({ force: true });
         const salaries = await buildSalaryQuery({
             personType: fixedFilters.personType ?? req.query.person_type ?? null,
             paymentStatus:
