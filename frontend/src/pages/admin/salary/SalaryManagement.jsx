@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import { useToast } from "../../components/common/ToastContext";
+import { formatStaffRoleDisplay } from "../../components/cricketPortalUtils";
 import "./SalaryManagement.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -243,9 +244,16 @@ export default function SalaryManagement() {
     const [loading, setLoading] = useState(true);
     const [brokenPhotos, setBrokenPhotos] = useState({});
 
+    const currentMonthStr = String(new Date().getMonth() + 1);
+    const currentYearStr = String(new Date().getFullYear());
+
     const [search, setSearch] = useState("");
-    const [month, setMonth] = useState("");
-    const [year, setYear] = useState("");
+    const [month, setMonth] = useState(() =>
+        mode === "staff" || mode === "rector" ? currentMonthStr : ""
+    );
+    const [year, setYear] = useState(() =>
+        mode === "staff" || mode === "rector" ? currentYearStr : ""
+    );
     const [statusFilter, setStatusFilter] = useState("all");
 
     const [selectedSalary, setSelectedSalary] = useState(null);
@@ -360,7 +368,14 @@ export default function SalaryManagement() {
             const matchesStatus =
                 (mode !== "staff" && mode !== "rector") ||
                 statusFilter === "all" ||
-                String(s.payment_status || "").toLowerCase() === statusFilter;
+                (statusFilter === "not_configured"
+                    ? String(s.payment_status).toLowerCase() !== "paid" &&
+                      Number(s.monthly_salary || 0) <= 0
+                    : statusFilter === "pending"
+                      ? String(s.payment_status).toLowerCase() === "pending" &&
+                        Number(s.monthly_salary || 0) > 0
+                      : String(s.payment_status || "").toLowerCase() ===
+                        statusFilter);
 
             return matchesSearch && matchesMonth && matchesYear && matchesStatus;
         });
@@ -710,7 +725,7 @@ export default function SalaryManagement() {
                     <span>
                         {code}
                         {showRole && !orphaned && salary.person_role
-                            ? ` · ${salary.person_role}`
+                            ? ` · ${formatStaffRoleDisplay(salary.person_role)}`
                             : ""}
                         {showType
                             ? ` · ${
@@ -750,6 +765,17 @@ export default function SalaryManagement() {
                                 mode === tab.key ? " active" : ""
                             }`}
                             onClick={() => {
+                                if (
+                                    tab.key === "staff" ||
+                                    tab.key === "rector"
+                                ) {
+                                    setMonth(currentMonthStr);
+                                    setYear(currentYearStr);
+                                } else {
+                                    setMonth("");
+                                    setYear("");
+                                }
+                                setStatusFilter("all");
                                 navigate(tab.path);
                             }}
                         >
@@ -879,6 +905,9 @@ export default function SalaryManagement() {
                             <option value="all">All Status</option>
                             <option value="paid">Paid</option>
                             <option value="pending">Pending</option>
+                            <option value="not_configured">
+                                Not Configured
+                            </option>
                         </select>
                     )}
 
@@ -1154,12 +1183,22 @@ export default function SalaryManagement() {
                                                         className={`salary-status ${
                                                             isPaid
                                                                 ? "paid"
-                                                                : "pending"
+                                                                : Number(
+                                                                        salary.monthly_salary ||
+                                                                            0
+                                                                    ) <= 0
+                                                                  ? "not-configured"
+                                                                  : "pending"
                                                         }`}
                                                     >
                                                         {isPaid
                                                             ? "Paid"
-                                                            : "Pending"}
+                                                            : Number(
+                                                                    salary.monthly_salary ||
+                                                                        0
+                                                                ) <= 0
+                                                              ? "Not Configured"
+                                                              : "Pending"}
                                                     </span>
                                                 </td>
                                                 <td>
@@ -1185,16 +1224,33 @@ export default function SalaryManagement() {
                                                                     View Receipt
                                                                 </span>
                                                             </button>
+                                                        ) : Number(
+                                                              salary.monthly_salary ||
+                                                                  0
+                                                          ) <= 0 ? (
+                                                            <button
+                                                                type="button"
+                                                                className="salary-btn-configure"
+                                                                onClick={() =>
+                                                                    navigate(
+                                                                        salary.person_type ===
+                                                                            "rector"
+                                                                            ? `/admin/rectors/edit/${salary.person_id}`
+                                                                            : `/admin/staff/edit/${salary.person_id}`
+                                                                    )
+                                                                }
+                                                            >
+                                                                <span>
+                                                                    Configure
+                                                                    Salary
+                                                                </span>
+                                                            </button>
                                                         ) : (
                                                             <button
                                                                 type="button"
                                                                 className="salary-btn-pay"
                                                                 disabled={
-                                                                    isOrphaned ||
-                                                                    Number(
-                                                                        salary.monthly_salary ||
-                                                                            0
-                                                                    ) <= 0
+                                                                    isOrphaned
                                                                 }
                                                                 title={
                                                                     isOrphaned
