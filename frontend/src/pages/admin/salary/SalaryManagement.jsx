@@ -250,11 +250,12 @@ export default function SalaryManagement() {
 
     const [selectedSalary, setSelectedSalary] = useState(null);
     const [showPayModal, setShowPayModal] = useState(false);
-    const [paymentDate, setPaymentDate] = useState(() =>
-        new Date().toISOString().slice(0, 10)
-    );
-    const [remarks, setRemarks] = useState("");
     const [paying, setPaying] = useState(false);
+    const [checkoutState, setCheckoutState] = useState({
+        status: "idle",
+        message: "",
+        receipt: null
+    });
 
     const [receiptPreview, setReceiptPreview] = useState(null);
     const [loadingReceipt, setLoadingReceipt] = useState(false);
@@ -406,10 +407,31 @@ export default function SalaryManagement() {
         setStatusFilter("all");
     };
 
+    const loadRazorpayScript = () =>
+        new Promise((resolve) => {
+            if (window.Razorpay) {
+                resolve(true);
+                return;
+            }
+            const existing = document.querySelector(
+                'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+            );
+            if (existing) {
+                existing.addEventListener("load", () => resolve(true));
+                existing.addEventListener("error", () => resolve(false));
+                return;
+            }
+            const script = document.createElement("script");
+            script.src = "https://checkout.razorpay.com/v1/checkout.js";
+            script.async = true;
+            script.onload = () => resolve(true);
+            script.onerror = () => resolve(false);
+            document.body.appendChild(script);
+        });
+
     const openPayModal = (salary) => {
         setSelectedSalary(salary);
-        setPaymentDate(new Date().toISOString().slice(0, 10));
-        setRemarks("");
+        setCheckoutState({ status: "idle", message: "", receipt: null });
         setError("");
         setSuccess("");
         setShowPayModal(true);
@@ -419,10 +441,10 @@ export default function SalaryManagement() {
         if (paying) return;
         setShowPayModal(false);
         setSelectedSalary(null);
+        setCheckoutState({ status: "idle", message: "", receipt: null });
     };
 
-    const handleConfirmPayment = async (e) => {
-        e.preventDefault();
+    const handleLaunchCheckout = async () => {
         if (!selectedSalary || paying) return;
 
         const token = localStorage.getItem("adminToken");
@@ -433,41 +455,161 @@ export default function SalaryManagement() {
 
         try {
             setPaying(true);
-            setError("");
+            setCheckoutState({
+                status: "processing",
+                message: "Initializing simulated payment checkout...",
+                receipt: null
+            });
 
-            const response = await fetch(
-                `${API_URL}/api/admin/salary/${selectedSalary.id}/pay`,
+            const orderResponse = await fetch(
+                `${API_URL}/api/admin/salary/${selectedSalary.id}/create-order`,
                 {
-                    method: "PATCH",
+                    method: "POST",
                     headers: {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        payment_date: paymentDate,
-                        remarks: remarks.trim()
-                    })
+                    }
                 }
             );
 
-            const data = await response.json();
-            if (!response.ok || !data.success) {
+            const orderData = await orderResponse.json();
+            if (!orderResponse.ok || !orderData.success) {
                 throw new Error(
-                    data.message || "Failed to process salary payment."
+                    orderData.message || "Unable to initialize salary checkout."
                 );
             }
 
-            setShowPayModal(false);
-            setSelectedSalary(null);
-            setSuccess(
-                `Salary paid successfully. Receipt ${data.receipt?.receipt_number || ""} generated.`
-            );
-            await loadSalaries();
+            const scriptLoaded = await loadRazorpayScript();
+            if (!scriptLoaded || !window.Razorpay) {
+                throw new Error(
+                    "Razorpay Checkout could not be loaded. Please check your connection."
+                );
+            }
+
+            let paymentCompleted = false;
+            const periodLabel = `${monthName(
+                selectedSalary.salary_month
+            )} ${selectedSalary.salary_year}`;
+
+            const options = {
+                key: orderData.key,
+                amount: orderData.order.amount,
+                currency: orderData.order.currency || "INR",
+                name: "Hostel Management System",
+                description: `Simulated Payment — ${periodLabel} Salary`,
+                order_id: orderData.order.id,
+                prefill: {
+                    name: selectedSalary.person_name || "",
+                    email: selectedSalary.email || ""
+                },
+                notes: {
+                    salary_id: String(selectedSalary.id),
+                    employee_type:
+                        selectedSalary.person_type === "rector"
+                            ? "Rector"
+                            : "Staff",
+                    mode: "Simulated Payment"
+                },
+                theme: {
+                    color: "#0F766E"
+                },
+                modal: {
+                    ondismiss: () => {
+                        if (!paymentCompleted) {
+                            setPaying(false);
+                            setCheckoutState({
+                                status: "cancelled",
+                                message:
+                                    "Payment cancelled. Salary remains Pending.",
+                                receipt: null
+                            });
+                        }
+                    }
+                },
+                handler: async (response) => {
+                    paymentCompleted = true;
+                    try {
+                        setCheckoutState({
+                            status: "processing",
+                            message: "Verifying simulated payment...",
+                            receipt: null
+                        });
+
+                        const verifyResponse = await fetch(
+                            `${API_URL}/api/admin/salary/${selectedSalary.id}/verify-payment`,
+                            {
+                                method: "POST",
+                                headers: {
+                                    "Content-Type": "application/json",
+                                    Authorization: `Bearer ${token}`
+                                },
+                                body: JSON.stringify({
+                                    razorpay_order_id:
+                                        response.razorpay_order_id,
+                                    razorpay_payment_id:
+                                        response.razorpay_payment_id,
+                                    razorpay_signature:
+                                        response.razorpay_signature
+                                })
+                            }
+                        );
+
+                        const verifyData = await verifyResponse.json();
+                        if (!verifyResponse.ok || !verifyData.success) {
+                            throw new Error(
+                                verifyData.message ||
+                                    "Payment verification failed."
+                            );
+                        }
+
+                        setCheckoutState({
+                            status: "success",
+                            message:
+                                "Simulated salary payment completed successfully.",
+                            receipt: verifyData.receipt || null
+                        });
+                        setSuccess(
+                            `Salary paid successfully. Receipt ${
+                                verifyData.receipt?.receipt_number || ""
+                            } generated.`
+                        );
+                        await loadSalaries();
+                    } catch (verifyErr) {
+                        setCheckoutState({
+                            status: "failed",
+                            message:
+                                verifyErr.message ||
+                                "Payment verification failed. Salary remains Pending.",
+                            receipt: null
+                        });
+                    } finally {
+                        setPaying(false);
+                    }
+                }
+            };
+
+            const rzpCheckout = new window.Razorpay(options);
+            rzpCheckout.on("payment.failed", (resp) => {
+                paymentCompleted = true;
+                setPaying(false);
+                setCheckoutState({
+                    status: "failed",
+                    message:
+                        resp?.error?.description ||
+                        "Simulated payment failed. Salary remains Pending.",
+                    receipt: null
+                });
+            });
+            rzpCheckout.open();
         } catch (err) {
-            console.error("Salary Payment Error:", err);
-            setError(err.message || "Unable to process salary payment.");
-        } finally {
+            console.error("Salary Checkout Error:", err);
             setPaying(false);
+            setCheckoutState({
+                status: "failed",
+                message:
+                    err.message || "Unable to complete salary payment checkout.",
+                receipt: null
+            });
         }
     };
 
@@ -1111,8 +1253,18 @@ export default function SalaryManagement() {
                                 <span className="salary-modal-icon">
                                     <SalaryIcon name="wallet" size={18} />
                                 </span>
-                                <h3 id="pay-salary-title">Pay Salary</h3>
+                                <div>
+                                    <h3 id="pay-salary-title">
+                                        Hostel Management System
+                                    </h3>
+                                    <span className="salary-checkout-subtitle">
+                                        Salary Payment Checkout
+                                    </span>
+                                </div>
                             </div>
+                            <span className="salary-simulated-badge">
+                                Simulated Payment
+                            </span>
                             <button
                                 type="button"
                                 className="salary-modal-close"
@@ -1124,10 +1276,7 @@ export default function SalaryManagement() {
                             </button>
                         </div>
 
-                        <form
-                            className="salary-modal-body"
-                            onSubmit={handleConfirmPayment}
-                        >
+                        <div className="salary-modal-body">
                             <div className="salary-modal-employee">
                                 <div className="salary-avatar">
                                     {getInitials(selectedSalary.person_name)}
@@ -1138,19 +1287,37 @@ export default function SalaryManagement() {
                                     </strong>
                                     <span>
                                         {selectedSalary.person_code} ·{" "}
-                                        {selectedSalary.person_role ||
-                                            (selectedSalary.person_type ===
-                                            "rector"
-                                                ? "Rector"
-                                                : "Staff")}
+                                        {selectedSalary.person_type === "rector"
+                                            ? "Rector"
+                                            : "Staff"}
+                                        {selectedSalary.person_role &&
+                                        selectedSalary.person_type === "staff"
+                                            ? ` (${selectedSalary.person_role})`
+                                            : ""}
                                     </span>
                                 </div>
-                                <span className="salary-status pending">
-                                    Pending
+                                <span
+                                    className={`salary-status ${
+                                        checkoutState.status === "success"
+                                            ? "paid"
+                                            : "pending"
+                                    }`}
+                                >
+                                    {checkoutState.status === "success"
+                                        ? "Paid"
+                                        : "Pending"}
                                 </span>
                             </div>
 
                             <div className="salary-modal-summary-grid">
+                                <div>
+                                    <small>Employee Type</small>
+                                    <strong>
+                                        {selectedSalary.person_type === "rector"
+                                            ? "Rector"
+                                            : "Staff"}
+                                    </strong>
+                                </div>
                                 <div>
                                     <small>Salary Period</small>
                                     <strong>
@@ -1167,63 +1334,98 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
-                                    <small>Payment Method</small>
-                                    <strong>Simulated Payment</strong>
-                                </div>
-                                <div>
-                                    <small>Transaction Reference</small>
+                                    <small>Payment Options</small>
                                     <span>
-                                        Auto-generated on confirmation
+                                        Razorpay Test (UPI, Cards, Netbanking)
                                     </span>
                                 </div>
                             </div>
 
-                            <div className="salary-modal-field">
-                                <label htmlFor="pay-date">Payment Date</label>
-                                <input
-                                    id="pay-date"
-                                    type="date"
-                                    value={paymentDate}
-                                    onChange={(e) =>
-                                        setPaymentDate(e.target.value)
-                                    }
-                                    required
-                                />
-                            </div>
-
-                            <div className="salary-modal-field">
-                                <label htmlFor="pay-remarks">
-                                    Remarks (Optional)
-                                </label>
-                                <textarea
-                                    id="pay-remarks"
-                                    rows={2}
-                                    value={remarks}
-                                    onChange={(e) => setRemarks(e.target.value)}
-                                    placeholder="Optional note for this salary payment..."
-                                />
-                            </div>
+                            {checkoutState.status !== "idle" && (
+                                <div
+                                    className={`salary-checkout-status is-${checkoutState.status}`}
+                                    role="status"
+                                >
+                                    <SalaryIcon
+                                        name={
+                                            checkoutState.status === "success"
+                                                ? "check-circle"
+                                                : checkoutState.status ===
+                                                    "processing"
+                                                  ? "clock"
+                                                  : "alert"
+                                        }
+                                        size={17}
+                                    />
+                                    <div>
+                                        <strong>{checkoutState.message}</strong>
+                                        {checkoutState.receipt && (
+                                            <span>
+                                                Receipt:{" "}
+                                                {
+                                                    checkoutState.receipt
+                                                        .receipt_number
+                                                }{" "}
+                                                · Ref:{" "}
+                                                {
+                                                    checkoutState.receipt
+                                                        .transaction_reference
+                                                }
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="salary-modal-actions">
-                                <button
-                                    type="button"
-                                    className="salary-modal-cancel"
-                                    onClick={closePayModal}
-                                    disabled={paying}
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="salary-modal-confirm"
-                                    disabled={paying}
-                                >
-                                    {paying
-                                        ? "Processing..."
-                                        : "Confirm Payment"}
-                                </button>
+                                {checkoutState.status === "success" ? (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="salary-modal-cancel"
+                                            onClick={closePayModal}
+                                        >
+                                            Done
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="salary-modal-confirm"
+                                            onClick={() => {
+                                                const idToView =
+                                                    selectedSalary.id;
+                                                closePayModal();
+                                                handleViewReceipt(idToView);
+                                            }}
+                                        >
+                                            View Receipt
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="salary-modal-cancel"
+                                            onClick={closePayModal}
+                                            disabled={paying}
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="salary-modal-confirm"
+                                            onClick={handleLaunchCheckout}
+                                            disabled={paying}
+                                        >
+                                            {paying
+                                                ? "Processing..."
+                                                : `Pay ${formatMoney(
+                                                      selectedSalary.monthly_salary
+                                                  )}`}
+                                        </button>
+                                    </>
+                                )}
                             </div>
-                        </form>
+                        </div>
                     </div>
                 </div>
             )}

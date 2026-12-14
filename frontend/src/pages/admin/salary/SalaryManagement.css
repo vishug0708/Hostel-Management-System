@@ -737,6 +737,70 @@
     padding-top: 6px;
 }
 
+.salary-checkout-subtitle {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #64748B;
+}
+
+.salary-simulated-badge {
+    margin-left: auto;
+    margin-right: 10px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    color: #0F766E;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.salary-checkout-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+.salary-checkout-status div {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.salary-checkout-status span {
+    font-size: 12px;
+    opacity: 0.9;
+}
+
+.salary-checkout-status.is-processing {
+    background: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    color: #0F766E;
+}
+
+.salary-checkout-status.is-success {
+    background: #ECFDF5;
+    border: 1px solid #BBF7D0;
+    color: #16A34A;
+}
+
+.salary-checkout-status.is-failed {
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #DC2626;
+}
+
+.salary-checkout-status.is-cancelled {
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    color: #B45309;
+}
+
 .salary-modal-cancel {
     height: 40px;
     padding: 0 16px;
@@ -818,6 +882,27 @@
 }
 
 @media (max-width: 480px) {
+    .salary-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .salary-summary-card {
+        padding: 12px;
+        gap: 10px;
+    }
+
+    .salary-summary-icon {
+        width: 36px;
+        height: 36px;
+    }
+
+    .salary-summary-body strong {
+        font-size: 17px;
+    }
+}
+
+@media (max-width: 320px) {
     .salary-summary {
         grid-template-columns: 1fr;
     }
