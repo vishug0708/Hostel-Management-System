@@ -1,4 +1,5 @@
 const db = require("../config/database");
+const { syncEmployeeCurrentMonthSalary } = require("../services/salaryService");
 const bcrypt = require("bcryptjs");
 const fs = require("fs");
 const path = require("path");
@@ -307,6 +308,13 @@ const addStaff = async (req, res) => {
             adminId
         );
 
+        await syncEmployeeCurrentMonthSalary(connection, {
+            personId: result.insertId,
+            personType: "staff",
+            salary: cleanSalary,
+            status: cleanStatus
+        });
+
         await connection.commit();
         connection.release();
         connection = null;
@@ -467,6 +475,13 @@ const updateStaff = async (req, res) => {
                 id
             ]
         );
+
+        await syncEmployeeCurrentMonthSalary(connection, {
+            personId: Number(id),
+            personType: "staff",
+            salary: cleanSalary,
+            status: cleanStatus
+        });
 
         if (assigned_ground_ids !== undefined || !isCricketBoxStaffRole(cleanRole)) {
             await syncStaffGroundAssignments(

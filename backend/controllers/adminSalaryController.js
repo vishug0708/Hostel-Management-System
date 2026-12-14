@@ -104,6 +104,8 @@ const buildSalaryQuery = async ({
     await ensureSalarySchema();
 
     const conditions = [
+        "COALESCE(s.is_archived, 0) = 0",
+        "((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))",
         "NOT (s.payment_status = 'pending' AND COALESCE(s.monthly_salary, 0) <= 0)"
     ];
     const params = [];
@@ -175,10 +177,15 @@ const listSalaries = async (req, res, fixedFilters = {}) => {
             (row) => Number(row.is_orphaned) === 1
         ).length;
 
+        const [archivedRows] = await db.query(
+            `SELECT COUNT(*) AS cnt FROM salary WHERE COALESCE(is_archived, 0) = 1`
+        );
+
         return res.json({
             success: true,
             salaries,
-            orphanedCount
+            orphanedCount,
+            archivedOrphanCount: Number(archivedRows[0]?.cnt || 0)
         });
     } catch (error) {
         console.error("Load salaries error:", error);

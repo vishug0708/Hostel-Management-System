@@ -1,5 +1,6 @@
 const db = require('../config/database');
 const bcrypt = require('bcryptjs');
+const { syncEmployeeCurrentMonthSalary } = require('../services/salaryService');
 
 const findRector = async (id) => {
   const [rows] = await db.query('SELECT id, rector_id, name, email, phone, password, status, photo, salary FROM rectors WHERE id = ? LIMIT 1', [id]);
@@ -38,6 +39,7 @@ exports.addRector = async (req, res) => {
     const hashed = await bcrypt.hash(String(password), 10);
     const photo = req.file ? `rectors/${req.file.filename}` : null;
     const [result] = await db.query('INSERT INTO rectors (rector_id,name,email,phone,password,status,photo,salary) VALUES (?,?,?,?,?,?,?,?)', [cleanRectorId, String(name).trim(), cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, cleanSalary]);
+    await syncEmployeeCurrentMonthSalary(db, { personId: result.insertId, personType: 'rector', salary: cleanSalary, status: String(status || 'active').toLowerCase() });
     res.status(201).json({ success: true, message: 'Rector added successfully.', rector: await findRector(result.insertId) });
   } catch (error) { res.status(500).json({ success: false, message: 'Failed to add rector.', error: error.message }); }
 };
@@ -63,6 +65,7 @@ exports.updateRector = async (req, res) => {
     const hashed = password && String(password).trim() ? await bcrypt.hash(String(password), 10) : old.password;
     const photo = req.file ? `rectors/${req.file.filename}` : old.photo;
     await db.query('UPDATE rectors SET rector_id=?,name=?,email=?,phone=?,password=?,status=?,photo=?,salary=? WHERE id=?', [cleanRectorId, cleanName, cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, cleanSalary, req.params.id]);
+    await syncEmployeeCurrentMonthSalary(db, { personId: Number(req.params.id), personType: 'rector', salary: cleanSalary, status: String(status || 'active').toLowerCase() });
     res.json({ success: true, message: 'Rector updated successfully.', rector: await findRector(req.params.id) });
   } catch (error) { res.status(500).json({ success: false, message: 'Failed to update rector.', error: error.message }); }
 };

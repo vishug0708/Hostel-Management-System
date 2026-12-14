@@ -69,6 +69,21 @@ async function ensureSalarySchema() {
                     "ALTER TABLE salary ADD COLUMN paid_at DATETIME NULL AFTER payment_date"
                 );
             }
+            if (!colNames.has("is_archived")) {
+                await db.query(
+                    "ALTER TABLE salary ADD COLUMN is_archived TINYINT(1) NOT NULL DEFAULT 0 AFTER remarks"
+                );
+            }
+            if (!colNames.has("archived_at")) {
+                await db.query(
+                    "ALTER TABLE salary ADD COLUMN archived_at DATETIME NULL AFTER is_archived"
+                );
+            }
+            if (!colNames.has("archive_reason")) {
+                await db.query(
+                    "ALTER TABLE salary ADD COLUMN archive_reason VARCHAR(255) NULL AFTER archived_at"
+                );
+            }
 
             const [salaryIdx] = await db.query("SHOW INDEX FROM salary");
             const idxNames = new Set(salaryIdx.map((i) => i.Key_name));
@@ -82,6 +97,25 @@ async function ensureSalarySchema() {
                     "CREATE UNIQUE INDEX unique_salary_tx_ref ON salary (transaction_reference)"
                 );
             }
+            if (!idxNames.has("idx_salary_archived")) {
+                await db.query(
+                    "CREATE INDEX idx_salary_archived ON salary (is_archived)"
+                );
+            }
+
+            // Safely archive unresolved pending orphaned rows inside a transaction (never delete)
+            await db.query(
+                `UPDATE salary s
+                 LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+                 LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+                 SET
+                    s.is_archived = 1,
+                    s.archived_at = COALESCE(s.archived_at, NOW()),
+                    s.archive_reason = COALESCE(s.archive_reason, 'Unresolved orphaned employee reference')
+                 WHERE COALESCE(s.is_archived, 0) = 0
+                   AND s.payment_status = 'pending'
+                   AND ((s.person_type = 'staff' AND st.id IS NULL) OR (s.person_type = 'rector' AND r.id IS NULL))`
+            );
 
             const [notifCols] = await db.query(
                 "SHOW COLUMNS FROM salary_notifications"
@@ -212,18 +246,26 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
             }
 
             const [pendingSummary] = await connection.query(
-                `SELECT COUNT(*) AS cnt, COALESCE(SUM(monthly_salary), 0) AS total_amount
-                 FROM salary
-                 WHERE salary_month = ? AND salary_year = ? AND payment_status = 'pending'
-                   AND COALESCE(monthly_salary, 0) > 0`,
+                `SELECT COUNT(*) AS cnt, COALESCE(SUM(s.monthly_salary), 0) AS total_amount
+                 FROM salary s
+                 LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+                 LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+                 WHERE s.salary_month = ? AND s.salary_year = ? AND s.payment_status = 'pending'
+                   AND COALESCE(s.is_archived, 0) = 0
+                   AND COALESCE(s.monthly_salary, 0) > 0
+                   AND ((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))`,
                 [month, year]
             );
 
             const [pendingRows] = await connection.query(
-                `SELECT id, person_id, person_type
-                 FROM salary
-                 WHERE salary_month = ? AND salary_year = ? AND payment_status = 'pending'
-                   AND COALESCE(monthly_salary, 0) > 0`,
+                `SELECT s.id, s.person_id, s.person_type
+                 FROM salary s
+                 LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+                 LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+                 WHERE s.salary_month = ? AND s.salary_year = ? AND s.payment_status = 'pending'
+                   AND COALESCE(s.is_archived, 0) = 0
+                   AND COALESCE(s.monthly_salary, 0) > 0
+                   AND ((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))`,
                 [month, year]
             );
 
@@ -253,13 +295,11 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                 await connection.query(
                     `INSERT IGNORE INTO salary_notifications
                         (person_id, person_type, salary_id, notification_type, title, message, link, period_key)
-                     VALUES (0, 'admin', NULL, 'monthly_generated', 'Monthly Salaries Ready', ?, '/admin/salary/pending', ?)`,
+                     VALUES (0, 'admin', NULL, 'monthly_generated', 'Monthly Salary Due', ?, '/admin/salary/pending', ?)`,
                     [
-                        `${label} salaries have been generated for ${totalPendingCount} employee${
-                            totalPendingCount === 1 ? "" : "s"
-                        } (Total payable: ${formatInr(
+                        `Staff and Rector salaries for ${label} are ready for payment. Eligible employees: ${totalPendingCount}, Pending amount: ${formatInr(
                             totalPayable
-                        )}). Review pending staff and rector salary payments.`,
+                        )}.`,
                         periodKey
                     ]
                 );
@@ -518,6 +558,52 @@ async function fetchOwnedSalaryReceipt(personType, personId, salaryId) {
     };
 }
 
+async function syncEmployeeCurrentMonthSalary(
+    connectionOrDb,
+    { personId, personType, salary, status }
+) {
+    await ensureSalarySchema();
+    const numericSalary = Number(salary || 0);
+    const { month, year } = getKolkataDateParts();
+
+    const [existing] = await connectionOrDb.query(
+        `SELECT id, payment_status, razorpay_status, is_archived
+         FROM salary
+         WHERE person_id = ? AND person_type = ? AND salary_month = ? AND salary_year = ?
+         LIMIT 1
+         FOR UPDATE`,
+        [Number(personId), personType, month, year]
+    );
+
+    if (existing[0]) {
+        const row = existing[0];
+        if (String(row.payment_status).toLowerCase() === "paid") {
+            return;
+        }
+        if (String(row.razorpay_status || "").toLowerCase() === "processing") {
+            return;
+        }
+        if (Number(row.is_archived || 0) === 0 && numericSalary > 0) {
+            await connectionOrDb.query(
+                `UPDATE salary
+                 SET monthly_salary = ?
+                 WHERE id = ? AND payment_status = 'pending'`,
+                [numericSalary, row.id]
+            );
+        }
+        return;
+    }
+
+    if (String(status || "").toLowerCase() === "active" && numericSalary > 0) {
+        await connectionOrDb.query(
+            `INSERT IGNORE INTO salary
+                (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
+             VALUES (?, ?, ?, ?, ?, 'pending')`,
+            [Number(personId), personType, month, year, numericSalary]
+        );
+    }
+}
+
 module.exports = {
     ensureSalarySchema,
     generateMonthlySalaryRecords,
@@ -528,5 +614,6 @@ module.exports = {
     getKolkataDateParts,
     getMonthName,
     buildSalaryReceiptPdfBuffer,
-    fetchOwnedSalaryReceipt
+    fetchOwnedSalaryReceipt,
+    syncEmployeeCurrentMonthSalary
 };
