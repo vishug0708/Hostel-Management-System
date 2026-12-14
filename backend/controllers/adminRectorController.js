@@ -31,10 +31,10 @@ exports.addRector = async (req, res) => {
     const cleanEmail = String(email).trim().toLowerCase();
     const cleanSalary = Number(salary);
     if (!Number.isFinite(cleanSalary) || cleanSalary < 0) {
-      return res.status(400).json({ success: false, message: 'Salary must be a valid non-negative number.' });
+      return res.status(400).json({ success: false, message: 'Salary must be a valid non-negative number.', errors: { salary: 'Salary must be a valid non-negative number.' } });
     }
     const [dup] = await db.query('SELECT id FROM rectors WHERE rector_id = ? LIMIT 1', [cleanRectorId]);
-    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID already exists.' });
+    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID already exists.', errors: { rector_id: 'This Rector ID is already in use.' } });
     const hashed = await bcrypt.hash(String(password), 10);
     const photo = req.file ? `rectors/${req.file.filename}` : null;
     const [result] = await db.query('INSERT INTO rectors (rector_id,name,email,phone,password,status,photo,salary) VALUES (?,?,?,?,?,?,?,?)', [cleanRectorId, String(name).trim(), cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, cleanSalary]);
@@ -56,10 +56,10 @@ exports.updateRector = async (req, res) => {
     }
     const cleanSalary = Number(salary);
     if (!Number.isFinite(cleanSalary) || cleanSalary < 0) {
-      return res.status(400).json({ success: false, message: 'Salary must be a valid non-negative number.' });
+      return res.status(400).json({ success: false, message: 'Salary must be a valid non-negative number.', errors: { salary: 'Salary must be a valid non-negative number.' } });
     }
     const [dup] = await db.query('SELECT id FROM rectors WHERE rector_id = ? AND id <> ? LIMIT 1', [cleanRectorId, Number(req.params.id)]);
-    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID already exists.' });
+    if (dup.length) return res.status(409).json({ success: false, message: 'Rector ID already exists.', errors: { rector_id: 'This Rector ID is already in use.' } });
     const hashed = password && String(password).trim() ? await bcrypt.hash(String(password), 10) : old.password;
     const photo = req.file ? `rectors/${req.file.filename}` : old.photo;
     await db.query('UPDATE rectors SET rector_id=?,name=?,email=?,phone=?,password=?,status=?,photo=?,salary=? WHERE id=?', [cleanRectorId, cleanName, cleanEmail, cleanPhone || null, hashed, String(status || 'active').toLowerCase(), photo, cleanSalary, req.params.id]);

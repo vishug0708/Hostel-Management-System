@@ -248,7 +248,8 @@ const addStaff = async (req, res) => {
         if (!Number.isFinite(cleanSalary) || cleanSalary < 0) {
             return res.status(400).json({
                 success: false,
-                message: "Salary must be a valid non-negative number."
+                message: "Salary must be a valid non-negative number.",
+                errors: { salary: "Salary must be a valid non-negative number." }
             });
         }
 
@@ -263,7 +264,8 @@ const addStaff = async (req, res) => {
         if (existing.length > 0) {
             return res.status(409).json({
                 success: false,
-                message: "Staff ID already exists."
+                message: "Staff ID already exists.",
+                errors: { staff_id: "This Staff ID is already in use." }
             });
         }
 
@@ -397,7 +399,8 @@ const updateStaff = async (req, res) => {
         if (!Number.isFinite(cleanSalary) || cleanSalary < 0) {
             return res.status(400).json({
                 success: false,
-                message: "Salary must be a valid non-negative number."
+                message: "Salary must be a valid non-negative number.",
+                errors: { salary: "Salary must be a valid non-negative number." }
             });
         }
 
@@ -412,7 +415,8 @@ const updateStaff = async (req, res) => {
         if (duplicate.length > 0) {
             return res.status(409).json({
                 success: false,
-                message: "Staff ID already exists."
+                message: "Staff ID already exists.",
+                errors: { staff_id: "This Staff ID is already in use." }
             });
         }
 
