@@ -272,6 +272,7 @@ function AdminProfile() {
 
             const oldAdmin = JSON.parse(localStorage.getItem("admin") || "{}");
             localStorage.setItem("admin", JSON.stringify({ ...oldAdmin, ...updatedAdmin }));
+            window.dispatchEvent(new Event("admin-profile-updated"));
             setMessage("Profile updated successfully.");
         } catch (err) {
             console.error("Update Admin Profile Error:", err);

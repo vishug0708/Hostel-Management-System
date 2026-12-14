@@ -562,6 +562,10 @@
 }
 
 @media (max-width: 768px) {
+    .rm-page {
+        flex-direction: column;
+    }
+
     .rm-main {
         width: 100%;
         margin-left: 0;

@@ -2,6 +2,32 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./AdminSidebar.css";
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
+function getAdminPhotoUrl(photo) {
+    if (!photo) return "";
+    const value = String(photo).trim();
+    if (
+        value.startsWith("data:") ||
+        value.startsWith("blob:") ||
+        value.startsWith("http://") ||
+        value.startsWith("https://")
+    ) {
+        return value;
+    }
+    const normalized = value.replace(/^\/+/, "");
+    if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
+    return `${API_URL}/uploads/admins/${normalized}`;
+}
+
+function getAdminInitials(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "AD";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
+}
+
 function AdminSidebarIcon({ name }) {
     const props = {
         viewBox: "0 0 24 24",
@@ -300,6 +326,31 @@ function AdminSidebar({
     const navigate = useNavigate();
     const location = useLocation();
     const [internalMobileOpen, setInternalMobileOpen] = useState(false);
+    const [adminInfo, setAdminInfo] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem("admin") || "null");
+        } catch {
+            return null;
+        }
+    });
+    const [mobilePhotoFailed, setMobilePhotoFailed] = useState("");
+
+    useEffect(() => {
+        const syncAdmin = () => {
+            try {
+                setAdminInfo(JSON.parse(localStorage.getItem("admin") || "null"));
+                setMobilePhotoFailed("");
+            } catch {
+                // Ignore storage errors
+            }
+        };
+        window.addEventListener("storage", syncAdmin);
+        window.addEventListener("admin-profile-updated", syncAdmin);
+        return () => {
+            window.removeEventListener("storage", syncAdmin);
+            window.removeEventListener("admin-profile-updated", syncAdmin);
+        };
+    }, []);
 
     const isControlled = typeof mobileOpen === "boolean";
     const isDrawerOpen = isControlled ? mobileOpen : internalMobileOpen;
@@ -402,7 +453,23 @@ function AdminSidebar({
                         onClick={() => navigate("/admin/profile")}
                         aria-label="Open admin profile"
                     >
-                        <AdminSidebarIcon name="profile" />
+                        {(() => {
+                            const photoSrc = getAdminPhotoUrl(adminInfo?.photo);
+                            if (photoSrc && mobilePhotoFailed !== photoSrc) {
+                                return (
+                                    <img
+                                        src={photoSrc}
+                                        alt=""
+                                        onError={() => setMobilePhotoFailed(photoSrc)}
+                                    />
+                                );
+                            }
+                            return (
+                                <span className="admin-sidebar-mobile-initials">
+                                    {getAdminInitials(adminInfo?.name)}
+                                </span>
+                            );
+                        })()}
                     </button>
                 </div>
             )}
