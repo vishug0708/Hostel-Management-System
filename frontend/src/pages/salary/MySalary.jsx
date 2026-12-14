@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./MySalary.css";
 
@@ -56,8 +56,18 @@ const formatDate = (date) => {
 function MySalary() {
     const navigate = useNavigate();
 
-    const [userType, setUserType] = useState(null);
-    const [user, setUser] = useState(null);
+    const [userType] = useState(() => getUserType());
+    const [user] = useState(() => {
+        const type = getUserType();
+        if (!type) return null;
+        const savedUser = localStorage.getItem(type === "staff" ? "staff" : "rector");
+        if (!savedUser) return null;
+        try {
+            return JSON.parse(savedUser);
+        } catch {
+            return null;
+        }
+    });
 
     const [salaries, setSalaries] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -66,43 +76,38 @@ function MySalary() {
     const [selectedSalary, setSelectedSalary] =
         useState(null);
 
-    useEffect(() => {
-        const type = getUserType();
+    const handleLogout = useCallback((type = userType) => {
+        if (type === "staff") {
+            localStorage.removeItem(
+                "staffToken"
+            );
+            localStorage.removeItem(
+                "staff"
+            );
+            localStorage.removeItem(
+                "staffPhoto"
+            );
 
-        if (!type) {
-            navigate("/", {
+            navigate("/staff/login", {
                 replace: true
             });
+
             return;
         }
 
-        setUserType(type);
+        localStorage.removeItem(
+            "rectorToken"
+        );
+        localStorage.removeItem(
+            "rector"
+        );
 
-        const storageKey =
-            type === "staff"
-                ? "staff"
-                : "rector";
+        navigate("/rector/login", {
+            replace: true
+        });
+    }, [navigate, userType]);
 
-        const savedUser =
-            localStorage.getItem(storageKey);
-
-        if (savedUser) {
-            try {
-                setUser(
-                    JSON.parse(savedUser)
-                );
-            } catch (err) {
-                console.error(
-                    "User parse error:",
-                    err
-                );
-            }
-        }
-
-        loadSalary(type);
-    }, [navigate]);
-
-    const loadSalary = async (type = userType) => {
+    const loadSalary = useCallback(async (type = userType) => {
         if (!type) return;
 
         const token =
@@ -162,7 +167,7 @@ function MySalary() {
             }
 
             setSalaries(
-                data.salaries || []
+                data.salaries || data.salary || []
             );
 
         } catch (err) {
@@ -178,38 +183,20 @@ function MySalary() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [handleLogout, navigate, userType]);
 
-    const handleLogout = (type = userType) => {
-        if (type === "staff") {
-            localStorage.removeItem(
-                "staffToken"
-            );
-            localStorage.removeItem(
-                "staff"
-            );
-            localStorage.removeItem(
-                "staffPhoto"
-            );
-
-            navigate("/staff/login", {
+    useEffect(() => {
+        if (!userType) {
+            navigate("/", {
                 replace: true
             });
-
             return;
         }
 
-        localStorage.removeItem(
-            "rectorToken"
-        );
-        localStorage.removeItem(
-            "rector"
-        );
-
-        navigate("/rector/login", {
-            replace: true
+        Promise.resolve().then(() => {
+            loadSalary(userType);
         });
-    };
+    }, [loadSalary, navigate, userType]);
 
     const currentSalary = useMemo(() => {
         if (!salaries.length) return null;
@@ -248,6 +235,36 @@ function MySalary() {
                 salary.payment_status ===
                 "pending"
         ).length;
+
+    const downloadReceiptPdf = async (salary) => {
+        if (!salary || !userType) return;
+        const token =
+            userType === "staff"
+                ? localStorage.getItem("staffToken")
+                : localStorage.getItem("rectorToken");
+        if (!token) return;
+
+        try {
+            const response = await fetch(
+                `${API_URL}/api/${userType}/salary/${salary.id}/receipt/pdf`,
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+            if (!response.ok) {
+                throw new Error("Failed to download salary receipt PDF.");
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${salary.receipt_number || `SAL-RCP-${salary.salary_year}-${String(salary.id).padStart(5, "0")}`}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            setError(err.message || "Unable to download salary receipt.");
+        }
+    };
 
     const printSlip = (salary) => {
         if (!salary) return;
@@ -788,16 +805,30 @@ function MySalary() {
 
                                                     {salary.payment_status ===
                                                         "paid" && (
-                                                        <button
-                                                            className="download-slip-button"
-                                                            onClick={() =>
-                                                                printSlip(
-                                                                    salary
-                                                                )
-                                                            }
-                                                        >
-                                                            🧾 Slip
-                                                        </button>
+                                                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                                                            <button
+                                                                type="button"
+                                                                className="download-slip-button"
+                                                                onClick={() =>
+                                                                    setSelectedSalary(
+                                                                        salary
+                                                                    )
+                                                                }
+                                                            >
+                                                                View Receipt
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className="download-slip-button"
+                                                                onClick={() =>
+                                                                    downloadReceiptPdf(
+                                                                        salary
+                                                                    )
+                                                                }
+                                                            >
+                                                                Download Receipt
+                                                            </button>
+                                                        </div>
                                                     )}
 
                                                     {salary.payment_status ===

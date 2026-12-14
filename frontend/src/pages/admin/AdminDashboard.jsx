@@ -16,7 +16,8 @@ const ACTIVITY_ICONS = {
     room_deallocated: { icon: "↩️", tone: "amber" },
     announcement: { icon: "📢", tone: "sky" },
     complaint: { icon: "🛠️", tone: "rose" },
-    gate_pass: { icon: "🎫", tone: "slate" }
+    gate_pass: { icon: "🎫", tone: "slate" },
+    salary_payment: { icon: "💰", tone: "emerald" }
 };
 
 const formatCurrency = (amount) => {
@@ -91,6 +92,7 @@ function AdminDashboard() {
     const [photoError, setPhotoError] = useState(false);
     const [profileMenuOpen, setProfileMenuOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
+    const [salaryNotifications, setSalaryNotifications] = useState([]);
 
     const [dashboardData, setDashboardData] = useState(null);
     const [initialLoading, setInitialLoading] = useState(true);
@@ -180,6 +182,19 @@ function AdminDashboard() {
             setDashboardData(payload.data);
             setError("");
             hasLoadedOnceRef.current = true;
+
+            if (!background) {
+                fetch(`${API_URL}/api/admin/salary/notifications`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((d) => {
+                        if (d?.success && Array.isArray(d.notifications)) {
+                            setSalaryNotifications(d.notifications);
+                        }
+                    })
+                    .catch(() => {});
+            }
         } catch (err) {
             if (err.name === "AbortError") {
                 return;
@@ -365,7 +380,6 @@ function AdminDashboard() {
         : allActivities.slice(0, 5);
 
     const adminPhotoSrc = !photoError && admin?.photo ? getPhotoUrl(admin.photo) : "";
-    const currentYear = new Date().getFullYear();
 
     // Doughnut Chart Geometry (r = 70 -> circumference = 439.82)
     const radius = 70;
@@ -533,6 +547,20 @@ function AdminDashboard() {
                                     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
                                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                                 </svg>
+                                {salaryNotifications.some((n) => Number(n.is_read) === 0) && (
+                                    <span
+                                        style={{
+                                            position: "absolute",
+                                            top: "6px",
+                                            right: "6px",
+                                            width: "8px",
+                                            height: "8px",
+                                            borderRadius: "50%",
+                                            background: "#DC2626"
+                                        }}
+                                        aria-label="Unread notifications"
+                                    />
+                                )}
                             </button>
 
                             {notifOpen && (
@@ -540,10 +568,56 @@ function AdminDashboard() {
                                     <div className="admin-dashboard-dropdown-header">
                                         <strong>Notifications</strong>
                                     </div>
-                                    <div className="admin-dashboard-notif-empty">
-                                        <span>🔔</span>
-                                        <p>No admin notifications feed is active yet.</p>
-                                    </div>
+                                    {salaryNotifications.length === 0 ? (
+                                        <div className="admin-dashboard-notif-empty">
+                                            <span>🔔</span>
+                                            <p>No notifications yet.</p>
+                                        </div>
+                                    ) : (
+                                        <div style={{ maxHeight: "280px", overflowY: "auto" }}>
+                                            {salaryNotifications.map((notif) => (
+                                                <button
+                                                    key={notif.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const token = localStorage.getItem("adminToken");
+                                                        if (token && Number(notif.is_read) === 0) {
+                                                            fetch(`${API_URL}/api/admin/salary/notifications/${notif.id}/read`, {
+                                                                method: "PATCH",
+                                                                headers: { Authorization: `Bearer ${token}` }
+                                                            }).catch(() => {});
+                                                            setSalaryNotifications((prev) =>
+                                                                prev.map((item) =>
+                                                                    item.id === notif.id ? { ...item, is_read: 1 } : item
+                                                                )
+                                                            );
+                                                        }
+                                                        setNotifOpen(false);
+                                                        navigate(notif.link || "/admin/salary/pending");
+                                                    }}
+                                                    style={{
+                                                        width: "100%",
+                                                        textAlign: "left",
+                                                        padding: "10px 14px",
+                                                        border: "none",
+                                                        borderBottom: "1px solid #EEF2F6",
+                                                        background: Number(notif.is_read) === 0 ? "#F0FDFA" : "#FFFFFF",
+                                                        cursor: "pointer",
+                                                        display: "flex",
+                                                        flexDirection: "column",
+                                                        gap: "3px"
+                                                    }}
+                                                >
+                                                    <strong style={{ fontSize: "13px", color: "#0F172A" }}>
+                                                        {notif.title}
+                                                    </strong>
+                                                    <span style={{ fontSize: "12px", color: "#64748B", lineHeight: "1.4" }}>
+                                                        {notif.message}
+                                                    </span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>

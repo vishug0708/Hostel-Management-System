@@ -1,16 +1,67 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./SalaryManagement.css";
 
-const API_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
-const getAdminPhotoUrl = (photo) => {
+const TABS = [
+    { key: "staff", label: "Staff Salary", path: "/admin/salary/staff", icon: "users" },
+    { key: "rector", label: "Rector Salary", path: "/admin/salary/rector", icon: "user-check" },
+    { key: "pending", label: "Pending Salary", path: "/admin/salary/pending", icon: "clock" },
+    { key: "history", label: "Payment History", path: "/admin/salary/history", icon: "history" },
+    { key: "slips", label: "Salary Slips", path: "/admin/salary/slips", icon: "file-text" }
+];
+
+const MODE_META = {
+    staff: {
+        title: "Staff Salary",
+        subtitle: "Manage monthly staff salaries and payment status."
+    },
+    rector: {
+        title: "Rector Salary",
+        subtitle: "Manage monthly rector salaries and payment status."
+    },
+    pending: {
+        title: "Pending Salary",
+        subtitle: "Review and process pending staff and rector salary payments."
+    },
+    history: {
+        title: "Payment History",
+        subtitle: "View completed simulated salary payments and transaction references."
+    },
+    slips: {
+        title: "Salary Slips",
+        subtitle: "View and download official monthly salary receipts."
+    }
+};
+
+function getModeFromPath(pathname) {
+    if (pathname.includes("/salary/rector")) return "rector";
+    if (pathname.includes("/salary/pending")) return "pending";
+    if (pathname.includes("/salary/history")) return "history";
+    if (pathname.includes("/salary/slips")) return "slips";
+    return "staff";
+}
+
+function getEndpointForMode(mode) {
+    switch (mode) {
+        case "rector":
+            return `${API_URL}/api/admin/salary/rector`;
+        case "pending":
+            return `${API_URL}/api/admin/salary/pending`;
+        case "history":
+        case "slips":
+            return `${API_URL}/api/admin/salary/history`;
+        case "staff":
+        default:
+            return `${API_URL}/api/admin/salary/staff`;
+    }
+}
+
+function getEmployeePhotoUrl(photo, type) {
     if (!photo) return "";
-
     const value = String(photo).trim();
-
     if (
         value.startsWith("data:") ||
         value.startsWith("blob:") ||
@@ -19,357 +70,346 @@ const getAdminPhotoUrl = (photo) => {
     ) {
         return value;
     }
-
     const normalized = value.replace(/^\/+/, "");
-
-    if (normalized.startsWith("uploads/")) {
-        return `${API_URL}/${normalized}`;
+    if (normalized.startsWith("uploads/")) return `${API_URL}/${normalized}`;
+    if (type === "rector") {
+        const clean = normalized.replace(/^rectors\//, "");
+        return `${API_URL}/uploads/rectors/${clean}`;
     }
+    const clean = normalized.replace(/^staff\//, "");
+    return `${API_URL}/uploads/staff/${clean}`;
+}
 
-    return `${API_URL}/uploads/admins/${normalized}`;
-};
+function getInitials(name) {
+    const clean = String(name || "").trim();
+    if (!clean) return "EM";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
+}
 
-const monthName = (month) => {
-    if (!month) return "";
-
-    return new Date(
-        2026,
-        Number(month) - 1,
-        1
-    ).toLocaleString("en-US", {
+function monthName(month) {
+    if (!month) return "-";
+    return new Date(2026, Number(month) - 1, 1).toLocaleString("en-IN", {
         month: "long"
     });
-};
+}
 
-const formatMoney = (amount) => {
-    const value = Number(amount || 0);
+function formatDate(dateVal) {
+    if (!dateVal) return "-";
+    const d = new Date(dateVal);
+    if (Number.isNaN(d.getTime())) return String(dateVal);
+    return d.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+}
 
-    return `₹${value.toLocaleString("en-IN", {
-        minimumFractionDigits: 2,
+function formatSummaryMoney(amount) {
+    return `₹${Number(amount || 0).toLocaleString("en-IN", {
+        maximumFractionDigits: 0
+    })}`;
+}
+
+function formatMoney(amount) {
+    return `₹${Number(amount || 0).toLocaleString("en-IN", {
         maximumFractionDigits: 2
     })}`;
-};
+}
 
-const getModeFromPath = (pathname) => {
-    if (pathname.includes("/salary/staff")) return "staff";
-    if (pathname.includes("/salary/rector")) return "rector";
-    if (pathname.includes("/salary/pending")) return "pending";
-    if (pathname.includes("/salary/history")) return "history";
-    if (pathname.includes("/salary/slips")) return "slips";
+function SalaryIcon({ name, size = 18 }) {
+    const props = {
+        width: size,
+        height: size,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round",
+        "aria-hidden": "true"
+    };
 
-    return "staff";
-};
-
-const modeDetails = {
-    staff: {
-        title: "Staff Salary",
-        subtitle: "Manage monthly staff salaries",
-        icon: "👨‍💼"
-    },
-    rector: {
-        title: "Rector Salary",
-        subtitle: "Manage monthly rector salaries",
-        icon: "👨‍🏫"
-    },
-    pending: {
-        title: "Pending Salary",
-        subtitle: "View unpaid staff and rector salaries",
-        icon: "⏳"
-    },
-    history: {
-        title: "Payment History",
-        subtitle: "View completed salary payments",
-        icon: "📜"
-    },
-    slips: {
-        title: "Salary Slips",
-        subtitle: "View and print salary payment slips",
-        icon: "🧾"
+    switch (name) {
+        case "users":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+            );
+        case "user-check":
+            return (
+                <svg {...props}>
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <polyline points="16 11 18 13 22 9" />
+                </svg>
+            );
+        case "clock":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+            );
+        case "history":
+            return (
+                <svg {...props}>
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                    <path d="M3 3v5h5" />
+                    <path d="M12 7v5l4 2" />
+                </svg>
+            );
+        case "file-text":
+            return (
+                <svg {...props}>
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="16" y1="13" x2="8" y2="13" />
+                    <line x1="16" y1="17" x2="8" y2="17" />
+                </svg>
+            );
+        case "wallet":
+            return (
+                <svg {...props}>
+                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+                </svg>
+            );
+        case "check-circle":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            );
+        case "search":
+            return (
+                <svg {...props}>
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+            );
+        case "eye":
+            return (
+                <svg {...props}>
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg>
+            );
+        case "download":
+            return (
+                <svg {...props}>
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+            );
+        case "alert":
+            return (
+                <svg {...props}>
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+            );
+        case "x":
+            return (
+                <svg {...props}>
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            );
+        default:
+            return null;
     }
-};
+}
 
 export default function SalaryManagement() {
     const navigate = useNavigate();
     const location = useLocation();
 
     const mode = getModeFromPath(location.pathname);
-    const details = modeDetails[mode];
+    const meta = MODE_META[mode];
 
-    const [admin, setAdmin] = useState(null);
     const [salaries, setSalaries] = useState([]);
+    const [orphanedCount, setOrphanedCount] = useState(0);
     const [loading, setLoading] = useState(true);
-
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [brokenPhotos, setBrokenPhotos] = useState({});
 
     const [search, setSearch] = useState("");
     const [month, setMonth] = useState("");
     const [year, setYear] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
 
     const [selectedSalary, setSelectedSalary] = useState(null);
     const [showPayModal, setShowPayModal] = useState(false);
-
-    const [paymentForm, setPaymentForm] = useState({
-        payment_date: new Date().toISOString().slice(0, 10),
-        payment_method: "RazorpayX",
-        transaction_reference: "",
-        remarks: ""
-    });
-
+    const [paymentDate, setPaymentDate] = useState(() =>
+        new Date().toISOString().slice(0, 10)
+    );
+    const [remarks, setRemarks] = useState("");
     const [paying, setPaying] = useState(false);
 
-    useEffect(() => {
-        const token = localStorage.getItem("adminToken");
+    const [receiptPreview, setReceiptPreview] = useState(null);
+    const [loadingReceipt, setLoadingReceipt] = useState(false);
+    const [downloadingId, setDownloadingId] = useState(null);
 
+    const loadSalaries = useCallback(async () => {
+        const token = localStorage.getItem("adminToken");
         if (!token) {
             navigate("/admin/login", { replace: true });
             return;
         }
 
-        const savedAdmin = localStorage.getItem("admin");
-
-        if (savedAdmin) {
-            try {
-                setAdmin(JSON.parse(savedAdmin));
-            } catch (err) {
-                console.error("Admin data parse error:", err);
-            }
-        }
-
-        loadAdminProfile();
-    }, [navigate]);
-
-    useEffect(() => {
-        loadSalaries();
-    }, [mode]);
-
-    const loadAdminProfile = async () => {
-        const token = localStorage.getItem("adminToken");
-
-        if (!token) return;
-
-        try {
-            const response = await fetch(
-                `${API_URL}/api/admin/profile`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
-
-            const data = await response.json();
-
-            if (response.ok && data.success) {
-                setAdmin(data.admin);
-                localStorage.setItem(
-                    "admin",
-                    JSON.stringify(data.admin)
-                );
-            }
-        } catch (err) {
-            console.error(
-                "Admin Profile Error:",
-                err
-            );
-        }
-    };
-
-    const loadSalaries = async () => {
-        const token = localStorage.getItem("adminToken");
-
-        if (!token) return;
-
         try {
             setLoading(true);
             setError("");
 
-            let endpoint =
-                `${API_URL}/api/admin/salary`;
+            const response = await fetch(getEndpointForMode(mode), {
+                headers: { Authorization: `Bearer ${token}` }
+            });
 
-            if (mode === "staff") {
-                endpoint =
-                    `${API_URL}/api/admin/salary/staff`;
+            if (response.status === 401 || response.status === 403) {
+                localStorage.removeItem("adminToken");
+                localStorage.removeItem("admin");
+                navigate("/admin/login", { replace: true });
+                return;
             }
-
-            if (mode === "rector") {
-                endpoint =
-                    `${API_URL}/api/admin/salary/rector`;
-            }
-
-            if (mode === "pending") {
-                endpoint =
-                    `${API_URL}/api/admin/salary/pending`;
-            }
-
-            if (mode === "history" || mode === "slips") {
-                endpoint =
-                    `${API_URL}/api/admin/salary/history`;
-            }
-
-            const response = await fetch(
-                endpoint,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            );
 
             const data = await response.json();
-
             if (!response.ok || !data.success) {
                 throw new Error(
-                    data.message ||
-                    "Unable to load salary records."
+                    data.message || "Failed to load salary records."
                 );
             }
 
-            setSalaries(data.salaries || []);
-
+            setSalaries(Array.isArray(data.salaries) ? data.salaries : []);
+            setOrphanedCount(Number(data.orphanedCount || 0));
         } catch (err) {
-            console.error(
-                "Salary Load Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Unable to load salary records."
-            );
+            console.error("Load Salaries Error:", err);
+            setError(err.message || "Unable to load salary records.");
         } finally {
             setLoading(false);
         }
-    };
+    }, [mode, navigate]);
 
-    const nav = (path) => {
-        closeMobileMenu();
-        setError("");
-        setSuccess("");
-        navigate(path);
-    };
+    useEffect(() => {
+        const token = localStorage.getItem("adminToken");
+        if (!token) {
+            navigate("/admin/login", { replace: true });
+            return;
+        }
+
+        Promise.resolve().then(() => {
+            loadSalaries();
+        });
+    }, [loadSalaries, navigate]);
+
+    useEffect(() => {
+        const handleEscape = (e) => {
+            if (e.key === "Escape") {
+                if (showPayModal && !paying) {
+                    setShowPayModal(false);
+                    setSelectedSalary(null);
+                } else if (receiptPreview) {
+                    setReceiptPreview(null);
+                }
+            }
+        };
+        document.addEventListener("keydown", handleEscape);
+        return () => document.removeEventListener("keydown", handleEscape);
+    }, [showPayModal, paying, receiptPreview]);
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
         localStorage.removeItem("admin");
-        navigate("/admin/login", {
-            replace: true
-        });
+        navigate("/admin/login", { replace: true });
     };
 
-    const filteredSalaries = useMemo(() => {
-        const query = search.trim().toLowerCase();
+    const availableYears = useMemo(() => {
+        const set = new Set([new Date().getFullYear()]);
+        for (const s of salaries) {
+            if (s.salary_year) set.add(Number(s.salary_year));
+        }
+        return Array.from(set).sort((a, b) => b - a);
+    }, [salaries]);
 
-        return salaries.filter((salary) => {
+    const filteredSalaries = useMemo(() => {
+        const q = search.trim().toLowerCase();
+
+        return salaries.filter((s) => {
             const matchesSearch =
-                !query ||
-                String(
-                    salary.person_name || ""
-                )
-                    .toLowerCase()
-                    .includes(query) ||
-                String(
-                    salary.person_code || ""
-                )
-                    .toLowerCase()
-                    .includes(query) ||
-                String(
-                    salary.person_type || ""
-                )
-                    .toLowerCase()
-                    .includes(query) ||
-                String(
-                    salary.payment_method || ""
-                )
-                    .toLowerCase()
-                    .includes(query) ||
-                String(
-                    salary.transaction_reference || ""
-                )
-                    .toLowerCase()
-                    .includes(query);
+                !q ||
+                String(s.person_name || "").toLowerCase().includes(q) ||
+                String(s.person_code || "").toLowerCase().includes(q) ||
+                String(s.person_role || "").toLowerCase().includes(q) ||
+                String(s.receipt_number || "").toLowerCase().includes(q) ||
+                String(s.transaction_reference || "").toLowerCase().includes(q);
 
             const matchesMonth =
-                !month ||
-                Number(salary.salary_month) ===
-                    Number(month);
-
+                !month || Number(s.salary_month) === Number(month);
             const matchesYear =
-                !year ||
-                Number(salary.salary_year) ===
-                    Number(year);
+                !year || Number(s.salary_year) === Number(year);
 
-            return (
-                matchesSearch &&
-                matchesMonth &&
-                matchesYear
-            );
+            const matchesStatus =
+                (mode !== "staff" && mode !== "rector") ||
+                statusFilter === "all" ||
+                String(s.payment_status || "").toLowerCase() === statusFilter;
+
+            return matchesSearch && matchesMonth && matchesYear && matchesStatus;
         });
-    }, [
-        salaries,
-        search,
-        month,
-        year
-    ]);
+    }, [salaries, search, month, year, statusFilter, mode]);
 
-    const totalAmount = useMemo(() => {
-        return filteredSalaries.reduce(
-            (total, salary) =>
-                total +
-                Number(
-                    salary.monthly_salary || 0
-                ),
-            0
-        );
-    }, [filteredSalaries]);
-
-    const pendingAmount = useMemo(() => {
-        return filteredSalaries
-            .filter(
-                (salary) =>
-                    salary.payment_status ===
-                    "pending"
-            )
-            .reduce(
-                (total, salary) =>
-                    total +
-                    Number(
-                        salary.monthly_salary || 0
-                    ),
+    const totalAmount = useMemo(
+        () =>
+            filteredSalaries.reduce(
+                (acc, s) => acc + Number(s.monthly_salary || 0),
                 0
-            );
-    }, [filteredSalaries]);
+            ),
+        [filteredSalaries]
+    );
 
-    const paidAmount = useMemo(() => {
-        return filteredSalaries
-            .filter(
-                (salary) =>
-                    salary.payment_status ===
-                    "paid"
-            )
-            .reduce(
-                (total, salary) =>
-                    total +
-                    Number(
-                        salary.monthly_salary || 0
-                    ),
-                0
-            );
-    }, [filteredSalaries]);
+    const paidAmount = useMemo(
+        () =>
+            filteredSalaries
+                .filter(
+                    (s) => String(s.payment_status).toLowerCase() === "paid"
+                )
+                .reduce((acc, s) => acc + Number(s.monthly_salary || 0), 0),
+        [filteredSalaries]
+    );
+
+    const pendingAmount = useMemo(
+        () =>
+            filteredSalaries
+                .filter(
+                    (s) => String(s.payment_status).toLowerCase() === "pending"
+                )
+                .reduce((acc, s) => acc + Number(s.monthly_salary || 0), 0),
+        [filteredSalaries]
+    );
+
+    const hasActiveFilters = Boolean(
+        search.trim() || month || year || statusFilter !== "all"
+    );
+
+    const clearFilters = () => {
+        setSearch("");
+        setMonth("");
+        setYear("");
+        setStatusFilter("all");
+    };
 
     const openPayModal = (salary) => {
         setSelectedSalary(salary);
-
-        setPaymentForm({
-            payment_date:
-                new Date()
-                    .toISOString()
-                    .slice(0, 10),
-            payment_method: "RazorpayX",
-            transaction_reference: "",
-            remarks: ""
-        });
-
+        setPaymentDate(new Date().toISOString().slice(0, 10));
+        setRemarks("");
         setError("");
         setSuccess("");
         setShowPayModal(true);
@@ -377,39 +417,17 @@ export default function SalaryManagement() {
 
     const closePayModal = () => {
         if (paying) return;
-
         setShowPayModal(false);
         setSelectedSalary(null);
     };
 
-    const handlePaymentChange = (event) => {
-        const {
-            name,
-            value
-        } = event.target;
+    const handleConfirmPayment = async (e) => {
+        e.preventDefault();
+        if (!selectedSalary || paying) return;
 
-        setPaymentForm(
-            (previous) => ({
-                ...previous,
-                [name]: value
-            })
-        );
-    };
-
-    const markAsPaid = async (event) => {
-        event.preventDefault();
-
-        if (!selectedSalary) return;
-
-        const token =
-            localStorage.getItem(
-                "adminToken"
-            );
-
+        const token = localStorage.getItem("adminToken");
         if (!token) {
-            navigate("/admin/login", {
-                replace: true
-            });
+            navigate("/admin/login", { replace: true });
             return;
         }
 
@@ -422,668 +440,578 @@ export default function SalaryManagement() {
                 {
                     method: "PATCH",
                     headers: {
-                        "Content-Type":
-                            "application/json",
-                        Authorization:
-                            `Bearer ${token}`
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
                     },
-                    body: JSON.stringify(
-                        paymentForm
-                    )
+                    body: JSON.stringify({
+                        payment_date: paymentDate,
+                        remarks: remarks.trim()
+                    })
                 }
             );
 
-            const data =
-                await response.json();
-
-            if (
-                !response.ok ||
-                !data.success
-            ) {
+            const data = await response.json();
+            if (!response.ok || !data.success) {
                 throw new Error(
-                    data.message ||
-                    "Unable to mark salary as paid."
+                    data.message || "Failed to process salary payment."
                 );
             }
 
             setShowPayModal(false);
             setSelectedSalary(null);
-
             setSuccess(
-                "Salary marked as paid successfully."
+                `Salary paid successfully. Receipt ${data.receipt?.receipt_number || ""} generated.`
             );
-
             await loadSalaries();
-
         } catch (err) {
-            console.error(
-                "Salary Payment Error:",
-                err
-            );
-
-            setError(
-                err.message ||
-                "Unable to process salary payment."
-            );
+            console.error("Salary Payment Error:", err);
+            setError(err.message || "Unable to process salary payment.");
         } finally {
             setPaying(false);
         }
     };
 
-    const printSlip = (salary) => {
-        const printWindow =
-            window.open(
-                "",
-                "_blank",
-                "width=800,height=900"
-            );
+    const handleViewReceipt = async (salaryId) => {
+        const token = localStorage.getItem("adminToken");
+        if (!token) return;
 
-        if (!printWindow) {
-            setError(
-                "Please allow pop-ups to print the salary slip."
+        try {
+            setLoadingReceipt(true);
+            setError("");
+            const response = await fetch(
+                `${API_URL}/api/admin/salary/${salaryId}/receipt`,
+                {
+                    headers: { Authorization: `Bearer ${token}` }
+                }
             );
-            return;
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.message || "Unable to load salary receipt."
+                );
+            }
+            setReceiptPreview(data.receipt);
+        } catch (err) {
+            setError(err.message || "Unable to load salary receipt.");
+        } finally {
+            setLoadingReceipt(false);
         }
-
-        const personType =
-            salary.person_type ===
-            "rector"
-                ? "Rector"
-                : "Staff";
-
-        printWindow.document.write(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>Salary Slip</title>
-                <style>
-                    * {
-                        box-sizing: border-box;
-                    }
-                    body {
-                        font-family: Arial, sans-serif;
-                        margin: 0;
-                        padding: 40px;
-                        color: #111827;
-                    }
-                    .slip {
-                        max-width: 700px;
-                        margin: auto;
-                        border: 1px solid #d1d5db;
-                        padding: 35px;
-                    }
-                    h1 {
-                        margin: 0 0 8px;
-                        text-align: center;
-                        font-size: 25px;
-                    }
-                    .subtitle {
-                        text-align: center;
-                        color: #6b7280;
-                        margin-bottom: 30px;
-                    }
-                    .row {
-                        display: flex;
-                        justify-content: space-between;
-                        padding: 11px 0;
-                        border-bottom: 1px solid #e5e7eb;
-                    }
-                    .label {
-                        font-weight: 600;
-                    }
-                    .amount {
-                        font-size: 24px;
-                        font-weight: 700;
-                        margin: 25px 0;
-                        text-align: center;
-                    }
-                    .paid {
-                        text-align: center;
-                        font-weight: 700;
-                        margin-bottom: 25px;
-                    }
-                    .footer {
-                        margin-top: 40px;
-                        text-align: center;
-                        font-size: 12px;
-                        color: #6b7280;
-                    }
-                    @media print {
-                        body {
-                            padding: 0;
-                        }
-                        .slip {
-                            border: none;
-                        }
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="slip">
-                    <h1>HOSTEL MANAGEMENT SYSTEM</h1>
-                    <div class="subtitle">
-                        Salary Payment Slip
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            Person Type
-                        </span>
-                        <span>
-                            ${personType}
-                        </span>
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            ID
-                        </span>
-                        <span>
-                            ${salary.person_code || "-"}
-                        </span>
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            Name
-                        </span>
-                        <span>
-                            ${salary.person_name || "-"}
-                        </span>
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            Salary Month
-                        </span>
-                        <span>
-                            ${monthName(salary.salary_month)}
-                            ${salary.salary_year || ""}
-                        </span>
-                    </div>
-
-                    <div class="amount">
-                        ${formatMoney(salary.monthly_salary)}
-                    </div>
-
-                    <div class="paid">
-                        PAYMENT STATUS:
-                        ${(salary.payment_status || "").toUpperCase()}
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            Payment Date
-                        </span>
-                        <span>
-                            ${salary.payment_date || "-"}
-                        </span>
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            Payment Method
-                        </span>
-                        <span>
-                            ${salary.payment_method || "-"}
-                        </span>
-                    </div>
-
-                    <div class="row">
-                        <span class="label">
-                            Transaction Reference
-                        </span>
-                        <span>
-                            ${salary.transaction_reference || "-"}
-                        </span>
-                    </div>
-
-                    <div class="footer">
-                        This is a computer generated salary payment slip.
-                    </div>
-                </div>
-            </body>
-            </html>
-        `);
-
-        printWindow.document.close();
-        printWindow.focus();
-
-        setTimeout(() => {
-            printWindow.print();
-        }, 300);
     };
 
-    const clearFilters = () => {
-        setSearch("");
-        setMonth("");
-        setYear("");
+    const handleDownloadReceiptPdf = async (salaryId, receiptNumber) => {
+        const token = localStorage.getItem("adminToken");
+        if (!token || downloadingId) return;
+
+        try {
+            setDownloadingId(salaryId);
+            setError("");
+            const response = await fetch(
+                `${API_URL}/api/admin/salary/${salaryId}/receipt/pdf`,
+                {
+                    headers: { Authorization: `Bearer ${token}` }
+                }
+            );
+            if (!response.ok) {
+                const errData = await response.json().catch(() => ({}));
+                throw new Error(
+                    errData.message || "Failed to download receipt PDF."
+                );
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${receiptNumber || `salary-receipt-${salaryId}`}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        } catch (err) {
+            setError(err.message || "Failed to download receipt PDF.");
+        } finally {
+            setDownloadingId(null);
+        }
+    };
+
+    const renderPersonCell = (salary, { showRole = false, showType = false } = {}) => {
+        const orphaned = Number(salary.is_orphaned) === 1;
+        const name = orphaned
+            ? `Unmapped Employee (Record #${salary.id})`
+            : salary.person_name || "Unknown Employee";
+        const code = orphaned
+            ? "Orphaned Record"
+            : salary.person_code || `ID-${salary.person_id}`;
+        const photoUrl = orphaned
+            ? ""
+            : getEmployeePhotoUrl(salary.person_photo, salary.person_type);
+        const showPhoto = Boolean(photoUrl) && !brokenPhotos[salary.id];
+
+        return (
+            <div className="salary-person">
+                <div
+                    className={`salary-avatar${
+                        orphaned ? " is-orphaned" : ""
+                    }`}
+                >
+                    {showPhoto ? (
+                        <img
+                            src={photoUrl}
+                            alt={name}
+                            onError={() =>
+                                setBrokenPhotos((prev) => ({
+                                    ...prev,
+                                    [salary.id]: true
+                                }))
+                            }
+                        />
+                    ) : (
+                        getInitials(orphaned ? "OR" : name)
+                    )}
+                </div>
+                <div className="salary-person-meta">
+                    <strong>{name}</strong>
+                    <span>
+                        {code}
+                        {showRole && !orphaned && salary.person_role
+                            ? ` · ${salary.person_role}`
+                            : ""}
+                        {showType
+                            ? ` · ${
+                                  salary.person_type === "rector"
+                                      ? "Rector"
+                                      : "Staff"
+                              }`
+                            : ""}
+                    </span>
+                </div>
+            </div>
+        );
     };
 
     return (
         <div className="salary-page">
-
-            {/* SIDEBAR */}
-
             <AdminSidebar showMobileBar onLogout={handleLogout} />
 
-            {/* MAIN */}
-
             <main className="salary-main">
-
-                <header className="salary-topbar">
-
-                    <div className="salary-page-heading">
-                        <h1>
-                            {details.icon}{" "}
-                            {details.title}
-                        </h1>
-
-                        <p>
-                            {details.subtitle}
-                        </p>
+                <header className="salary-header">
+                    <div className="salary-header-text">
+                        <span className="salary-eyebrow">SALARY MANAGEMENT</span>
+                        <h1>{meta.title}</h1>
+                        <p>{meta.subtitle}</p>
                     </div>
-
-                    <button
-                        className="salary-admin-profile"
-                        onClick={() =>
-                            navigate(
-                                "/admin/profile"
-                            )
-                        }
-                    >
-                        {admin?.photo ? (
-                            <img
-                                src={getAdminPhotoUrl(
-                                    admin.photo
-                                )}
-                                alt="Admin"
-                            />
-                        ) : (
-                            "👤"
-                        )}
-                    </button>
-
                 </header>
 
-                {/* TABS */}
+                <nav
+                    className="salary-tabs"
+                    aria-label="Salary Management sections"
+                >
+                    {TABS.map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            className={`salary-tab${
+                                mode === tab.key ? " active" : ""
+                            }`}
+                            onClick={() => {
+                                setSuccess("");
+                                setError("");
+                                navigate(tab.path);
+                            }}
+                        >
+                            <SalaryIcon name={tab.icon} size={16} />
+                            <span>{tab.label}</span>
+                        </button>
+                    ))}
+                </nav>
 
-                <div className="salary-tabs">
+                <section className="salary-summary">
+                    <div className="salary-summary-card">
+                        <div className="salary-summary-icon total">
+                            <SalaryIcon name="file-text" size={20} />
+                        </div>
+                        <div className="salary-summary-body">
+                            <small>TOTAL RECORDS</small>
+                            <strong>
+                                {loading ? "—" : filteredSalaries.length}
+                            </strong>
+                        </div>
+                    </div>
 
-                    <button
-                        className={
-                            mode === "staff"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() =>
-                            nav(
-                                "/admin/salary/staff"
-                            )
-                        }
-                    >
-                        👨‍💼 Staff Salary
-                    </button>
+                    <div className="salary-summary-card">
+                        <div className="salary-summary-icon wallet">
+                            <SalaryIcon name="wallet" size={20} />
+                        </div>
+                        <div className="salary-summary-body">
+                            <small>TOTAL SALARY</small>
+                            <strong>
+                                {loading ? "—" : formatSummaryMoney(totalAmount)}
+                            </strong>
+                        </div>
+                    </div>
 
-                    <button
-                        className={
-                            mode === "rector"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() =>
-                            nav(
-                                "/admin/salary/rector"
-                            )
-                        }
-                    >
-                        👨‍🏫 Rector Salary
-                    </button>
+                    <div className="salary-summary-card">
+                        <div className="salary-summary-icon paid">
+                            <SalaryIcon name="check-circle" size={20} />
+                        </div>
+                        <div className="salary-summary-body">
+                            <small>PAID SALARY</small>
+                            <strong>
+                                {loading ? "—" : formatSummaryMoney(paidAmount)}
+                            </strong>
+                        </div>
+                    </div>
 
-                    <button
-                        className={
-                            mode === "pending"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() =>
-                            nav(
-                                "/admin/salary/pending"
-                            )
-                        }
-                    >
-                        ⏳ Pending Salary
-                    </button>
+                    <div className="salary-summary-card">
+                        <div className="salary-summary-icon pending">
+                            <SalaryIcon name="clock" size={20} />
+                        </div>
+                        <div className="salary-summary-body">
+                            <small>PENDING SALARY</small>
+                            <strong>
+                                {loading
+                                    ? "—"
+                                    : formatSummaryMoney(pendingAmount)}
+                            </strong>
+                        </div>
+                    </div>
+                </section>
 
-                    <button
-                        className={
-                            mode === "history"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() =>
-                            nav(
-                                "/admin/salary/history"
-                            )
-                        }
-                    >
-                        📜 Payment History
-                    </button>
-
-                    <button
-                        className={
-                            mode === "slips"
-                                ? "active"
-                                : ""
-                        }
-                        onClick={() =>
-                            nav(
-                                "/admin/salary/slips"
-                            )
-                        }
-                    >
-                        🧾 Salary Slips
-                    </button>
-
-                </div>
-
-                {/* MESSAGES */}
+                {orphanedCount > 0 && (
+                    <div className="salary-banner warning" role="status">
+                        <SalaryIcon name="alert" size={18} />
+                        <span>
+                            Data integrity notice: {orphanedCount} salary
+                            record(s) have no matching employee in Staff or
+                            Rector tables and are flagged as unmapped.
+                        </span>
+                    </div>
+                )}
 
                 {error && (
-                    <div className="salary-alert error">
-                        {error}
+                    <div className="salary-banner error" role="alert">
+                        <SalaryIcon name="alert" size={18} />
+                        <span>{error}</span>
                     </div>
                 )}
 
                 {success && (
-                    <div className="salary-alert success">
-                        {success}
+                    <div className="salary-banner success" role="status">
+                        <SalaryIcon name="check-circle" size={18} />
+                        <span>{success}</span>
                     </div>
                 )}
 
-                {/* STATS */}
-
-                <section className="salary-stats">
-
-                    <div className="salary-stat-card">
-                        <div>
-                            <span>
-                                Total Records
-                            </span>
-                            <strong>
-                                {
-                                    filteredSalaries.length
-                                }
-                            </strong>
-                        </div>
-                        <div className="stat-icon">
-                            📋
-                        </div>
+                <section className="salary-toolbar">
+                    <div className="salary-search">
+                        <span className="salary-search-icon">
+                            <SalaryIcon name="search" size={16} />
+                        </span>
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder={
+                                mode === "history" || mode === "slips"
+                                    ? "Search employee, ID, receipt or reference..."
+                                    : "Search employee name or ID..."
+                            }
+                        />
                     </div>
-
-                    <div className="salary-stat-card">
-                        <div>
-                            <span>
-                                Total Salary
-                            </span>
-                            <strong>
-                                {formatMoney(
-                                    totalAmount
-                                )}
-                            </strong>
-                        </div>
-                        <div className="stat-icon">
-                            💰
-                        </div>
-                    </div>
-
-                    <div className="salary-stat-card">
-                        <div>
-                            <span>
-                                Paid
-                            </span>
-                            <strong>
-                                {formatMoney(
-                                    paidAmount
-                                )}
-                            </strong>
-                        </div>
-                        <div className="stat-icon">
-                            ✅
-                        </div>
-                    </div>
-
-                    <div className="salary-stat-card">
-                        <div>
-                            <span>
-                                Pending
-                            </span>
-                            <strong>
-                                {formatMoney(
-                                    pendingAmount
-                                )}
-                            </strong>
-                        </div>
-                        <div className="stat-icon">
-                            ⏳
-                        </div>
-                    </div>
-
-                </section>
-
-                {/* FILTERS */}
-
-                <section className="salary-filter-card">
-
-                    <input
-                        type="text"
-                        placeholder="Search name, ID, type or transaction..."
-                        value={search}
-                        onChange={(event) =>
-                            setSearch(
-                                event.target.value
-                            )
-                        }
-                    />
 
                     <select
+                        className="salary-select"
                         value={month}
-                        onChange={(event) =>
-                            setMonth(
-                                event.target.value
-                            )
-                        }
+                        onChange={(e) => setMonth(e.target.value)}
+                        aria-label="Filter by month"
                     >
-                        <option value="">
-                            All Months
-                        </option>
-
-                        {Array.from(
-                            { length: 12 },
-                            (_, index) => (
-                                <option
-                                    key={index + 1}
-                                    value={
-                                        index + 1
-                                    }
-                                >
-                                    {monthName(
-                                        index + 1
-                                    )}
+                        <option value="">All Months</option>
+                        {Array.from({ length: 12 }, (_, idx) => idx + 1).map(
+                            (m) => (
+                                <option key={m} value={m}>
+                                    {monthName(m)}
                                 </option>
                             )
                         )}
                     </select>
 
-                    <input
-                        type="number"
-                        placeholder="Year"
+                    <select
+                        className="salary-select"
                         value={year}
-                        onChange={(event) =>
-                            setYear(
-                                event.target.value
-                            )
-                        }
-                    />
-
-                    <button
-                        className="clear-filter-btn"
-                        onClick={
-                            clearFilters
-                        }
+                        onChange={(e) => setYear(e.target.value)}
+                        aria-label="Filter by year"
                     >
-                        Clear
-                    </button>
+                        <option value="">All Years</option>
+                        {availableYears.map((y) => (
+                            <option key={y} value={y}>
+                                {y}
+                            </option>
+                        ))}
+                    </select>
 
-                    <button
-                        className="refresh-salary-btn"
-                        onClick={
-                            loadSalaries
-                        }
-                    >
-                        ↻ Refresh
-                    </button>
+                    {(mode === "staff" || mode === "rector") && (
+                        <select
+                            className="salary-select"
+                            value={statusFilter}
+                            onChange={(e) => setStatusFilter(e.target.value)}
+                            aria-label="Filter by payment status"
+                        >
+                            <option value="all">All Status</option>
+                            <option value="paid">Paid</option>
+                            <option value="pending">Pending</option>
+                        </select>
+                    )}
 
+                    {hasActiveFilters && (
+                        <button
+                            type="button"
+                            className="salary-clear-btn"
+                            onClick={clearFilters}
+                        >
+                            Clear Filters
+                        </button>
+                    )}
                 </section>
 
-                {/* TABLE */}
-
-                <section className="salary-table-card">
-
-                    <div className="salary-table-header">
-                        <div>
-                            <h2>
-                                {details.title}
-                            </h2>
-
-                            <p>
-                                {
-                                    filteredSalaries.length
-                                } records found
-                            </p>
-                        </div>
+                <section className="salary-card">
+                    <div className="salary-card-header">
+                        <h2>
+                            {mode === "staff" && "Staff Salary Directory"}
+                            {mode === "rector" && "Rector Salary Directory"}
+                            {mode === "pending" && "Pending Salary Directory"}
+                            {mode === "history" && "Payment History"}
+                            {mode === "slips" && "Salary Slips"}
+                        </h2>
+                        <span className="salary-count">
+                            {loading
+                                ? "Loading..."
+                                : `${filteredSalaries.length} Records`}
+                        </span>
                     </div>
 
                     {loading ? (
-                        <div className="salary-loading">
+                        <div className="salary-inline-loading" role="status">
                             Loading salary records...
                         </div>
-                    ) : filteredSalaries.length ===
-                      0 ? (
+                    ) : filteredSalaries.length === 0 ? (
                         <div className="salary-empty">
-                            <div>
-                                💰
+                            <div className="salary-empty-icon">
+                                <SalaryIcon name="wallet" size={24} />
                             </div>
-
-                            <h3>
-                                No salary records found
-                            </h3>
-
+                            <h3>No Salary Records</h3>
                             <p>
-                                No records match the
-                                selected filters.
+                                No salary records match your selected filters.
                             </p>
                         </div>
                     ) : (
-                        <div className="salary-table-wrap">
-
-                            <table>
-
+                        <div className="salary-table-wrapper">
+                            <table className="salary-table">
                                 <thead>
-                                    <tr>
-                                        <th>
-                                            Person
-                                        </th>
-
-                                        <th>
-                                            Type
-                                        </th>
-
-                                        <th>
-                                            Salary Month
-                                        </th>
-
-                                        <th>
-                                            Monthly Salary
-                                        </th>
-
-                                        <th>
-                                            Status
-                                        </th>
-
-                                        <th>
-                                            Payment Date
-                                        </th>
-
-                                        <th>
-                                            Payment Method
-                                        </th>
-
-                                        <th>
-                                            Reference
-                                        </th>
-
-                                        <th>
-                                            Action
-                                        </th>
-                                    </tr>
+                                    {mode === "staff" && (
+                                        <tr>
+                                            <th>Staff</th>
+                                            <th>Salary Month</th>
+                                            <th>Monthly Salary</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    )}
+                                    {mode === "rector" && (
+                                        <tr>
+                                            <th>Rector</th>
+                                            <th>Salary Month</th>
+                                            <th>Monthly Salary</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    )}
+                                    {mode === "pending" && (
+                                        <tr>
+                                            <th>Employee</th>
+                                            <th>Salary Month</th>
+                                            <th>Payable Amount</th>
+                                            <th>Status</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    )}
+                                    {mode === "history" && (
+                                        <tr>
+                                            <th>Employee</th>
+                                            <th>Salary Month</th>
+                                            <th>Paid Amount</th>
+                                            <th>Payment Date</th>
+                                            <th>Reference</th>
+                                            <th>Receipt</th>
+                                        </tr>
+                                    )}
+                                    {mode === "slips" && (
+                                        <tr>
+                                            <th>Receipt Number</th>
+                                            <th>Employee</th>
+                                            <th>Salary Month</th>
+                                            <th>Amount</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    )}
                                 </thead>
 
                                 <tbody>
+                                    {filteredSalaries.map((salary) => {
+                                        const isPaid =
+                                            String(
+                                                salary.payment_status
+                                            ).toLowerCase() === "paid";
+                                        const isOrphaned =
+                                            Number(salary.is_orphaned) === 1;
+                                        const periodLabel = `${monthName(
+                                            salary.salary_month
+                                        )} ${salary.salary_year}`;
+                                        const receiptNum =
+                                            salary.receipt_number ||
+                                            `SAL-RCP-${salary.salary_year}-${String(
+                                                salary.id
+                                            ).padStart(5, "0")}`;
 
-                                    {filteredSalaries.map(
-                                        (salary) => (
-                                            <tr
-                                                key={
-                                                    salary.id
-                                                }
-                                            >
-
-                                                <td>
-                                                    <div className="salary-person">
-                                                        <strong>
-                                                            {
-                                                                salary.person_name ||
-                                                                "-"
-                                                            }
-                                                        </strong>
-
-                                                        <span>
-                                                            {
-                                                                salary.person_code ||
-                                                                "-"
-                                                            }
-                                                        </span>
-                                                    </div>
-                                                </td>
-
-                                                <td>
-                                                    <span
-                                                        className={`person-type ${
-                                                            salary.person_type
-                                                        }`}
-                                                    >
-                                                        {salary.person_type ===
-                                                        "rector"
-                                                            ? "Rector"
-                                                            : "Staff"}
-                                                    </span>
-                                                </td>
-
-                                                <td>
-                                                    <strong>
-                                                        {monthName(
-                                                            salary.salary_month
+                                        if (mode === "history") {
+                                            return (
+                                                <tr key={salary.id}>
+                                                    <td>
+                                                        {renderPersonCell(
+                                                            salary,
+                                                            { showType: true }
                                                         )}
-                                                    </strong>
+                                                    </td>
+                                                    <td>{periodLabel}</td>
+                                                    <td>
+                                                        <strong className="salary-amount">
+                                                            {formatMoney(
+                                                                salary.monthly_salary
+                                                            )}
+                                                        </strong>
+                                                    </td>
+                                                    <td>
+                                                        {formatDate(
+                                                            salary.payment_date
+                                                        )}
+                                                    </td>
+                                                    <td>
+                                                        <span className="salary-ref">
+                                                            {salary.transaction_reference ||
+                                                                "-"}
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <div className="salary-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="salary-btn-view"
+                                                                onClick={() =>
+                                                                    handleViewReceipt(
+                                                                        salary.id
+                                                                    )
+                                                                }
+                                                                disabled={
+                                                                    loadingReceipt
+                                                                }
+                                                            >
+                                                                <SalaryIcon
+                                                                    name="eye"
+                                                                    size={14}
+                                                                />
+                                                                <span>
+                                                                    {receiptNum}
+                                                                </span>
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        }
 
-                                                    <span className="year-text">
-                                                        {
-                                                            salary.salary_year
-                                                        }
-                                                    </span>
+                                        if (mode === "slips") {
+                                            return (
+                                                <tr key={salary.id}>
+                                                    <td>
+                                                        <strong className="salary-receipt-code">
+                                                            {receiptNum}
+                                                        </strong>
+                                                    </td>
+                                                    <td>
+                                                        {renderPersonCell(
+                                                            salary,
+                                                            { showType: true }
+                                                        )}
+                                                    </td>
+                                                    <td>{periodLabel}</td>
+                                                    <td>
+                                                        <strong className="salary-amount">
+                                                            {formatMoney(
+                                                                salary.monthly_salary
+                                                            )}
+                                                        </strong>
+                                                    </td>
+                                                    <td>
+                                                        <div className="salary-actions">
+                                                            <button
+                                                                type="button"
+                                                                className="salary-btn-view"
+                                                                onClick={() =>
+                                                                    handleViewReceipt(
+                                                                        salary.id
+                                                                    )
+                                                                }
+                                                                disabled={
+                                                                    loadingReceipt
+                                                                }
+                                                            >
+                                                                <SalaryIcon
+                                                                    name="eye"
+                                                                    size={14}
+                                                                />
+                                                                <span>View</span>
+                                                            </button>
+
+                                                            <button
+                                                                type="button"
+                                                                className="salary-btn-download"
+                                                                onClick={() =>
+                                                                    handleDownloadReceiptPdf(
+                                                                        salary.id,
+                                                                        receiptNum
+                                                                    )
+                                                                }
+                                                                disabled={
+                                                                    downloadingId ===
+                                                                    salary.id
+                                                                }
+                                                            >
+                                                                <SalaryIcon
+                                                                    name="download"
+                                                                    size={14}
+                                                                />
+                                                                <span>
+                                                                    {downloadingId ===
+                                                                    salary.id
+                                                                        ? "..."
+                                                                        : "Download"}
+                                                                </span>
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        }
+
+                                        return (
+                                            <tr key={salary.id}>
+                                                <td>
+                                                    {renderPersonCell(salary, {
+                                                        showRole:
+                                                            mode === "staff",
+                                                        showType:
+                                                            mode === "pending"
+                                                    })}
                                                 </td>
-
+                                                <td>{periodLabel}</td>
                                                 <td>
                                                     <strong className="salary-amount">
                                                         {formatMoney(
@@ -1091,251 +1019,346 @@ export default function SalaryManagement() {
                                                         )}
                                                     </strong>
                                                 </td>
-
                                                 <td>
                                                     <span
-                                                        className={`payment-status ${
-                                                            salary.payment_status
+                                                        className={`salary-status ${
+                                                            isPaid
+                                                                ? "paid"
+                                                                : "pending"
                                                         }`}
                                                     >
-                                                        {salary.payment_status ===
-                                                        "paid"
+                                                        {isPaid
                                                             ? "Paid"
                                                             : "Pending"}
                                                     </span>
                                                 </td>
-
-                                                <td>
-                                                    {
-                                                        salary.payment_date ||
-                                                        "-"
-                                                    }
-                                                </td>
-
-                                                <td>
-                                                    {
-                                                        salary.payment_method ||
-                                                        "-"
-                                                    }
-                                                </td>
-
-                                                <td>
-                                                    <span className="reference-text">
-                                                        {
-                                                            salary.transaction_reference ||
-                                                            "-"
-                                                        }
-                                                    </span>
-                                                </td>
-
                                                 <td>
                                                     <div className="salary-actions">
-
-                                                        {salary.payment_status ===
-                                                            "pending" &&
-                                                            mode !==
-                                                                "history" &&
-                                                            mode !==
-                                                                "slips" && (
-                                                                <button
-                                                                    className="pay-btn"
-                                                                    onClick={() =>
-                                                                        openPayModal(
-                                                                            salary
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    Pay
-                                                                </button>
-                                                            )}
-
-                                                        {salary.payment_status ===
-                                                            "paid" && (
+                                                        {isPaid ? (
                                                             <button
-                                                                className="slip-btn"
+                                                                type="button"
+                                                                className="salary-btn-view"
                                                                 onClick={() =>
-                                                                    printSlip(
+                                                                    handleViewReceipt(
+                                                                        salary.id
+                                                                    )
+                                                                }
+                                                                disabled={
+                                                                    loadingReceipt
+                                                                }
+                                                            >
+                                                                <SalaryIcon
+                                                                    name="eye"
+                                                                    size={14}
+                                                                />
+                                                                <span>
+                                                                    View Receipt
+                                                                </span>
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                className="salary-btn-pay"
+                                                                disabled={
+                                                                    isOrphaned ||
+                                                                    Number(
+                                                                        salary.monthly_salary ||
+                                                                            0
+                                                                    ) <= 0
+                                                                }
+                                                                title={
+                                                                    isOrphaned
+                                                                        ? "Orphaned record cannot be paid"
+                                                                        : "Pay Salary"
+                                                                }
+                                                                onClick={() =>
+                                                                    openPayModal(
                                                                         salary
                                                                     )
                                                                 }
                                                             >
-                                                                🧾 Slip
+                                                                <SalaryIcon
+                                                                    name="wallet"
+                                                                    size={14}
+                                                                />
+                                                                <span>
+                                                                    Pay Salary
+                                                                </span>
                                                             </button>
                                                         )}
-
                                                     </div>
                                                 </td>
-
                                             </tr>
-                                        )
-                                    )}
-
+                                        );
+                                    })}
                                 </tbody>
-
                             </table>
-
                         </div>
                     )}
-
                 </section>
-
             </main>
 
-            {/* PAYMENT MODAL */}
-
-            {showPayModal &&
-                selectedSalary && (
-                    <div className="salary-modal-overlay">
-
-                        <div className="salary-pay-modal">
-
+            {showPayModal && selectedSalary && (
+                <div
+                    className="salary-modal-backdrop"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="pay-salary-title"
+                >
+                    <div className="salary-modal">
+                        <div className="salary-modal-header">
+                            <div className="salary-modal-title-wrap">
+                                <span className="salary-modal-icon">
+                                    <SalaryIcon name="wallet" size={18} />
+                                </span>
+                                <h3 id="pay-salary-title">Pay Salary</h3>
+                            </div>
                             <button
+                                type="button"
                                 className="salary-modal-close"
-                                onClick={
-                                    closePayModal
-                                }
+                                onClick={closePayModal}
+                                disabled={paying}
+                                aria-label="Close modal"
                             >
-                                ×
+                                <SalaryIcon name="x" size={18} />
                             </button>
-
-                            <div className="salary-modal-icon">
-                                💰
-                            </div>
-
-                            <h2>
-                                Pay Salary
-                            </h2>
-
-                            <p className="modal-description">
-                                {selectedSalary.person_name}
-                                {" — "}
-                                {monthName(
-                                    selectedSalary.salary_month
-                                )}{" "}
-                                {
-                                    selectedSalary.salary_year
-                                }
-                            </p>
-
-                            <div className="modal-salary-amount">
-                                {formatMoney(
-                                    selectedSalary.monthly_salary
-                                )}
-                            </div>
-
-                            <form
-                                onSubmit={
-                                    markAsPaid
-                                }
-                            >
-
-                                <label>
-                                    Payment Date
-                                    <input
-                                        type="date"
-                                        name="payment_date"
-                                        value={
-                                            paymentForm.payment_date
-                                        }
-                                        onChange={
-                                            handlePaymentChange
-                                        }
-                                        required
-                                    />
-                                </label>
-
-                                <label>
-                                    Payment Method
-                                    <select
-                                        name="payment_method"
-                                        value={
-                                            paymentForm.payment_method
-                                        }
-                                        onChange={
-                                            handlePaymentChange
-                                        }
-                                    >
-                                        <option value="RazorpayX">
-                                            RazorpayX
-                                        </option>
-                                        <option value="Bank Transfer">
-                                            Bank Transfer
-                                        </option>
-                                        <option value="Cash">
-                                            Cash
-                                        </option>
-                                        <option value="Other">
-                                            Other
-                                        </option>
-                                    </select>
-                                </label>
-
-                                <label>
-                                    Transaction / Reference Number
-                                    <input
-                                        type="text"
-                                        name="transaction_reference"
-                                        placeholder="Enter reference number"
-                                        value={
-                                            paymentForm.transaction_reference
-                                        }
-                                        onChange={
-                                            handlePaymentChange
-                                        }
-                                    />
-                                </label>
-
-                                <label>
-                                    Remarks
-                                    <textarea
-                                        name="remarks"
-                                        placeholder="Optional remarks"
-                                        value={
-                                            paymentForm.remarks
-                                        }
-                                        onChange={
-                                            handlePaymentChange
-                                        }
-                                        rows="3"
-                                    />
-                                </label>
-
-                                <div className="salary-modal-actions">
-
-                                    <button
-                                        type="button"
-                                        className="cancel-pay-btn"
-                                        onClick={
-                                            closePayModal
-                                        }
-                                        disabled={
-                                            paying
-                                        }
-                                    >
-                                        Cancel
-                                    </button>
-
-                                    <button
-                                        type="submit"
-                                        className="confirm-pay-btn"
-                                        disabled={
-                                            paying
-                                        }
-                                    >
-                                        {paying
-                                            ? "Processing..."
-                                            : "Mark as Paid"}
-                                    </button>
-
-                                </div>
-
-                            </form>
-
                         </div>
 
-                    </div>
-                )}
+                        <form
+                            className="salary-modal-body"
+                            onSubmit={handleConfirmPayment}
+                        >
+                            <div className="salary-modal-employee">
+                                <div className="salary-avatar">
+                                    {getInitials(selectedSalary.person_name)}
+                                </div>
+                                <div className="salary-modal-emp-info">
+                                    <strong>
+                                        {selectedSalary.person_name}
+                                    </strong>
+                                    <span>
+                                        {selectedSalary.person_code} ·{" "}
+                                        {selectedSalary.person_role ||
+                                            (selectedSalary.person_type ===
+                                            "rector"
+                                                ? "Rector"
+                                                : "Staff")}
+                                    </span>
+                                </div>
+                                <span className="salary-status pending">
+                                    Pending
+                                </span>
+                            </div>
 
+                            <div className="salary-modal-summary-grid">
+                                <div>
+                                    <small>Salary Period</small>
+                                    <strong>
+                                        {monthName(selectedSalary.salary_month)}{" "}
+                                        {selectedSalary.salary_year}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Payable Amount</small>
+                                    <strong className="salary-modal-amount">
+                                        {formatMoney(
+                                            selectedSalary.monthly_salary
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Payment Method</small>
+                                    <strong>Simulated Payment</strong>
+                                </div>
+                                <div>
+                                    <small>Transaction Reference</small>
+                                    <span>
+                                        Auto-generated on confirmation
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="salary-modal-field">
+                                <label htmlFor="pay-date">Payment Date</label>
+                                <input
+                                    id="pay-date"
+                                    type="date"
+                                    value={paymentDate}
+                                    onChange={(e) =>
+                                        setPaymentDate(e.target.value)
+                                    }
+                                    required
+                                />
+                            </div>
+
+                            <div className="salary-modal-field">
+                                <label htmlFor="pay-remarks">
+                                    Remarks (Optional)
+                                </label>
+                                <textarea
+                                    id="pay-remarks"
+                                    rows={2}
+                                    value={remarks}
+                                    onChange={(e) => setRemarks(e.target.value)}
+                                    placeholder="Optional note for this salary payment..."
+                                />
+                            </div>
+
+                            <div className="salary-modal-actions">
+                                <button
+                                    type="button"
+                                    className="salary-modal-cancel"
+                                    onClick={closePayModal}
+                                    disabled={paying}
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="salary-modal-confirm"
+                                    disabled={paying}
+                                >
+                                    {paying
+                                        ? "Processing..."
+                                        : "Confirm Payment"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {receiptPreview && (
+                <div
+                    className="salary-modal-backdrop"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="receipt-modal-title"
+                >
+                    <div className="salary-modal salary-receipt-modal">
+                        <div className="salary-modal-header">
+                            <div className="salary-modal-title-wrap">
+                                <span className="salary-modal-icon">
+                                    <SalaryIcon name="file-text" size={18} />
+                                </span>
+                                <h3 id="receipt-modal-title">Salary Receipt</h3>
+                            </div>
+                            <button
+                                type="button"
+                                className="salary-modal-close"
+                                onClick={() => setReceiptPreview(null)}
+                                aria-label="Close receipt preview"
+                            >
+                                <SalaryIcon name="x" size={18} />
+                            </button>
+                        </div>
+
+                        <div className="salary-receipt-body">
+                            <div className="salary-receipt-brand">
+                                <div>
+                                    <strong>Hostel Management System</strong>
+                                    <span>Official Salary Payment Receipt</span>
+                                </div>
+                                <span className="salary-status paid">Paid</span>
+                            </div>
+
+                            <div className="salary-receipt-grid">
+                                <div>
+                                    <small>Receipt Number</small>
+                                    <strong>
+                                        {receiptPreview.receipt_number}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Salary Period</small>
+                                    <strong>
+                                        {receiptPreview.salary_period}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Employee Name</small>
+                                    <strong>
+                                        {receiptPreview.person_name}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Employee ID</small>
+                                    <strong>
+                                        {receiptPreview.person_code}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Designation / Role</small>
+                                    <strong>
+                                        {receiptPreview.person_role}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Monthly Salary</small>
+                                    <strong>
+                                        {formatMoney(
+                                            receiptPreview.monthly_salary
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Paid Amount</small>
+                                    <strong className="salary-modal-amount">
+                                        {formatMoney(
+                                            receiptPreview.paid_amount
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Payment Date</small>
+                                    <strong>
+                                        {receiptPreview.payment_date_display}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Payment Method</small>
+                                    <strong>
+                                        {receiptPreview.payment_method}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Payment Reference</small>
+                                    <strong>
+                                        {receiptPreview.transaction_reference}
+                                    </strong>
+                                </div>
+                            </div>
+
+                            <div className="salary-modal-actions">
+                                <button
+                                    type="button"
+                                    className="salary-modal-cancel"
+                                    onClick={() => setReceiptPreview(null)}
+                                >
+                                    Close
+                                </button>
+                                <button
+                                    type="button"
+                                    className="salary-modal-confirm"
+                                    onClick={() =>
+                                        handleDownloadReceiptPdf(
+                                            receiptPreview.id,
+                                            receiptPreview.receipt_number
+                                        )
+                                    }
+                                    disabled={
+                                        downloadingId === receiptPreview.id
+                                    }
+                                >
+                                    {downloadingId === receiptPreview.id
+                                        ? "Downloading..."
+                                        : "Download PDF"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
