@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import PasswordInput from "../../components/common/PasswordInput";
+import {
+    FieldError,
+    focusFirstInvalidField,
+    useToast
+} from "../../components/common/ToastContext";
 import "./EditRector.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -120,12 +125,13 @@ function EditRectorIcon({ name, size = 18 }) {
 
 export default function EditRector() {
     const navigate = useNavigate();
+    const toast = useToast();
+    const formRef = useRef(null);
     const { id } = useParams();
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
     const [photo, setPhoto] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
     const [photoBroken, setPhotoBroken] = useState(false);
@@ -151,7 +157,6 @@ export default function EditRector() {
         const loadRector = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await fetch(
                     `${API_URL}/api/admin/rectors/${id}`,
@@ -194,7 +199,7 @@ export default function EditRector() {
             } catch (err) {
                 console.error("Load Rector Error:", err);
                 if (!cancelled) {
-                    setError(err.message || "Unable to load rector.");
+                    toast.error(err.message || "Unable to load rector.");
                 }
             } finally {
                 if (!cancelled) {
@@ -208,7 +213,7 @@ export default function EditRector() {
         return () => {
             cancelled = true;
         };
-    }, [id, navigate]);
+    }, [id, navigate, toast]);
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -222,6 +227,7 @@ export default function EditRector() {
             ...previous,
             [name]: value
         }));
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handlePhotoChange = (event) => {
@@ -237,21 +243,24 @@ export default function EditRector() {
         event.preventDefault();
         if (saving || loading) return;
 
-        setError("");
-        setSuccess("");
+        const nextErrors = {};
+        if (!form.rector_id.trim()) nextErrors.rector_id = "Rector ID is required.";
+        if (!form.name.trim()) nextErrors.name = "Full name is required.";
+        if (!form.email.trim()) nextErrors.email = "Email address is required.";
+        if (form.salary === "" || Number(form.salary) < 0) {
+            nextErrors.salary = "Valid monthly salary is required.";
+        }
 
-        if (
-            !form.rector_id.trim() ||
-            !form.name.trim() ||
-            !form.email.trim() ||
-            form.salary === ""
-        ) {
-            setError("Please fill all required fields.");
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(nextErrors, formRef.current);
+            toast.error("Please fix the highlighted fields.");
             return;
         }
 
         try {
             setSaving(true);
+            setFieldErrors({});
 
             const body = new FormData();
             body.append("rector_id", form.rector_id.trim());
@@ -280,10 +289,14 @@ export default function EditRector() {
             const data = await response.json();
 
             if (!response.ok || !data.success) {
+                if (data.errors && typeof data.errors === "object") {
+                    setFieldErrors(data.errors);
+                    focusFirstInvalidField(data.errors, formRef.current);
+                }
                 throw new Error(data.message || "Failed to update rector.");
             }
 
-            setSuccess("Rector updated successfully.");
+            toast.success("Rector updated successfully.");
 
             if (data.rector) {
                 setForm((previous) => ({
@@ -313,7 +326,7 @@ export default function EditRector() {
             }
         } catch (err) {
             console.error("Update Rector Error:", err);
-            setError(err.message || "Unable to update rector.");
+            toast.error(err.message || "Unable to update rector.");
         } finally {
             setSaving(false);
         }
@@ -371,24 +384,7 @@ export default function EditRector() {
                         </div>
                     )}
 
-                    {error && (
-                        <div className="edit-rector-message error" role="alert">
-                            <EditRectorIcon name="alert" size={18} />
-                            <span>{error}</span>
-                        </div>
-                    )}
-
-                    {success && (
-                        <div
-                            className="edit-rector-message success"
-                            role="status"
-                        >
-                            <EditRectorIcon name="check-circle" size={18} />
-                            <span>{success}</span>
-                        </div>
-                    )}
-
-                    <form className="edit-rector-form" onSubmit={handleSubmit}>
+                    <form ref={formRef} noValidate className="edit-rector-form" onSubmit={handleSubmit}>
                         <div className="edit-rector-section">
                             <div className="edit-rector-section-head">
                                 <span className="edit-rector-section-icon">
@@ -459,12 +455,14 @@ export default function EditRector() {
                                         id="rector_id"
                                         name="rector_id"
                                         type="text"
+                                        className={fieldErrors.rector_id ? "hm-field-invalid" : ""}
                                         value={form.rector_id}
                                         onChange={handleChange}
                                         disabled={loading}
                                         placeholder="Enter rector ID"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.rector_id} />
                                 </div>
 
                                 <div className="edit-rector-field">
@@ -475,12 +473,14 @@ export default function EditRector() {
                                         id="name"
                                         name="name"
                                         type="text"
+                                        className={fieldErrors.name ? "hm-field-invalid" : ""}
                                         value={form.name}
                                         onChange={handleChange}
                                         disabled={loading}
                                         placeholder="Enter full name"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.name} />
                                 </div>
 
                                 <div className="edit-rector-field">
@@ -491,12 +491,14 @@ export default function EditRector() {
                                         id="email"
                                         name="email"
                                         type="email"
+                                        className={fieldErrors.email ? "hm-field-invalid" : ""}
                                         value={form.email}
                                         onChange={handleChange}
                                         disabled={loading}
                                         placeholder="Enter email address"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.email} />
                                 </div>
 
                                 <div className="edit-rector-field">
@@ -585,6 +587,7 @@ export default function EditRector() {
                                             type="number"
                                             min="0"
                                             step="0.01"
+                                            className={fieldErrors.salary ? "hm-field-invalid" : ""}
                                             value={form.salary}
                                             onChange={handleChange}
                                             disabled={loading}
@@ -592,6 +595,7 @@ export default function EditRector() {
                                             required
                                         />
                                     </div>
+                                    <FieldError message={fieldErrors.salary} />
                                 </div>
                             </div>
                         </div>

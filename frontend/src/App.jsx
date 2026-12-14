@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { ToastProvider } from "./pages/components/common/ToastContext";
 
 // =====================================================
 // ADMIN
@@ -152,7 +153,8 @@ import ComplaintRating from "./pages/complaints/ComplaintRating";
 
 function App() {
   return (
-    <BrowserRouter>
+    <ToastProvider>
+      <BrowserRouter>
       <Routes>
         {/* =========================================
                     DEFAULT INDEX / HOME PAGE
@@ -429,7 +431,8 @@ function App() {
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </BrowserRouter>
+      </BrowserRouter>
+    </ToastProvider>
   );
 }
 

@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PasswordInput from "../components/common/PasswordInput";
+import { FieldError, useToast } from "../components/common/ToastContext";
 import "./AdminLogin.css";
 
 function AdminLogin() {
 
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
 
     const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
 
     // =====================================================
@@ -23,28 +24,19 @@ function AdminLogin() {
 
         e.preventDefault();
 
-        setMessage("");
-        setError("");
-
-
-        // =================================================
-        // VALIDATION
-        // =================================================
-
         if (loading) return;
-        if (!email || !password) {
-
-            setError(
-                "Please enter email and password."
-            );
-
+        const nextErrors = {};
+        if (!email.trim()) nextErrors.email = "Email address is required.";
+        if (!password) nextErrors.password = "Password is required.";
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            toast.error("Please enter email and password.");
             return;
         }
 
-
         try {
-
             setLoading(true);
+            setFieldErrors({});
 
 
             // =================================================
@@ -79,12 +71,7 @@ function AdminLogin() {
             // =================================================
 
             if (!response.ok || !data.success) {
-
-                setError(
-                    data.message ||
-                    "Invalid email or password."
-                );
-
+                toast.error(data.message || "Invalid email or password.");
                 return;
             }
 
@@ -109,18 +96,7 @@ function AdminLogin() {
             );
 
 
-            // =================================================
-            // SUCCESS MESSAGE
-            // =================================================
-
-            setMessage(
-                "Admin login successful! Redirecting..."
-            );
-
-
-            // =================================================
-            // REDIRECT TO ADMIN DASHBOARD
-            // =================================================
+            toast.success("Admin login successful.");
 
             navigate("/admin/dashboard", { replace: true });
 
@@ -132,10 +108,7 @@ function AdminLogin() {
                 error
             );
 
-
-            setError(
-                "Cannot connect to backend server."
-            );
+            toast.error("Cannot connect to backend server.");
 
         } finally {
 
@@ -194,14 +167,18 @@ function AdminLogin() {
 
                         <input
                             id="admin-email"
+                            name="email"
                             type="email"
+                            className={fieldErrors.email ? "hm-field-invalid" : ""}
                             placeholder="Enter admin email"
                             value={email}
-                            onChange={(e) =>
-                                setEmail(e.target.value)
-                            }
+                            onChange={(e) => {
+                                setEmail(e.target.value);
+                                setFieldErrors((prev) => ({ ...prev, email: "" }));
+                            }}
                             autoComplete="email"
                         />
+                        <FieldError message={fieldErrors.email} />
 
                     </div>
 
@@ -216,13 +193,17 @@ function AdminLogin() {
 
                         <PasswordInput
                             id="admin-password"
+                            name="password"
+                            className={fieldErrors.password ? "hm-field-invalid" : ""}
                             placeholder="Enter your password"
                             value={password}
-                            onChange={(e) =>
-                                setPassword(e.target.value)
-                            }
+                            onChange={(e) => {
+                                setPassword(e.target.value);
+                                setFieldErrors((prev) => ({ ...prev, password: "" }));
+                            }}
                             autoComplete="current-password"
                         />
+                        <FieldError message={fieldErrors.password} />
 
                     </div>
 
@@ -241,28 +222,6 @@ function AdminLogin() {
                         }
 
                     </button>
-
-
-                    {/* SUCCESS MESSAGE */}
-
-                    {message && (
-
-                        <div className="admin-login-message success-message">
-                            {message}
-                        </div>
-
-                    )}
-
-
-                    {/* ERROR MESSAGE */}
-
-                    {error && (
-
-                        <div className="admin-login-message error-message">
-                            {error}
-                        </div>
-
-                    )}
 
 
                     {/* BACK TO HOME */}

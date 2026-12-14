@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PasswordInput from "../components/common/PasswordInput";
+import { FieldError, useToast } from "../components/common/ToastContext";
 import "./RectorLogin.css";
 
 function RectorLogin() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [formData, setFormData] = useState({
         email: "",
@@ -12,29 +14,33 @@ function RectorLogin() {
     });
 
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
     const handleChange = (e) => {
-        setFormData({
-            ...formData,
-            [e.target.name]: e.target.value
-        });
-
-        setError("");
+        const { name, value } = e.target;
+        setFormData((prev) => ({
+            ...prev,
+            [name]: value
+        }));
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (loading) return;
-        if (!formData.email || !formData.password) {
-            setError("Please enter email and password.");
+        const nextErrors = {};
+        if (!formData.email.trim()) nextErrors.email = "Email address is required.";
+        if (!formData.password) nextErrors.password = "Password is required.";
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            toast.error("Please enter email and password.");
             return;
         }
 
         try {
             setLoading(true);
-            setError("");
+            setFieldErrors({});
 
             const response = await fetch(
                 `${import.meta.env.VITE_API_URL}/api/rector/login`,
@@ -66,6 +72,7 @@ function RectorLogin() {
                 JSON.stringify(data.rector)
             );
 
+            toast.success("Rector login successful.");
             navigate("/rector/dashboard", {
                 replace: true
             });
@@ -74,8 +81,7 @@ function RectorLogin() {
                 "Rector Login Error:",
                 err
             );
-
-            setError(
+            toast.error(
                 err.message ||
                 "Unable to connect to backend server."
             );
@@ -107,13 +113,7 @@ function RectorLogin() {
 
                 <div className="rector-login-body">
 
-                    {error && (
-                        <div className="rector-login-error">
-                            ⚠️ {error}
-                        </div>
-                    )}
-
-                    <form onSubmit={handleSubmit}>
+                    <form noValidate onSubmit={handleSubmit}>
 
                         <div className="rector-login-field">
 
@@ -125,11 +125,13 @@ function RectorLogin() {
                                 id="email"
                                 type="email"
                                 name="email"
+                                className={fieldErrors.email ? "hm-field-invalid" : ""}
                                 value={formData.email}
                                 onChange={handleChange}
                                 placeholder="Enter rector email"
                                 autoComplete="email"
                             />
+                            <FieldError message={fieldErrors.email} />
 
                         </div>
 
@@ -143,12 +145,14 @@ function RectorLogin() {
                                 <PasswordInput
                                     id="password"
                                     name="password"
+                                    className={fieldErrors.password ? "hm-field-invalid" : ""}
                                     value={formData.password}
                                     onChange={handleChange}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
                                 />
                             </div>
+                            <FieldError message={fieldErrors.password} />
 
                         </div>
 

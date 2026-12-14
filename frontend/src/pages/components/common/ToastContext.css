@@ -1,0 +1,182 @@
+.hm-toast-viewport {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(390px, calc(100vw - 32px));
+    pointer-events: none;
+    font-family: "Inter", "Segoe UI", sans-serif;
+}
+
+.hm-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
+    animation: hmToastSlideIn 0.22s ease-out forwards;
+    outline: none;
+}
+
+.hm-toast.is-exiting {
+    animation: hmToastFadeOut 0.22s ease-in forwards;
+}
+
+.hm-toast--success {
+    background: #ECFDF5;
+    border-color: #A7F3D0;
+    color: #065F46;
+}
+
+.hm-toast--error {
+    background: #FEF2F2;
+    border-color: #FECACA;
+    color: #991B1B;
+}
+
+.hm-toast--warning {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+    color: #92400E;
+}
+
+.hm-toast--info {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1E40AF;
+}
+
+.hm-toast-icon {
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: inline-flex;
+}
+
+.hm-toast--success .hm-toast-icon {
+    color: #16A34A;
+}
+
+.hm-toast--error .hm-toast-icon {
+    color: #DC2626;
+}
+
+.hm-toast--warning .hm-toast-icon {
+    color: #D97706;
+}
+
+.hm-toast--info .hm-toast-icon {
+    color: #2563EB;
+}
+
+.hm-toast-message {
+    flex: 1;
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    word-break: break-word;
+}
+
+.hm-toast-close {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    opacity: 0.65;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.hm-toast-close:hover {
+    opacity: 1;
+    background: rgba(15, 23, 42, 0.06);
+}
+
+/* =========================================================
+   GLOBAL INLINE FIELD VALIDATION
+   ========================================================= */
+
+.hm-field-invalid {
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1) !important;
+}
+
+.hm-field-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.hm-field-input-wrap.has-error input,
+.hm-field-input-wrap.has-error select,
+.hm-field-input-wrap.has-error textarea {
+    padding-right: 36px !important;
+    border-color: #DC2626 !important;
+    background-color: #FEF2F2 !important;
+}
+
+.hm-field-error-icon {
+    position: absolute;
+    right: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #DC2626;
+    display: inline-flex;
+    pointer-events: none;
+}
+
+.hm-field-error-msg {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #DC2626;
+    line-height: 1.35;
+}
+
+@keyframes hmToastSlideIn {
+    from {
+        opacity: 0;
+        transform: translateX(18px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes hmToastFadeOut {
+    from {
+        opacity: 1;
+        transform: translateX(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(18px);
+    }
+}
+
+@media (max-width: 600px) {
+    .hm-toast-viewport {
+        top: 12px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+    }
+}

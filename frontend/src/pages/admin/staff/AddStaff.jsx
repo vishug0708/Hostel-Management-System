@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import PasswordInput from "../../components/common/PasswordInput";
+import {
+    FieldError,
+    focusFirstInvalidField,
+    useToast
+} from "../../components/common/ToastContext";
 import { isCricketBoxStaffRole } from "../../components/cricketPortalUtils";
 import "./AddStaff.css";
 
@@ -97,6 +102,8 @@ function AddStaffIcon({ name, size = 18 }) {
 
 function AddStaff() {
     const navigate = useNavigate();
+    const toast = useToast();
+    const formRef = useRef(null);
 
     const [form, setForm] = useState({
         staff_id: "",
@@ -114,8 +121,7 @@ function AddStaff() {
     const [selectedGroundIds, setSelectedGroundIds] = useState([]);
     const [useCustomRole, setUseCustomRole] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
     useEffect(() => {
         const token = localStorage.getItem("adminToken");
@@ -167,6 +173,7 @@ function AddStaff() {
             ...previous,
             [name]: value
         }));
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handlePhotoChange = (event) => {
@@ -183,29 +190,36 @@ function AddStaff() {
         event.preventDefault();
         if (saving) return;
 
-        setError("");
-        setSuccess("");
-
         const token = localStorage.getItem("adminToken");
         if (!token) {
             navigate("/admin/login", { replace: true });
             return;
         }
 
-        if (
-            !form.staff_id.trim() ||
-            !form.name.trim() ||
-            !form.email.trim() ||
-            !form.password ||
-            !form.role.trim() ||
-            !form.salary
-        ) {
-            setError("Please fill all required fields.");
+        const nextErrors = {};
+        if (!form.staff_id.trim()) nextErrors.staff_id = "Staff ID is required.";
+        if (!form.name.trim()) nextErrors.name = "Full name is required.";
+        if (!form.email.trim()) nextErrors.email = "Email address is required.";
+        if (!form.password) nextErrors.password = "Password is required.";
+        if (!form.role.trim()) nextErrors.role = "Staff role is required.";
+        if (form.salary === "" || Number(form.salary) < 0) {
+            nextErrors.salary = "Valid monthly salary is required.";
+        }
+        if (isCricketBoxStaffRole(form.role) && selectedGroundIds.length === 0) {
+            nextErrors.assigned_ground_ids =
+                "Assign at least one Cricket Ground.";
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(nextErrors, formRef.current);
+            toast.error("Please fix the highlighted fields.");
             return;
         }
 
         try {
             setSaving(true);
+            setFieldErrors({});
 
             const body = new FormData();
             body.append("staff_id", form.staff_id.trim());
@@ -222,12 +236,6 @@ function AddStaff() {
             }
 
             if (isCricketBoxStaffRole(form.role)) {
-                if (selectedGroundIds.length === 0) {
-                    setError(
-                        "Please assign at least one Cricket Ground for Cricket Box Staff."
-                    );
-                    return;
-                }
                 body.append(
                     "assigned_ground_ids",
                     JSON.stringify(selectedGroundIds)
@@ -245,10 +253,14 @@ function AddStaff() {
             const data = await response.json();
 
             if (!response.ok || !data.success) {
+                if (data.errors && typeof data.errors === "object") {
+                    setFieldErrors(data.errors);
+                    focusFirstInvalidField(data.errors, formRef.current);
+                }
                 throw new Error(data.message || "Failed to add staff.");
             }
 
-            setSuccess("Staff added successfully.");
+            toast.success("Staff added successfully.");
             setForm({
                 staff_id: "",
                 name: "",
@@ -263,6 +275,7 @@ function AddStaff() {
             setPhotoPreview("");
             setSelectedGroundIds([]);
             setUseCustomRole(false);
+            setFieldErrors({});
 
             const fileInput = document.getElementById("staff-photo");
             if (fileInput) {
@@ -270,7 +283,7 @@ function AddStaff() {
             }
         } catch (err) {
             console.error("Add Staff Error:", err);
-            setError(err.message || "Unable to add staff.");
+            toast.error(err.message || "Unable to add staff.");
         } finally {
             setSaving(false);
         }
@@ -314,24 +327,7 @@ function AddStaff() {
                         </div>
                     </div>
 
-                    {error && (
-                        <div className="add-staff-message error" role="alert">
-                            <AddStaffIcon name="alert" size={18} />
-                            <span>{error}</span>
-                        </div>
-                    )}
-
-                    {success && (
-                        <div
-                            className="add-staff-message success"
-                            role="status"
-                        >
-                            <AddStaffIcon name="check-circle" size={18} />
-                            <span>{success}</span>
-                        </div>
-                    )}
-
-                    <form className="add-staff-form" onSubmit={handleSubmit}>
+                    <form ref={formRef} noValidate className="add-staff-form" onSubmit={handleSubmit}>
                         <div className="add-staff-section">
                             <div className="add-staff-section-head">
                                 <span className="add-staff-section-icon">
@@ -393,11 +389,13 @@ function AddStaff() {
                                         id="staff_id"
                                         name="staff_id"
                                         type="text"
+                                        className={fieldErrors.staff_id ? "hm-field-invalid" : ""}
                                         value={form.staff_id}
                                         onChange={handleChange}
                                         placeholder="Enter staff ID"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.staff_id} />
                                 </div>
 
                                 <div className="add-staff-field">
@@ -408,11 +406,13 @@ function AddStaff() {
                                         id="name"
                                         name="name"
                                         type="text"
+                                        className={fieldErrors.name ? "hm-field-invalid" : ""}
                                         value={form.name}
                                         onChange={handleChange}
                                         placeholder="Enter full name"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.name} />
                                 </div>
 
                                 <div className="add-staff-field">
@@ -423,11 +423,13 @@ function AddStaff() {
                                         id="email"
                                         name="email"
                                         type="email"
+                                        className={fieldErrors.email ? "hm-field-invalid" : ""}
                                         value={form.email}
                                         onChange={handleChange}
                                         placeholder="Enter email address"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.email} />
                                 </div>
 
                                 <div className="add-staff-field">
@@ -465,9 +467,10 @@ function AddStaff() {
                                         value={form.password}
                                         onChange={handleChange}
                                         placeholder="Enter password"
-                                        className="add-staff-password-input"
+                                        className={`add-staff-password-input${fieldErrors.password ? " hm-field-invalid" : ""}`}
                                         required
                                     />
+                                    <FieldError message={fieldErrors.password} />
                                 </div>
 
                                 <div className="add-staff-field">
@@ -477,6 +480,7 @@ function AddStaff() {
                                     <select
                                         id="role"
                                         name="role"
+                                        className={fieldErrors.role ? "hm-field-invalid" : ""}
                                         value={
                                             useCustomRole
                                                 ? "__custom__"
@@ -521,17 +525,21 @@ function AddStaff() {
                                             Other (Custom Role)
                                         </option>
                                     </select>
+                                    {!useCustomRole && <FieldError message={fieldErrors.role} />}
 
                                     {useCustomRole && (
-                                        <input
-                                            name="role"
-                                            type="text"
-                                            className="add-staff-custom-role"
-                                            value={form.role}
-                                            onChange={handleChange}
-                                            placeholder="Enter custom role"
-                                            required
-                                        />
+                                        <>
+                                            <input
+                                                name="role"
+                                                type="text"
+                                                className={`add-staff-custom-role${fieldErrors.role ? " hm-field-invalid" : ""}`}
+                                                value={form.role}
+                                                onChange={handleChange}
+                                                placeholder="Enter custom role"
+                                                required
+                                            />
+                                            <FieldError message={fieldErrors.role} />
+                                        </>
                                     )}
                                 </div>
 
@@ -642,12 +650,14 @@ function AddStaff() {
                                             type="number"
                                             min="0"
                                             step="0.01"
+                                            className={fieldErrors.salary ? "hm-field-invalid" : ""}
                                             value={form.salary}
                                             onChange={handleChange}
                                             placeholder="Enter monthly salary"
                                             required
                                         />
                                     </div>
+                                    <FieldError message={fieldErrors.salary} />
                                 </div>
                             </div>
                         </div>

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./FeeInvoices.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function FeeInvoices() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [invoices, setInvoices] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -114,15 +116,14 @@ function FeeInvoices() {
 
             const data = await res.json();
             if (!res.ok || !data.success) {
-                alert(data.message || "Failed to revise invoice.");
+                toast.error(data.message || "Failed to revise invoice.");
                 return;
             }
 
-            setSuccessMessage("✓ Invoice revised successfully.");
+            toast.success("Invoice revised successfully.");
             setIsRevising(false);
             handleOpenDetails(selectedInvoice.id);
             fetchInvoices();
-            setTimeout(() => setSuccessMessage(""), 4000);
         } catch (err) {
             console.error(err);
         }
@@ -145,15 +146,14 @@ function FeeInvoices() {
 
             const data = await res.json();
             if (!res.ok || !data.success) {
-                alert(data.message || "Failed to cancel invoice.");
+                toast.error(data.message || "Failed to cancel invoice.");
                 return;
             }
 
-            setSuccessMessage("✓ Invoice cancelled successfully.");
+            toast.success("Invoice cancelled successfully.");
             setCancelModalOpen(false);
             setSelectedInvoice(null);
             fetchInvoices();
-            setTimeout(() => setSuccessMessage(""), 4000);
         } catch (err) {
             console.error(err);
         }

@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./FeeReports.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function FeeReports() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [report, setReport] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -78,7 +80,7 @@ function FeeReports() {
 
     const downloadReportCSV = () => {
         if (!report || !report.paymentsList || report.paymentsList.length === 0) {
-            alert("No payment transactions to export.");
+            toast.warning("No payment transactions to export.");
             return;
         }
 

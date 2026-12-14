@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../components/admin/AdminSidebar";
 import PasswordInput from "../components/common/PasswordInput";
+import { FieldError, useToast } from "../components/common/ToastContext";
 import "./AdminChangePassword.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -28,18 +29,17 @@ function LockKeyholeIcon() {
 
 function AdminChangePassword() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setMessage("");
-        setError("");
+        if (loading) return;
 
         const token = localStorage.getItem("adminToken");
         if (!token) {
@@ -47,28 +47,34 @@ function AdminChangePassword() {
             return;
         }
 
-        if (!currentPassword || !newPassword || !confirmPassword) {
-            setError("Please fill all password fields.");
-            return;
+        const nextErrors = {};
+        if (!currentPassword) {
+            nextErrors.currentPassword = "Current password is required.";
+        }
+        if (!newPassword) {
+            nextErrors.newPassword = "New password is required.";
+        } else if (newPassword.length < 6) {
+            nextErrors.newPassword = "New password must be at least 6 characters.";
+        } else if (currentPassword && currentPassword === newPassword) {
+            nextErrors.newPassword =
+                "New password must be different from current password.";
+        }
+        if (!confirmPassword) {
+            nextErrors.confirmPassword = "Confirm password is required.";
+        } else if (newPassword !== confirmPassword) {
+            nextErrors.confirmPassword =
+                "New password and confirm password do not match.";
         }
 
-        if (newPassword.length < 6) {
-            setError("New password must be at least 6 characters.");
-            return;
-        }
-
-        if (newPassword !== confirmPassword) {
-            setError("New password and confirm password do not match.");
-            return;
-        }
-
-        if (currentPassword === newPassword) {
-            setError("New password must be different from current password.");
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            toast.error("Please fix the highlighted fields.");
             return;
         }
 
         try {
             setLoading(true);
+            setFieldErrors({});
             const response = await fetch(`${API_URL}/api/admin/change-password`, {
                 method: "PUT",
                 headers: {
@@ -85,21 +91,18 @@ function AdminChangePassword() {
             const data = await response.json();
 
             if (!response.ok || !data.success) {
-                setError(data.message || "Password change failed.");
+                toast.error(data.message || "Password change failed.");
                 return;
             }
 
-            setMessage("Password changed successfully.");
+            toast.success("Password changed successfully.");
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-
-            setTimeout(() => {
-                navigate("/admin/dashboard");
-            }, 1200);
+            navigate("/admin/dashboard");
         } catch (err) {
             console.error("Change Password Error:", err);
-            setError("Cannot connect to backend server.");
+            toast.error("Cannot connect to backend server.");
         } finally {
             setLoading(false);
         }
@@ -137,30 +140,38 @@ function AdminChangePassword() {
                         </div>
                     </div>
 
-                    <form className="change-password-form" onSubmit={handleSubmit}>
+                    <form className="change-password-form" noValidate onSubmit={handleSubmit}>
                         <div className="password-form-stack">
                             <div className="password-form-group">
                                 <label htmlFor="acp-current">Current Password</label>
                                 <PasswordInput
                                     id="acp-current"
-                                    className="password-field-input"
+                                    className={`password-field-input${fieldErrors.currentPassword ? " hm-field-invalid" : ""}`}
                                     value={currentPassword}
-                                    onChange={(e) => setCurrentPassword(e.target.value)}
+                                    onChange={(e) => {
+                                        setCurrentPassword(e.target.value);
+                                        setFieldErrors((prev) => ({ ...prev, currentPassword: "" }));
+                                    }}
                                     placeholder="Enter current password"
                                     autoComplete="current-password"
                                 />
+                                <FieldError message={fieldErrors.currentPassword} />
                             </div>
 
                             <div className="password-form-group">
                                 <label htmlFor="acp-new">New Password</label>
                                 <PasswordInput
                                     id="acp-new"
-                                    className="password-field-input"
+                                    className={`password-field-input${fieldErrors.newPassword ? " hm-field-invalid" : ""}`}
                                     value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    onChange={(e) => {
+                                        setNewPassword(e.target.value);
+                                        setFieldErrors((prev) => ({ ...prev, newPassword: "" }));
+                                    }}
                                     placeholder="Enter new password"
                                     autoComplete="new-password"
                                 />
+                                <FieldError message={fieldErrors.newPassword} />
                                 <small>Minimum 6 characters</small>
                             </div>
 
@@ -168,26 +179,18 @@ function AdminChangePassword() {
                                 <label htmlFor="acp-confirm">Confirm New Password</label>
                                 <PasswordInput
                                     id="acp-confirm"
-                                    className="password-field-input"
+                                    className={`password-field-input${fieldErrors.confirmPassword ? " hm-field-invalid" : ""}`}
                                     value={confirmPassword}
-                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    onChange={(e) => {
+                                        setConfirmPassword(e.target.value);
+                                        setFieldErrors((prev) => ({ ...prev, confirmPassword: "" }));
+                                    }}
                                     placeholder="Confirm new password"
                                     autoComplete="new-password"
                                 />
+                                <FieldError message={fieldErrors.confirmPassword} />
                             </div>
                         </div>
-
-                        {message && (
-                            <div className="password-success" role="status">
-                                {message}
-                            </div>
-                        )}
-
-                        {error && (
-                            <div className="password-error" role="alert">
-                                {error}
-                            </div>
-                        )}
 
                         <div className="password-actions">
                             <button

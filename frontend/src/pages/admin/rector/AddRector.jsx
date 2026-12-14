@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import PasswordInput from "../../components/common/PasswordInput";
+import {
+    FieldError,
+    focusFirstInvalidField,
+    useToast
+} from "../../components/common/ToastContext";
 import "./AddRector.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -89,9 +94,11 @@ function AddRectorIcon({ name, size = 18 }) {
 
 export default function AddRector() {
     const navigate = useNavigate();
+    const toast = useToast();
+    const formRef = useRef(null);
     const [file, setFile] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
-    const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
     const [saving, setSaving] = useState(false);
 
     const [form, setForm] = useState({
@@ -121,6 +128,7 @@ export default function AddRector() {
     const handleChange = (e) => {
         const { name, value } = e.target;
         setForm((prev) => ({ ...prev, [name]: value }));
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handlePhotoChange = (e) => {
@@ -133,27 +141,30 @@ export default function AddRector() {
         e.preventDefault();
         if (saving) return;
 
-        setError("");
-
-        if (
-            !form.rector_id.trim() ||
-            !form.name.trim() ||
-            !form.email.trim() ||
-            !form.password.trim() ||
-            !form.confirmPassword.trim() ||
-            form.salary === ""
-        ) {
-            setError("Please fill all required fields.");
-            return;
+        const nextErrors = {};
+        if (!form.rector_id.trim()) nextErrors.rector_id = "Rector ID is required.";
+        if (!form.name.trim()) nextErrors.name = "Full name is required.";
+        if (!form.email.trim()) nextErrors.email = "Email address is required.";
+        if (!form.password.trim()) nextErrors.password = "Password is required.";
+        if (!form.confirmPassword.trim()) {
+            nextErrors.confirmPassword = "Confirm Password is required.";
+        } else if (form.password !== form.confirmPassword) {
+            nextErrors.confirmPassword = "Passwords do not match.";
+        }
+        if (form.salary === "" || Number(form.salary) < 0) {
+            nextErrors.salary = "Valid monthly salary is required.";
         }
 
-        if (form.password !== form.confirmPassword) {
-            setError("Password and Confirm Password do not match.");
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(nextErrors, formRef.current);
+            toast.error("Please fix the highlighted fields.");
             return;
         }
 
         try {
             setSaving(true);
+            setFieldErrors({});
 
             const body = new FormData();
             body.append("rector_id", form.rector_id.trim());
@@ -179,13 +190,18 @@ export default function AddRector() {
             const data = await response.json();
 
             if (!response.ok || !data.success) {
+                if (data.errors && typeof data.errors === "object") {
+                    setFieldErrors(data.errors);
+                    focusFirstInvalidField(data.errors, formRef.current);
+                }
                 throw new Error(data.message || "Failed to add rector.");
             }
 
+            toast.success("Rector added successfully.");
             navigate("/admin/rectors");
         } catch (err) {
             console.error("Add Rector Error:", err);
-            setError(err.message || "Unable to add rector.");
+            toast.error(err.message || "Unable to add rector.");
         } finally {
             setSaving(false);
         }
@@ -231,14 +247,7 @@ export default function AddRector() {
                         </div>
                     </div>
 
-                    {error && (
-                        <div className="add-rector-message error" role="alert">
-                            <AddRectorIcon name="alert" size={18} />
-                            <span>{error}</span>
-                        </div>
-                    )}
-
-                    <form className="add-rector-form" onSubmit={handleSubmit}>
+                    <form ref={formRef} noValidate className="add-rector-form" onSubmit={handleSubmit}>
                         <div className="add-rector-section">
                             <div className="add-rector-section-head">
                                 <span className="add-rector-section-icon">
@@ -307,11 +316,13 @@ export default function AddRector() {
                                         id="rector_id"
                                         name="rector_id"
                                         type="text"
+                                        className={fieldErrors.rector_id ? "hm-field-invalid" : ""}
                                         value={form.rector_id}
                                         onChange={handleChange}
                                         placeholder="Enter rector ID"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.rector_id} />
                                 </div>
 
                                 <div className="add-rector-field">
@@ -322,11 +333,13 @@ export default function AddRector() {
                                         id="name"
                                         name="name"
                                         type="text"
+                                        className={fieldErrors.name ? "hm-field-invalid" : ""}
                                         value={form.name}
                                         onChange={handleChange}
                                         placeholder="Enter full name"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.name} />
                                 </div>
 
                                 <div className="add-rector-field">
@@ -337,11 +350,13 @@ export default function AddRector() {
                                         id="email"
                                         name="email"
                                         type="email"
+                                        className={fieldErrors.email ? "hm-field-invalid" : ""}
                                         value={form.email}
                                         onChange={handleChange}
                                         placeholder="Enter email address"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.email} />
                                 </div>
 
                                 <div className="add-rector-field">
@@ -377,9 +392,10 @@ export default function AddRector() {
                                         value={form.password}
                                         onChange={handleChange}
                                         placeholder="Enter password"
-                                        className="add-rector-password-input"
+                                        className={`add-rector-password-input${fieldErrors.password ? " hm-field-invalid" : ""}`}
                                         required
                                     />
+                                    <FieldError message={fieldErrors.password} />
                                 </div>
 
                                 <div className="add-rector-field">
@@ -392,9 +408,10 @@ export default function AddRector() {
                                         value={form.confirmPassword}
                                         onChange={handleChange}
                                         placeholder="Confirm password"
-                                        className="add-rector-password-input"
+                                        className={`add-rector-password-input${fieldErrors.confirmPassword ? " hm-field-invalid" : ""}`}
                                         required
                                     />
+                                    <FieldError message={fieldErrors.confirmPassword} />
                                 </div>
 
                                 <div className="add-rector-field">
@@ -432,12 +449,14 @@ export default function AddRector() {
                                             type="number"
                                             min="0"
                                             step="0.01"
+                                            className={fieldErrors.salary ? "hm-field-invalid" : ""}
                                             value={form.salary}
                                             onChange={handleChange}
                                             placeholder="Enter monthly salary"
                                             required
                                         />
                                     </div>
+                                    <FieldError message={fieldErrors.salary} />
                                 </div>
                             </div>
                         </div>

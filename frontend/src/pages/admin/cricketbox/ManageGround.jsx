@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./ManageGround.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -46,6 +47,7 @@ function GroundIcon({ name, size = 16 }) {
 
 function ManageGround() {
     const navigate = useNavigate();
+    const toast = useToast();
     const [grounds, setGrounds] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -113,10 +115,10 @@ function ManageGround() {
                 throw new Error(data.message || "Unable to delete ground.");
             }
             setGrounds((prev) => prev.filter((g) => g.id !== id));
-            alert("Cricket ground deleted successfully.");
+            toast.success("Cricket ground deleted successfully.");
         } catch (err) {
             console.error("Delete Ground Error:", err);
-            alert(err.message || "Unable to delete ground.");
+            toast.error(err.message || "Unable to delete ground.");
         }
     };
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./SalaryManagement.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -231,6 +232,7 @@ function SalaryIcon({ name, size = 18 }) {
 
 export default function SalaryManagement() {
     const navigate = useNavigate();
+    const toast = useToast();
     const location = useLocation();
 
     const mode = getModeFromPath(location.pathname);
@@ -239,8 +241,6 @@ export default function SalaryManagement() {
     const [salaries, setSalaries] = useState([]);
     const [orphanedCount, setOrphanedCount] = useState(0);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
     const [brokenPhotos, setBrokenPhotos] = useState({});
 
     const [search, setSearch] = useState("");
@@ -270,7 +270,6 @@ export default function SalaryManagement() {
 
         try {
             setLoading(true);
-            setError("");
 
             const response = await fetch(getEndpointForMode(mode), {
                 headers: { Authorization: `Bearer ${token}` }
@@ -294,11 +293,11 @@ export default function SalaryManagement() {
             setOrphanedCount(Number(data.orphanedCount || 0));
         } catch (err) {
             console.error("Load Salaries Error:", err);
-            setError(err.message || "Unable to load salary records.");
+            toast.error(err.message || "Unable to load salary records.");
         } finally {
             setLoading(false);
         }
-    }, [mode, navigate]);
+    }, [mode, navigate, toast]);
 
     useEffect(() => {
         const token = localStorage.getItem("adminToken");
@@ -432,8 +431,6 @@ export default function SalaryManagement() {
     const openPayModal = (salary) => {
         setSelectedSalary(salary);
         setCheckoutState({ status: "idle", message: "", receipt: null });
-        setError("");
-        setSuccess("");
         setShowPayModal(true);
     };
 
@@ -568,7 +565,7 @@ export default function SalaryManagement() {
                                 "Simulated salary payment completed successfully.",
                             receipt: verifyData.receipt || null
                         });
-                        setSuccess(
+                        toast.success(
                             `Salary paid successfully. Receipt ${
                                 verifyData.receipt?.receipt_number || ""
                             } generated.`
@@ -619,7 +616,6 @@ export default function SalaryManagement() {
 
         try {
             setLoadingReceipt(true);
-            setError("");
             const response = await fetch(
                 `${API_URL}/api/admin/salary/${salaryId}/receipt`,
                 {
@@ -634,7 +630,7 @@ export default function SalaryManagement() {
             }
             setReceiptPreview(data.receipt);
         } catch (err) {
-            setError(err.message || "Unable to load salary receipt.");
+            toast.error(err.message || "Unable to load salary receipt.");
         } finally {
             setLoadingReceipt(false);
         }
@@ -646,7 +642,6 @@ export default function SalaryManagement() {
 
         try {
             setDownloadingId(salaryId);
-            setError("");
             const response = await fetch(
                 `${API_URL}/api/admin/salary/${salaryId}/receipt/pdf`,
                 {
@@ -669,7 +664,7 @@ export default function SalaryManagement() {
             a.remove();
             URL.revokeObjectURL(url);
         } catch (err) {
-            setError(err.message || "Failed to download receipt PDF.");
+            toast.error(err.message || "Failed to download receipt PDF.");
         } finally {
             setDownloadingId(null);
         }
@@ -755,8 +750,6 @@ export default function SalaryManagement() {
                                 mode === tab.key ? " active" : ""
                             }`}
                             onClick={() => {
-                                setSuccess("");
-                                setError("");
                                 navigate(tab.path);
                             }}
                         >
@@ -826,20 +819,6 @@ export default function SalaryManagement() {
                             record(s) have no matching employee in Staff or
                             Rector tables and are flagged as unmapped.
                         </span>
-                    </div>
-                )}
-
-                {error && (
-                    <div className="salary-banner error" role="alert">
-                        <SalaryIcon name="alert" size={18} />
-                        <span>{error}</span>
-                    </div>
-                )}
-
-                {success && (
-                    <div className="salary-banner success" role="status">
-                        <SalaryIcon name="check-circle" size={18} />
-                        <span>{success}</span>
                     </div>
                 )}
 

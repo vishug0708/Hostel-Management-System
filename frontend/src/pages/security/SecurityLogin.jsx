@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PasswordInput from "../components/common/PasswordInput";
+import { FieldError, useToast } from "../components/common/ToastContext";
 import "./SecurityLogin.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const SecurityLogin = () => {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [formData, setFormData] = useState({
         email: "",
@@ -14,7 +16,7 @@ const SecurityLogin = () => {
     });
 
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -24,28 +26,25 @@ const SecurityLogin = () => {
             [name]: value
         }));
 
-        if (error) {
-            setError("");
-        }
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (loading) return;
-        if (!formData.email.trim()) {
-            setError("Please enter your email address.");
-            return;
-        }
-
-        if (!formData.password) {
-            setError("Please enter your password.");
+        const nextErrors = {};
+        if (!formData.email.trim()) nextErrors.email = "Email address is required.";
+        if (!formData.password) nextErrors.password = "Password is required.";
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            toast.error("Please enter email and password.");
             return;
         }
 
         try {
             setLoading(true);
-            setError("");
+            setFieldErrors({});
 
             const response = await fetch(
                 `${API_URL}/api/security/auth/login`,
@@ -80,16 +79,13 @@ const SecurityLogin = () => {
                 );
             }
 
+            toast.success("Security login successful.");
             navigate("/security/dashboard", {
                 replace: true
             });
         } catch (err) {
             console.error("Security Login Error:", err);
-
-            setError(
-                err.message ||
-                "Unable to login. Please try again."
-            );
+            toast.error(err.message || "Unable to login. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -112,23 +108,9 @@ const SecurityLogin = () => {
                 {/* FORM BODY */}
                 <div className="security-login-body">
 
-                    {error && (
-                        <div className="security-login-error">
-                            <span>⚠️</span>
-
-                            <span>{error}</span>
-
-                            <button
-                                type="button"
-                                onClick={() => setError("")}
-                            >
-                                ×
-                            </button>
-                        </div>
-                    )}
-
                     <form
                         className="security-login-form"
+                        noValidate
                         onSubmit={handleSubmit}
                     >
 
@@ -143,6 +125,7 @@ const SecurityLogin = () => {
                                     id="email"
                                     type="email"
                                     name="email"
+                                    className={fieldErrors.email ? "hm-field-invalid" : ""}
                                     value={formData.email}
                                     onChange={handleChange}
                                     placeholder="Enter security email"
@@ -150,6 +133,7 @@ const SecurityLogin = () => {
                                     disabled={loading}
                                 />
                             </div>
+                            <FieldError message={fieldErrors.email} />
                         </div>
 
                         {/* PASSWORD */}
@@ -162,6 +146,7 @@ const SecurityLogin = () => {
                                 <PasswordInput
                                     id="password"
                                     name="password"
+                                    className={fieldErrors.password ? "hm-field-invalid" : ""}
                                     value={formData.password}
                                     onChange={handleChange}
                                     placeholder="Enter security password"
@@ -169,6 +154,7 @@ const SecurityLogin = () => {
                                     disabled={loading}
                                 />
                             </div>
+                            <FieldError message={fieldErrors.password} />
                         </div>
 
                         {/* LOGIN BUTTON */}

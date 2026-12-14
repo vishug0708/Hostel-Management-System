@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import { formatStaffRoleDisplay } from "../../components/cricketPortalUtils";
 import "./ManageStaff.css";
 
@@ -117,10 +118,10 @@ function StaffIcon({ name, size = 18 }) {
 
 function ManageStaff() {
     const navigate = useNavigate();
+    const toast = useToast();
     const [staff, setStaff] = useState([]);
     const [loading, setLoading] = useState(true);
     const [actionId, setActionId] = useState(null);
-    const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [brokenPhotos, setBrokenPhotos] = useState({});
@@ -137,7 +138,6 @@ function ManageStaff() {
         const loadStaff = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await fetch(`${API_URL}/api/admin/staff`, {
                     method: "GET",
@@ -165,7 +165,7 @@ function ManageStaff() {
             } catch (err) {
                 console.error("Fetch Staff Error:", err);
                 if (!cancelled) {
-                    setError(err.message || "Unable to load staff.");
+                    toast.error(err.message || "Unable to load staff.");
                 }
             } finally {
                 if (!cancelled) {
@@ -179,7 +179,7 @@ function ManageStaff() {
         return () => {
             cancelled = true;
         };
-    }, [navigate]);
+    }, [navigate, toast]);
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -190,7 +190,6 @@ function ManageStaff() {
     const changeStatus = async (id, status) => {
         try {
             setActionId(id);
-            setError("");
 
             const token = localStorage.getItem("adminToken");
             if (!token) {
@@ -226,9 +225,12 @@ function ManageStaff() {
                     member.id === id ? { ...member, status } : member
                 )
             );
+            toast.success(
+                `Staff account ${status === "active" ? "activated" : "deactivated"} successfully.`
+            );
         } catch (err) {
             console.error("Change Staff Status Error:", err);
-            setError(err.message || "Unable to change staff status.");
+            toast.error(err.message || "Unable to change staff status.");
         } finally {
             setActionId(null);
         }
@@ -326,13 +328,6 @@ function ManageStaff() {
                         </div>
                     </div>
                 </section>
-
-                {error && (
-                    <div className="manage-staff-error" role="alert">
-                        <StaffIcon name="alert" size={18} />
-                        <span>{error}</span>
-                    </div>
-                )}
 
                 <section className="manage-staff-toolbar">
                     <div className="manage-staff-search">

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./ManageRector.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -116,10 +117,10 @@ function RectorIcon({ name, size = 18 }) {
 
 export default function ManageRector() {
     const navigate = useNavigate();
+    const toast = useToast();
     const [rectors, setRectors] = useState([]);
     const [loading, setLoading] = useState(true);
     const [actionId, setActionId] = useState(null);
-    const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [brokenPhotos, setBrokenPhotos] = useState({});
@@ -136,7 +137,6 @@ export default function ManageRector() {
         const loadRectors = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await fetch(`${API_URL}/api/admin/rectors`, {
                     method: "GET",
@@ -166,7 +166,7 @@ export default function ManageRector() {
             } catch (err) {
                 console.error("Fetch Rectors Error:", err);
                 if (!cancelled) {
-                    setError(err.message || "Unable to load rectors.");
+                    toast.error(err.message || "Unable to load rectors.");
                 }
             } finally {
                 if (!cancelled) {
@@ -180,7 +180,7 @@ export default function ManageRector() {
         return () => {
             cancelled = true;
         };
-    }, [navigate]);
+    }, [navigate, toast]);
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -196,7 +196,6 @@ export default function ManageRector() {
 
         try {
             setActionId(member.id);
-            setError("");
 
             const token = localStorage.getItem("adminToken");
             if (!token) {
@@ -234,9 +233,12 @@ export default function ManageRector() {
                         : item
                 )
             );
+            toast.success(
+                `Rector account ${nextStatus === "active" ? "activated" : "deactivated"} successfully.`
+            );
         } catch (err) {
             console.error("Change Rector Status Error:", err);
-            setError(err.message || "Unable to change rector status.");
+            toast.error(err.message || "Unable to change rector status.");
         } finally {
             setActionId(null);
         }
@@ -325,13 +327,6 @@ export default function ManageRector() {
                         </div>
                     </div>
                 </section>
-
-                {error && (
-                    <div className="manage-rector-error" role="alert">
-                        <RectorIcon name="alert" size={18} />
-                        <span>{error}</span>
-                    </div>
-                )}
 
                 <section className="manage-rector-toolbar">
                     <div className="manage-rector-search">

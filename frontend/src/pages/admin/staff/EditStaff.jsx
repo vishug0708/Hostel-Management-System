@@ -1,7 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import PasswordInput from "../../components/common/PasswordInput";
+import {
+    FieldError,
+    focusFirstInvalidField,
+    useToast
+} from "../../components/common/ToastContext";
 import { isCricketBoxStaffRole } from "../../components/cricketPortalUtils";
 import "./EditStaff.css";
 
@@ -132,12 +137,13 @@ function EditStaffIcon({ name, size = 18 }) {
 
 function EditStaff() {
     const navigate = useNavigate();
+    const toast = useToast();
+    const formRef = useRef(null);
     const { id } = useParams();
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
     const [photo, setPhoto] = useState(null);
     const [photoPreview, setPhotoPreview] = useState("");
     const [photoBroken, setPhotoBroken] = useState(false);
@@ -167,7 +173,6 @@ function EditStaff() {
         const fetchInitialData = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const [staffRes, groundsRes] = await Promise.all([
                     fetch(`${API_URL}/api/admin/staff/${id}`, {
@@ -237,7 +242,7 @@ function EditStaff() {
             } catch (err) {
                 console.error("Fetch Staff Error:", err);
                 if (!cancelled) {
-                    setError(err.message || "Unable to load staff.");
+                    toast.error(err.message || "Unable to load staff.");
                 }
             } finally {
                 if (!cancelled) {
@@ -251,7 +256,7 @@ function EditStaff() {
         return () => {
             cancelled = true;
         };
-    }, [id, navigate]);
+    }, [id, navigate, toast]);
 
     const handleLogout = () => {
         localStorage.removeItem("adminToken");
@@ -265,6 +270,7 @@ function EditStaff() {
             ...previous,
             [name]: value
         }));
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handlePhotoChange = (event) => {
@@ -280,28 +286,35 @@ function EditStaff() {
         event.preventDefault();
         if (saving || loading) return;
 
-        setError("");
-        setSuccess("");
-
         const token = localStorage.getItem("adminToken");
         if (!token) {
             navigate("/admin/login", { replace: true });
             return;
         }
 
-        if (
-            !form.staff_id.trim() ||
-            !form.name.trim() ||
-            !form.email.trim() ||
-            !form.role.trim() ||
-            form.salary === ""
-        ) {
-            setError("Please fill all required fields.");
+        const nextErrors = {};
+        if (!form.staff_id.trim()) nextErrors.staff_id = "Staff ID is required.";
+        if (!form.name.trim()) nextErrors.name = "Full name is required.";
+        if (!form.email.trim()) nextErrors.email = "Email address is required.";
+        if (!form.role.trim()) nextErrors.role = "Staff role is required.";
+        if (form.salary === "" || Number(form.salary) < 0) {
+            nextErrors.salary = "Valid monthly salary is required.";
+        }
+        if (isCricketBoxStaffRole(form.role) && selectedGroundIds.length === 0) {
+            nextErrors.assigned_ground_ids =
+                "Assign at least one Cricket Ground.";
+        }
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            focusFirstInvalidField(nextErrors, formRef.current);
+            toast.error("Please fix the highlighted fields.");
             return;
         }
 
         try {
             setSaving(true);
+            setFieldErrors({});
 
             const body = new FormData();
             body.append("staff_id", form.staff_id.trim());
@@ -324,12 +337,6 @@ function EditStaff() {
             }
 
             if (isCricketBoxStaffRole(form.role)) {
-                if (selectedGroundIds.length === 0) {
-                    setError(
-                        "Please assign at least one Cricket Ground for Cricket Box Staff."
-                    );
-                    return;
-                }
                 body.append(
                     "assigned_ground_ids",
                     JSON.stringify(selectedGroundIds)
@@ -349,10 +356,14 @@ function EditStaff() {
             const data = await response.json();
 
             if (!response.ok || !data.success) {
+                if (data.errors && typeof data.errors === "object") {
+                    setFieldErrors(data.errors);
+                    focusFirstInvalidField(data.errors, formRef.current);
+                }
                 throw new Error(data.message || "Failed to update staff.");
             }
 
-            setSuccess("Staff updated successfully.");
+            toast.success("Staff updated successfully.");
 
             if (data.staff) {
                 const updatedStaff = data.staff;
@@ -381,7 +392,7 @@ function EditStaff() {
             }
         } catch (err) {
             console.error("Edit Staff Error:", err);
-            setError(err.message || "Unable to update staff.");
+            toast.error(err.message || "Unable to update staff.");
         } finally {
             setSaving(false);
         }
@@ -440,24 +451,7 @@ function EditStaff() {
                         </div>
                     )}
 
-                    {error && (
-                        <div className="edit-staff-message error" role="alert">
-                            <EditStaffIcon name="alert" size={18} />
-                            <span>{error}</span>
-                        </div>
-                    )}
-
-                    {success && (
-                        <div
-                            className="edit-staff-message success"
-                            role="status"
-                        >
-                            <EditStaffIcon name="check-circle" size={18} />
-                            <span>{success}</span>
-                        </div>
-                    )}
-
-                    <form className="edit-staff-form" onSubmit={handleSubmit}>
+                    <form ref={formRef} noValidate className="edit-staff-form" onSubmit={handleSubmit}>
                         <div className="edit-staff-section">
                             <div className="edit-staff-section-head">
                                 <span className="edit-staff-section-icon">
@@ -528,12 +522,14 @@ function EditStaff() {
                                         id="staff_id"
                                         name="staff_id"
                                         type="text"
+                                        className={fieldErrors.staff_id ? "hm-field-invalid" : ""}
                                         value={form.staff_id}
                                         onChange={handleChange}
                                         disabled={loading}
                                         placeholder="Enter staff ID"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.staff_id} />
                                 </div>
 
                                 <div className="edit-staff-field">
@@ -544,12 +540,14 @@ function EditStaff() {
                                         id="name"
                                         name="name"
                                         type="text"
+                                        className={fieldErrors.name ? "hm-field-invalid" : ""}
                                         value={form.name}
                                         onChange={handleChange}
                                         disabled={loading}
                                         placeholder="Enter full name"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.name} />
                                 </div>
 
                                 <div className="edit-staff-field">
@@ -560,12 +558,14 @@ function EditStaff() {
                                         id="email"
                                         name="email"
                                         type="email"
+                                        className={fieldErrors.email ? "hm-field-invalid" : ""}
                                         value={form.email}
                                         onChange={handleChange}
                                         disabled={loading}
                                         placeholder="Enter email address"
                                         required
                                     />
+                                    <FieldError message={fieldErrors.email} />
                                 </div>
 
                                 <div className="edit-staff-field">
@@ -796,6 +796,7 @@ function EditStaff() {
                                             type="number"
                                             min="0"
                                             step="0.01"
+                                            className={fieldErrors.salary ? "hm-field-invalid" : ""}
                                             value={form.salary}
                                             onChange={handleChange}
                                             disabled={loading}
@@ -803,6 +804,7 @@ function EditStaff() {
                                             required
                                         />
                                     </div>
+                                    <FieldError message={fieldErrors.salary} />
                                 </div>
                             </div>
                         </div>

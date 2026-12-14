@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./FeeRecords.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function FeeRecords() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [records, setRecords] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -95,7 +97,7 @@ function FeeRecords() {
 
     const handleViewReceipt = async (receiptNo) => {
         if (!receiptNo) {
-            alert("No receipt generated for this record.");
+            toast.warning("No receipt generated for this record.");
             return;
         }
 
@@ -109,11 +111,11 @@ function FeeRecords() {
             if (res.ok && data.success) {
                 setSelectedReceipt(data.receipt);
             } else {
-                alert(data.message || "Receipt not found.");
+                toast.error(data.message || "Receipt not found.");
             }
         } catch (e) {
             console.error("Fetch receipt error:", e);
-            alert("Failed to load receipt details.");
+            toast.error("Failed to load receipt details.");
         } finally {
             setReceiptLoading(false);
         }
@@ -121,7 +123,7 @@ function FeeRecords() {
 
     const downloadRecordsCSV = () => {
         if (filteredRecords.length === 0) {
-            alert("No records to export.");
+            toast.warning("No records to export.");
             return;
         }
 

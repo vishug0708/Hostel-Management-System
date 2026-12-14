@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
 import StudentMobileHeader from "../../components/student/StudentMobileHeader";
+import { useToast } from "../../components/common/ToastContext";
 import "./MyFees.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function MyFees() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [student, setStudent] = useState(null);
     const [invoices, setInvoices] = useState([]);
@@ -156,7 +158,7 @@ function MyFees() {
             // 1. Load Razorpay SDK
             const resScript = await loadRazorpayScript();
             if (!resScript) {
-                alert("Failed to load Razorpay payment gateway. Please check your internet connection.");
+                toast.error("Failed to load Razorpay payment gateway. Please check your internet connection.");
                 setProcessingInvoiceId(null);
                 return;
             }
@@ -184,7 +186,7 @@ function MyFees() {
             }
 
             if (!orderRes.ok || !orderData.success) {
-                alert(orderData.message || "Failed to initialize fee payment order.");
+                toast.error(orderData.message || "Failed to initialize fee payment order.");
                 setProcessingInvoiceId(null);
                 return;
             }
@@ -230,17 +232,17 @@ function MyFees() {
 
                         if (verifyRes.ok && verifyData.success) {
                             const receiptNum = verifyData.receipt?.receipt_no || verifyData.receipt_no || "Issued";
-                            setSuccessMessage(`Payment of ${formatCurrency(inv.balance_amount)} completed successfully! Receipt No: ${receiptNum}`);
+                            toast.success(`Payment of ${formatCurrency(inv.balance_amount)} completed! Receipt No: ${receiptNum}`);
                             await fetchMyFees();
                             if (verifyData.receipt?.receipt_no || verifyData.receipt_no) {
                                 handleViewReceipt(verifyData.receipt?.receipt_no || verifyData.receipt_no);
                             }
                         } else {
-                            alert(verifyData.message || "Payment verification failed. Please contact hostel rector.");
+                            toast.error(verifyData.message || "Payment verification failed. Please contact hostel rector.");
                         }
                     } catch (verifyErr) {
                         console.error("Payment Verification Error:", verifyErr);
-                        alert(verifyErr.message || "An error occurred while verifying your payment.");
+                        toast.error(verifyErr.message || "An error occurred while verifying your payment.");
                     } finally {
                         setLoading(false);
                     }
@@ -262,13 +264,13 @@ function MyFees() {
 
             const rzp = new window.Razorpay(options);
             rzp.on("payment.failed", function (failResponse) {
-                alert(`Payment failed: ${failResponse.error?.description || "Transaction declined"}`);
+                toast.error(`Payment failed: ${failResponse.error?.description || "Transaction declined"}`);
                 setProcessingInvoiceId(null);
             });
             rzp.open();
         } catch (payErr) {
             console.error("Payment Initiate Error:", payErr);
-            alert(payErr.message || "Failed to start payment process. Please try again.");
+            toast.error(payErr.message || "Failed to start payment process. Please try again.");
         } finally {
             setProcessingInvoiceId(null);
         }
@@ -292,7 +294,7 @@ function MyFees() {
             if (res.ok && data.success) {
                 setSelectedReceipt(data.receipt);
             } else {
-                alert(data.message || "Unable to retrieve receipt.");
+                toast.error(data.message || "Unable to retrieve receipt.");
             }
         } catch (e) {
             console.error("View Receipt Error:", e);

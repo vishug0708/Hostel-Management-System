@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./StudentFeeDetails.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function StudentFeeDetails() {
     const navigate = useNavigate();
+    const toast = useToast();
     const { id } = useParams();
 
     const [student, setStudent] = useState(null);
@@ -105,7 +107,7 @@ function StudentFeeDetails() {
             if (res.ok && data.success) {
                 setSelectedReceipt(data.receipt);
             } else {
-                alert(data.message || "Receipt not found.");
+                toast.error(data.message || "Receipt not found.");
             }
         } catch (e) {
             console.error("Fetch receipt error:", e);

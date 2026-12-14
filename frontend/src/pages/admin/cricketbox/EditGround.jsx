@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./EditGround.css";
 
 const API_URL =
@@ -84,6 +85,7 @@ function EditGroundIcon({ name, size = 18 }) {
 
 export default function EditGround() {
     const navigate = useNavigate();
+    const toast = useToast();
     const { id } = useParams();
 
     const [formData, setFormData] = useState({
@@ -275,11 +277,13 @@ export default function EditGround() {
                 );
             }
 
-            alert("Cricket ground updated successfully.");
+            toast.success("Cricket ground updated successfully.");
             navigate("/admin/cricket-box");
         } catch (err) {
             console.error("Update Ground Error:", err);
-            setError(err.message || "Cannot connect to backend server.");
+            const msg = err.message || "Cannot connect to backend server.";
+            setError(msg);
+            toast.error(msg);
         } finally {
             setSaving(false);
         }

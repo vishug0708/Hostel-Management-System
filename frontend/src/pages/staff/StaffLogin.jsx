@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { isCricketBoxStaffRole } from "../components/cricketPortalUtils";
 import PasswordInput from "../components/common/PasswordInput";
+import { FieldError, useToast } from "../components/common/ToastContext";
 import "./StaffLogin.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 function StaffLogin() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [form, setForm] = useState({
         staff_id: "",
@@ -15,8 +17,7 @@ function StaffLogin() {
     });
 
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
     useEffect(() => {
         const token = sessionStorage.getItem("staffToken") || localStorage.getItem("staffToken");
@@ -71,6 +72,7 @@ function StaffLogin() {
             ...previous,
             [name]: value
         }));
+        setFieldErrors((prev) => ({ ...prev, [name]: "" }));
     };
 
     const handleSubmit = async (event) => {
@@ -78,19 +80,21 @@ function StaffLogin() {
 
         if (loading) return;
 
-        setError("");
-        setSuccess("");
-
         const loginStaffId = form.staff_id.trim();
         const password = form.password;
 
-        if (!loginStaffId || !password) {
-            setError("Please enter Staff ID and password.");
+        const nextErrors = {};
+        if (!loginStaffId) nextErrors.staff_id = "Staff ID is required.";
+        if (!password) nextErrors.password = "Password is required.";
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            toast.error("Please enter Staff ID and password.");
             return;
         }
 
         try {
             setLoading(true);
+            setFieldErrors({});
 
             const response = await fetch(
                 `${API_URL}/api/staff/auth/login`,
@@ -137,7 +141,7 @@ function StaffLogin() {
                 localStorage.removeItem("staffPhoto");
             }
 
-            setSuccess("Staff login successful! Redirecting...");
+            toast.success("Staff login successful.");
 
             const targetRoute =
                 Boolean(data.staff?.is_cricket_box_staff) ||
@@ -151,7 +155,7 @@ function StaffLogin() {
             });
         } catch (err) {
             console.error("Staff Login Error:", err);
-            setError(err.message || "Unable to login.");
+            toast.error(err.message || "Unable to login.");
         } finally {
             setLoading(false);
         }
@@ -177,6 +181,7 @@ function StaffLogin() {
 
                 <form
                     className="staff-login-form"
+                    noValidate
                     onSubmit={handleSubmit}
                 >
 
@@ -189,12 +194,14 @@ function StaffLogin() {
                             id="staff-id"
                             name="staff_id"
                             type="text"
+                            className={fieldErrors.staff_id ? "hm-field-invalid" : ""}
                             placeholder="Enter Staff ID"
                             value={form.staff_id}
                             onChange={handleChange}
                             autoComplete="username"
                             disabled={loading}
                         />
+                        <FieldError message={fieldErrors.staff_id} />
                     </div>
 
                     <div className="staff-form-group">
@@ -205,12 +212,14 @@ function StaffLogin() {
                         <PasswordInput
                             id="staff-password"
                             name="password"
+                            className={fieldErrors.password ? "hm-field-invalid" : ""}
                             placeholder="Enter your password"
                             value={form.password}
                             onChange={handleChange}
                             autoComplete="current-password"
                             disabled={loading}
                         />
+                        <FieldError message={fieldErrors.password} />
                     </div>
 
                     <button
@@ -222,18 +231,6 @@ function StaffLogin() {
                             ? "Signing In..."
                             : "Sign In"}
                     </button>
-
-                    {success && (
-                        <div className="staff-login-message success-message">
-                            {success}
-                        </div>
-                    )}
-
-                    {error && (
-                        <div className="staff-login-message error-message">
-                            {error}
-                        </div>
-                    )}
 
                     <div className="admin-back-home">
                         <Link to="/">

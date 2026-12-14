@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import { useToast } from "../../components/common/ToastContext";
 import "./AddGround.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
@@ -16,6 +17,7 @@ function ArrowLeftIcon() {
 
 function AddGround() {
     const navigate = useNavigate();
+    const toast = useToast();
 
     const [formData, setFormData] = useState({
         name: "",
@@ -93,11 +95,13 @@ function AddGround() {
                 throw new Error(data.message || "Unable to add cricket ground.");
             }
 
-            alert("Cricket ground added successfully.");
+            toast.success("Cricket ground added successfully.");
             navigate("/admin/cricket-box");
         } catch (err) {
             console.error("Add Ground Error:", err);
-            setError(err.message || "Cannot connect to backend server.");
+            const msg = err.message || "Cannot connect to backend server.";
+            setError(msg);
+            toast.error(msg);
         } finally {
             setLoading(false);
         }
