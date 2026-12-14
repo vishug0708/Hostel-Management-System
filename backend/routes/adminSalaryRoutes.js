@@ -14,7 +14,9 @@ const {
     getSalaryReceipt,
     downloadSalaryReceiptPdf,
     getAdminSalaryNotifications,
-    markAdminSalaryNotificationRead
+    markAdminSalaryNotificationRead,
+    createSalaryCheckoutOrder,
+    verifySalaryCheckoutPayment
 } = require("../controllers/adminSalaryController");
 
 router.post("/generate-monthly", generateMonthly);
@@ -33,6 +35,8 @@ router.get("/:id/receipt/pdf", downloadSalaryReceiptPdf);
 router.get("/:id/receipt", getSalaryReceipt);
 router.get("/:id", getSalaryById);
 
+router.post("/:id/create-order", createSalaryCheckoutOrder);
+router.post("/:id/verify-payment", verifySalaryCheckoutPayment);
 router.patch("/:id/pay", paySalary);
 
 module.exports = router;

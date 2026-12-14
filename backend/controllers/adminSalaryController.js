@@ -1,3 +1,5 @@
+const crypto = require("crypto");
+const Razorpay = require("razorpay");
 const db = require("../config/database");
 const jwt = require("jsonwebtoken");
 const {
@@ -628,6 +630,249 @@ const markAdminSalaryNotificationRead = async (req, res) => {
     }
 };
 
+const getRazorpayTestClient = () => {
+    const keyId = process.env.RAZORPAY_KEY_ID;
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keyId || !keySecret) {
+        return { error: "Razorpay test credentials are not configured on the server." };
+    }
+    if (!String(keyId).startsWith("rzp_test_")) {
+        return { error: "Live Razorpay credentials are strictly prohibited for simulated salary payments." };
+    }
+    return {
+        keyId,
+        keySecret,
+        client: new Razorpay({ key_id: keyId, key_secret: keySecret })
+    };
+};
+
+const createSalaryCheckoutOrder = async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid salary ID." });
+    }
+
+    const rzp = getRazorpayTestClient();
+    if (rzp.error) {
+        return res.status(500).json({ success: false, message: rzp.error });
+    }
+
+    try {
+        const salary = await fetchSalaryRowById(id);
+        if (!salary) {
+            return res.status(404).json({ success: false, message: "Salary record not found." });
+        }
+        if (Number(salary.is_orphaned) === 1) {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot pay an orphaned salary record with no linked employee."
+            });
+        }
+        if (String(salary.payment_status).toLowerCase() === "paid") {
+            return res.status(400).json({ success: false, message: "This salary has already been paid." });
+        }
+        const amountRupees = Number(salary.monthly_salary || 0);
+        if (amountRupees <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot process payment for a zero-salary record."
+            });
+        }
+
+        const amountInPaise = Math.round(amountRupees * 100);
+        const order = await rzp.client.orders.create({
+            amount: amountInPaise,
+            currency: "INR",
+            receipt: `sal_${salary.id}_${Date.now()}`,
+            notes: {
+                salary_id: String(salary.id),
+                person_type: String(salary.person_type),
+                person_id: String(salary.person_id),
+                mode: "Simulated Payment"
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            key: rzp.keyId,
+            order: {
+                id: order.id,
+                amount: order.amount,
+                currency: order.currency
+            },
+            salary: {
+                id: salary.id,
+                person_name: salary.person_name,
+                person_code: salary.person_code,
+                person_type: salary.person_type,
+                person_role: salary.person_role,
+                email: salary.email,
+                salary_month: salary.salary_month,
+                salary_year: salary.salary_year,
+                monthly_salary: amountRupees
+            }
+        });
+    } catch (error) {
+        console.error("Create salary checkout order error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.error?.description || error.message || "Failed to initialize salary payment checkout."
+        });
+    }
+};
+
+const verifySalaryCheckoutPayment = async (req, res) => {
+    if (!requireAdmin(req, res)) return;
+
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Invalid salary ID." });
+    }
+
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({
+            success: false,
+            message: "Incomplete payment verification payload."
+        });
+    }
+
+    const rzp = getRazorpayTestClient();
+    if (rzp.error) {
+        return res.status(500).json({ success: false, message: rzp.error });
+    }
+
+    const expectedSig = crypto
+        .createHmac("sha256", rzp.keySecret)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+        .digest("hex");
+
+    const sigValid =
+        expectedSig.length === String(razorpay_signature).length &&
+        crypto.timingSafeEqual(
+            Buffer.from(expectedSig, "utf8"),
+            Buffer.from(String(razorpay_signature), "utf8")
+        );
+
+    if (!sigValid) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid payment signature. Payment was not recorded."
+        });
+    }
+
+    let connection;
+    try {
+        await ensureSalarySchema();
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+
+        const [rows] = await connection.query(
+            `SELECT
+                s.id,
+                s.person_id,
+                s.person_type,
+                s.salary_month,
+                s.salary_year,
+                s.monthly_salary,
+                s.payment_status,
+                CASE
+                    WHEN s.person_type = 'staff' THEN st.id
+                    WHEN s.person_type = 'rector' THEN r.id
+                END AS resolved_pk
+             FROM salary s
+             LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+             LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+             WHERE s.id = ?
+             FOR UPDATE`,
+            [id]
+        );
+
+        if (!rows[0]) {
+            await connection.rollback();
+            return res.status(404).json({ success: false, message: "Salary record not found." });
+        }
+
+        const salary = rows[0];
+        if (!salary.resolved_pk) {
+            await connection.rollback();
+            return res.status(400).json({
+                success: false,
+                message: "Cannot process payment for an orphaned salary record."
+            });
+        }
+        if (String(salary.payment_status).toLowerCase() === "paid") {
+            await connection.rollback();
+            return res.status(400).json({ success: false, message: "This salary has already been paid." });
+        }
+
+        const { isoDate } = getKolkataDateParts();
+        const transactionReference = generateTransactionReference(
+            salary.salary_year,
+            salary.salary_month
+        );
+        const receiptNumber = generateReceiptNumber(salary.salary_year, salary.id);
+
+        const [updateResult] = await connection.query(
+            `UPDATE salary
+             SET
+                payment_status = 'paid',
+                payment_date = ?,
+                paid_at = NOW(),
+                payment_method = 'Simulated Payment',
+                transaction_reference = ?,
+                receipt_number = ?,
+                razorpay_payout_id = ?,
+                razorpay_status = 'processed',
+                remarks = 'Razorpay Test Checkout (Simulated Payment)'
+             WHERE id = ? AND payment_status = 'pending'`,
+            [isoDate, transactionReference, receiptNumber, String(razorpay_payment_id), salary.id]
+        );
+
+        if (!updateResult.affectedRows) {
+            await connection.rollback();
+            return res.status(409).json({
+                success: false,
+                message: "Salary is no longer pending."
+            });
+        }
+
+        await createPaidNotification(connection, salary, isoDate);
+        await connection.commit();
+
+        const updated = await fetchSalaryRowById(salary.id);
+        return res.json({
+            success: true,
+            message: "Simulated salary payment completed successfully.",
+            salary: updated,
+            receipt: {
+                receipt_number: receiptNumber,
+                transaction_reference: transactionReference,
+                payment_date: isoDate,
+                payment_method: "Simulated Payment",
+                monthly_salary: Number(salary.monthly_salary)
+            }
+        });
+    } catch (error) {
+        if (connection) {
+            try {
+                await connection.rollback();
+            } catch {
+                // Ignore rollback error
+            }
+        }
+        console.error("Verify salary checkout error:", error);
+        return res.status(500).json({
+            success: false,
+            message: error.message || "Failed to verify salary payment."
+        });
+    } finally {
+        if (connection) connection.release();
+    }
+};
+
 module.exports = {
     generateMonthly,
     getAllSalary,
@@ -640,5 +885,7 @@ module.exports = {
     getSalaryReceipt,
     downloadSalaryReceiptPdf,
     getAdminSalaryNotifications,
-    markAdminSalaryNotificationRead
+    markAdminSalaryNotificationRead,
+    createSalaryCheckoutOrder,
+    verifySalaryCheckoutPayment
 };
