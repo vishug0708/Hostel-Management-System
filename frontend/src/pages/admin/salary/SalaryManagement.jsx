@@ -240,12 +240,23 @@ export default function SalaryManagement() {
     const meta = MODE_META[mode];
 
     const [salaries, setSalaries] = useState([]);
+    const [cycleInfo, setCycleInfo] = useState(null);
     const [orphanedCount, setOrphanedCount] = useState(0);
     const [loading, setLoading] = useState(true);
     const [brokenPhotos, setBrokenPhotos] = useState({});
 
-    const currentMonthStr = String(new Date().getMonth() + 1);
-    const currentYearStr = String(new Date().getFullYear());
+    // Default to previous working month in Asia/Kolkata (Jan -> Dec of year - 1)
+    const nowKolkata = new Date(
+        new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" })
+    );
+    const prevMonthNum =
+        nowKolkata.getMonth() === 0 ? 12 : nowKolkata.getMonth();
+    const prevYearNum =
+        nowKolkata.getMonth() === 0
+            ? nowKolkata.getFullYear() - 1
+            : nowKolkata.getFullYear();
+    const currentMonthStr = String(prevMonthNum);
+    const currentYearStr = String(prevYearNum);
 
     const [search, setSearch] = useState("");
     const [month, setMonth] = useState(() =>
@@ -310,6 +321,7 @@ export default function SalaryManagement() {
             if (currentReqId !== requestIdRef.current) return;
 
             setSalaries(Array.isArray(data.salaries) ? data.salaries : []);
+            setCycleInfo(data.cycle || null);
             setOrphanedCount(Number(data.orphanedCount || 0));
         } catch (err) {
             if (err.name === "AbortError") return;
@@ -387,17 +399,18 @@ export default function SalaryManagement() {
             const matchesYear =
                 !year || Number(s.salary_year) === Number(year);
 
+            const rowStatus =
+                s.computed_status ||
+                (String(s.payment_status).toLowerCase() === "paid"
+                    ? "paid"
+                    : Number(s.monthly_salary || 0) <= 0
+                      ? "not_configured"
+                      : "pending");
+
             const matchesStatus =
                 (mode !== "staff" && mode !== "rector") ||
                 statusFilter === "all" ||
-                (statusFilter === "not_configured"
-                    ? String(s.payment_status).toLowerCase() !== "paid" &&
-                      Number(s.monthly_salary || 0) <= 0
-                    : statusFilter === "pending"
-                      ? String(s.payment_status).toLowerCase() === "pending" &&
-                        Number(s.monthly_salary || 0) > 0
-                      : String(s.payment_status || "").toLowerCase() ===
-                        statusFilter);
+                rowStatus === statusFilter;
 
             return matchesSearch && matchesMonth && matchesYear && matchesStatus;
         });
@@ -773,6 +786,21 @@ export default function SalaryManagement() {
                         <h1>{meta.title}</h1>
                         <p>{meta.subtitle}</p>
                     </div>
+                    {cycleInfo && (
+                        <div className="salary-cycle-pill">
+                            <SalaryIcon name="clock" size={16} />
+                            <div>
+                                <strong>
+                                    Cycle: {cycleInfo.salaryPeriodLabel}
+                                </strong>
+                                <span>
+                                    Payment Window:{" "}
+                                    {cycleInfo.windowStartDisplay} –{" "}
+                                    {cycleInfo.windowEndDisplay}
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </header>
 
                 <nav
@@ -927,6 +955,8 @@ export default function SalaryManagement() {
                             <option value="all">All Status</option>
                             <option value="paid">Paid</option>
                             <option value="pending">Pending</option>
+                            <option value="upcoming">Upcoming</option>
+                            <option value="overdue">Overdue</option>
                             <option value="not_configured">
                                 Not Configured
                             </option>
@@ -1174,6 +1204,24 @@ export default function SalaryManagement() {
                                             );
                                         }
 
+                                        const rowStatus =
+                                            salary.computed_status ||
+                                            (isPaid
+                                                ? "paid"
+                                                : Number(
+                                                        salary.monthly_salary ||
+                                                            0
+                                                    ) <= 0
+                                                  ? "not_configured"
+                                                  : "pending");
+                                        const statusLabelMap = {
+                                            paid: "Paid",
+                                            pending: "Pending",
+                                            upcoming: "Upcoming",
+                                            overdue: "Overdue",
+                                            not_configured: "Not Configured"
+                                        };
+
                                         return (
                                             <tr key={salary.id}>
                                                 <td>
@@ -1202,30 +1250,19 @@ export default function SalaryManagement() {
                                                 </td>
                                                 <td>
                                                     <span
-                                                        className={`salary-status ${
-                                                            isPaid
-                                                                ? "paid"
-                                                                : Number(
-                                                                        salary.monthly_salary ||
-                                                                            0
-                                                                    ) <= 0
-                                                                  ? "not-configured"
-                                                                  : "pending"
-                                                        }`}
+                                                        className={`salary-status ${rowStatus.replace(
+                                                            "_",
+                                                            "-"
+                                                        )}`}
                                                     >
-                                                        {isPaid
-                                                            ? "Paid"
-                                                            : Number(
-                                                                    salary.monthly_salary ||
-                                                                        0
-                                                                ) <= 0
-                                                              ? "Not Configured"
-                                                              : "Pending"}
+                                                        {statusLabelMap[
+                                                            rowStatus
+                                                        ] || "Pending"}
                                                     </span>
                                                 </td>
                                                 <td>
                                                     <div className="salary-actions">
-                                                        {isPaid ? (
+                                                        {rowStatus === "paid" ? (
                                                             <button
                                                                 type="button"
                                                                 className="salary-btn-view"
@@ -1246,10 +1283,8 @@ export default function SalaryManagement() {
                                                                     View Receipt
                                                                 </span>
                                                             </button>
-                                                        ) : Number(
-                                                              salary.monthly_salary ||
-                                                                  0
-                                                          ) <= 0 ? (
+                                                        ) : rowStatus ===
+                                                          "not_configured" ? (
                                                             <button
                                                                 type="button"
                                                                 className="salary-btn-configure"
@@ -1272,12 +1307,20 @@ export default function SalaryManagement() {
                                                                 type="button"
                                                                 className="salary-btn-pay"
                                                                 disabled={
-                                                                    isOrphaned
+                                                                    isOrphaned ||
+                                                                    rowStatus ===
+                                                                        "upcoming"
                                                                 }
                                                                 title={
                                                                     isOrphaned
                                                                         ? "Orphaned record cannot be paid"
-                                                                        : "Pay Salary"
+                                                                        : rowStatus ===
+                                                                            "upcoming"
+                                                                          ? `Payment window opens on ${
+                                                                                salary.payment_window_start_display ||
+                                                                                "5th"
+                                                                            }`
+                                                                          : "Pay Salary"
                                                                 }
                                                                 onClick={() =>
                                                                     openPayModal(

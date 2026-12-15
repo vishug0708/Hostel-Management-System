@@ -18,7 +18,37 @@
     justify-content: space-between;
     align-items: flex-start;
     gap: 16px;
+    flex-wrap: wrap;
     margin-bottom: 18px;
+}
+
+.salary-cycle-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #FFFFFF;
+    border: 1px solid #DCE4ED;
+    color: #0F766E;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
+}
+
+.salary-cycle-pill div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.salary-cycle-pill strong {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0F172A;
+}
+
+.salary-cycle-pill span {
+    font-size: 12px;
+    color: #64748B;
 }
 
 .salary-eyebrow {
@@ -467,6 +497,16 @@
 .salary-status.not-configured {
     background: #F1F5F9;
     color: #475569;
+}
+
+.salary-status.upcoming {
+    background: #EFF6FF;
+    color: #2563EB;
+}
+
+.salary-status.overdue {
+    background: #FEF2F2;
+    color: #DC2626;
 }
 
 .salary-type-pill {
