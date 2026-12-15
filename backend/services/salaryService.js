@@ -115,11 +115,19 @@ function computeSalaryCycleStatus(row, referenceDate = new Date()) {
     );
     const paymentStatus = String(row.payment_status || "").toLowerCase();
     const baseSalary = Number(row.monthly_salary || 0);
+    const attendanceDeduction = Math.min(
+        baseSalary,
+        Math.max(0, Number(row.attendance_deduction || 0))
+    );
+    const netBaseSalary = Math.max(
+        0,
+        Math.round((baseSalary - attendanceDeduction) * 100) / 100
+    );
 
     let computedStatus = "pending";
     let overdueDays = 0;
     let lateCompensation = 0;
-    let totalPayable = baseSalary;
+    let totalPayable = netBaseSalary;
 
     if (paymentStatus === "paid") {
         computedStatus = "paid";
@@ -128,7 +136,7 @@ function computeSalaryCycleStatus(row, referenceDate = new Date()) {
         totalPayable =
             row.total_payable !== null && row.total_payable !== undefined
                 ? Number(row.total_payable)
-                : baseSalary + lateCompensation;
+                : Math.round((netBaseSalary + lateCompensation) * 100) / 100;
     } else if (baseSalary <= 0) {
         computedStatus = "not_configured";
         overdueDays = 0;
@@ -140,13 +148,15 @@ function computeSalaryCycleStatus(row, referenceDate = new Date()) {
         computedStatus = "overdue";
         overdueDays = diffCalendarDays(isoDate, window.windowEnd);
         lateCompensation = overdueDays * LATE_COMPENSATION_PER_DAY;
-        totalPayable = baseSalary + lateCompensation;
+        totalPayable = Math.round((netBaseSalary + lateCompensation) * 100) / 100;
     } else {
         computedStatus = "pending";
     }
 
     return {
         computed_status: computedStatus,
+        attendance_deduction: attendanceDeduction,
+        net_base_salary: netBaseSalary,
         overdue_days: overdueDays,
         late_compensation: lateCompensation,
         total_payable: totalPayable,
@@ -659,10 +669,19 @@ function buildSalaryReceiptPdfBuffer(receipt) {
             .replace(/\)/g, "\\)");
 
     const baseAmount = Number(receipt.monthly_salary || 0);
+    const scheduledDays = Number(receipt.scheduled_working_days || 0);
+    const presentDays = Number(receipt.present_days || 0);
+    const paidLeaveDays = Number(receipt.paid_leave_days || 0);
+    const unpaidLeaveDays = Number(receipt.unpaid_leave_days || 0);
+    const absentDays = Number(receipt.absent_days || 0);
+    const halfDayDeductions = Number(receipt.half_day_deductions || 0);
+    const attendanceDeduction = Number(receipt.attendance_deduction || 0);
     const overdueDays = Number(receipt.overdue_days || 0);
     const lateComp = Number(receipt.late_compensation || 0);
     const totalPaid = Number(
-        receipt.total_payable ?? receipt.paid_amount ?? baseAmount + lateComp
+        receipt.total_payable ??
+            receipt.paid_amount ??
+            Math.max(0, baseAmount - attendanceDeduction) + lateComp
     );
 
     const fmtInr = (val) =>
@@ -672,6 +691,7 @@ function buildSalaryReceiptPdfBuffer(receipt) {
         })}`;
 
     const baseStr = fmtInr(baseAmount);
+    const dedStr = fmtInr(attendanceDeduction);
     const compStr = fmtInr(lateComp);
     const totalStr = fmtInr(totalPaid);
     const periodStr = `${getMonthName(
@@ -682,22 +702,25 @@ function buildSalaryReceiptPdfBuffer(receipt) {
     const lines = [
         { text: "HOSTEL MANAGEMENT SYSTEM", size: 16, bold: true, y: 760, color: "0.06 0.46 0.43" },
         { text: "Official Salary Payment Receipt", size: 12, bold: false, y: 740, color: "0.28 0.33 0.41" },
-        { text: `Receipt Number: ${receipt.receipt_number}`, size: 11, bold: true, y: 702, color: "0.06 0.09 0.16" },
-        { text: `Payment Status: Paid (Simulated Payment)`, size: 10, bold: false, y: 685, color: "0.09 0.64 0.29" },
-        { text: "--------------------------------------------------------------------------------", size: 10, bold: false, y: 666, color: "0.80 0.84 0.89" },
-        { text: `Employee Name       : ${receipt.person_name}`, size: 11, bold: false, y: 642, color: "0.06 0.09 0.16" },
-        { text: `Employee ID         : ${receipt.person_code}`, size: 11, bold: false, y: 622, color: "0.06 0.09 0.16" },
-        { text: `Employee Type/Role  : ${receipt.person_role}`, size: 11, bold: false, y: 602, color: "0.06 0.09 0.16" },
-        { text: `Salary Period       : ${periodStr}`, size: 11, bold: false, y: 582, color: "0.06 0.09 0.16" },
-        { text: `Base Monthly Salary : ${baseStr}`, size: 11, bold: false, y: 562, color: "0.06 0.09 0.16" },
-        { text: `Overdue Days        : ${overdueDays} day(s)`, size: 11, bold: false, y: 542, color: "0.06 0.09 0.16" },
-        { text: `Late Compensation   : ${compStr} (INR 50/day)`, size: 11, bold: false, y: 522, color: "0.06 0.09 0.16" },
-        { text: `Total Paid Amount   : ${totalStr}`, size: 11, bold: true, y: 502, color: "0.06 0.46 0.43" },
-        { text: `Payment Date        : ${receipt.payment_date_display}`, size: 11, bold: false, y: 482, color: "0.06 0.09 0.16" },
-        { text: `Payment Method      : ${receipt.payment_method || "Simulated Payment"}`, size: 11, bold: false, y: 462, color: "0.06 0.09 0.16" },
-        { text: `Payment Reference   : ${receipt.transaction_reference}`, size: 11, bold: false, y: 442, color: "0.06 0.09 0.16" },
-        { text: "--------------------------------------------------------------------------------", size: 10, bold: false, y: 418, color: "0.80 0.84 0.89" },
-        { text: "Note: This is a system-generated Simulated Payment receipt.", size: 9, bold: false, y: 398, color: "0.39 0.45 0.55" }
+        { text: `Receipt Number: ${receipt.receipt_number}`, size: 11, bold: true, y: 706, color: "0.06 0.09 0.16" },
+        { text: `Payment Status: Paid (Simulated Payment)`, size: 10, bold: false, y: 690, color: "0.09 0.64 0.29" },
+        { text: "--------------------------------------------------------------------------------", size: 10, bold: false, y: 672, color: "0.80 0.84 0.89" },
+        { text: `Employee Name            : ${receipt.person_name}`, size: 10.5, bold: false, y: 652, color: "0.06 0.09 0.16" },
+        { text: `Employee ID              : ${receipt.person_code}`, size: 10.5, bold: false, y: 634, color: "0.06 0.09 0.16" },
+        { text: `Employee Type/Role       : ${receipt.person_role}`, size: 10.5, bold: false, y: 616, color: "0.06 0.09 0.16" },
+        { text: `Salary Period            : ${periodStr}`, size: 10.5, bold: false, y: 598, color: "0.06 0.09 0.16" },
+        { text: `Base Monthly Salary      : ${baseStr}`, size: 10.5, bold: false, y: 576, color: "0.06 0.09 0.16" },
+        { text: `Scheduled Working Days   : ${scheduledDays} | Present: ${presentDays} | Paid Leave: ${paidLeaveDays}`, size: 10, bold: false, y: 558, color: "0.28 0.33 0.41" },
+        { text: `Unpaid Leave: ${unpaidLeaveDays} | Absent: ${absentDays} | Half-Day Ded: ${halfDayDeductions}`, size: 10, bold: false, y: 540, color: "0.28 0.33 0.41" },
+        { text: `Total Attendance Ded.    : - ${dedStr}`, size: 10.5, bold: false, y: 520, color: "0.75 0.16 0.16" },
+        { text: `Overdue Days             : ${overdueDays} day(s)`, size: 10.5, bold: false, y: 502, color: "0.06 0.09 0.16" },
+        { text: `Late Salary Compensation : + ${compStr} (INR 50/day)`, size: 10.5, bold: false, y: 484, color: "0.06 0.09 0.16" },
+        { text: `Final Payable Salary     : ${totalStr}`, size: 11.5, bold: true, y: 462, color: "0.06 0.46 0.43" },
+        { text: `Payment Date             : ${receipt.payment_date_display}`, size: 10.5, bold: false, y: 438, color: "0.06 0.09 0.16" },
+        { text: `Payment Method           : ${receipt.payment_method || "Simulated Payment"}`, size: 10.5, bold: false, y: 420, color: "0.06 0.09 0.16" },
+        { text: `Payment Reference        : ${receipt.transaction_reference}`, size: 10.5, bold: false, y: 402, color: "0.06 0.09 0.16" },
+        { text: "--------------------------------------------------------------------------------", size: 10, bold: false, y: 380, color: "0.80 0.84 0.89" },
+        { text: "Note: This is a system-generated Simulated Payment receipt.", size: 9, bold: false, y: 360, color: "0.39 0.45 0.55" }
     ];
 
     const streamParts = lines.map((l) => {
@@ -746,6 +769,14 @@ async function fetchOwnedSalaryReceipt(personType, personId, salaryId) {
             s.salary_month,
             s.salary_year,
             s.monthly_salary,
+            s.scheduled_working_days,
+            s.present_days,
+            s.paid_leave_days,
+            s.unpaid_leave_days,
+            s.absent_days,
+            s.half_day_deductions,
+            s.per_day_salary,
+            s.attendance_deduction,
             s.overdue_days,
             s.late_compensation,
             s.total_payable,
@@ -818,17 +849,31 @@ async function fetchOwnedSalaryReceipt(personType, personId, salaryId) {
                 row.salary_year
             )} ${row.salary_year}`,
             monthly_salary: Number(row.monthly_salary || 0),
+            scheduled_working_days: Number(row.scheduled_working_days || 0),
+            present_days: Number(row.present_days || 0),
+            paid_leave_days: Number(row.paid_leave_days || 0),
+            unpaid_leave_days: Number(row.unpaid_leave_days || 0),
+            absent_days: Number(row.absent_days || 0),
+            half_day_deductions: Number(row.half_day_deductions || 0),
+            per_day_salary: Number(row.per_day_salary || 0),
+            attendance_deduction: Number(row.attendance_deduction || 0),
             overdue_days: Number(row.overdue_days || 0),
             late_compensation: Number(row.late_compensation || 0),
             total_payable: Number(
                 row.total_payable ??
-                    Number(row.monthly_salary || 0) +
-                        Number(row.late_compensation || 0)
+                    Math.max(
+                        0,
+                        Number(row.monthly_salary || 0) -
+                            Number(row.attendance_deduction || 0)
+                    ) + Number(row.late_compensation || 0)
             ),
             paid_amount: Number(
                 row.total_payable ??
-                    Number(row.monthly_salary || 0) +
-                        Number(row.late_compensation || 0)
+                    Math.max(
+                        0,
+                        Number(row.monthly_salary || 0) -
+                            Number(row.attendance_deduction || 0)
+                    ) + Number(row.late_compensation || 0)
             ),
             payment_date: row.payment_date,
             payment_date_display: paymentDateDisplay,

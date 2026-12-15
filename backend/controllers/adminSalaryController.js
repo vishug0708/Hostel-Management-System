@@ -89,6 +89,14 @@ const SALARY_SELECT_FIELDS = `
     s.salary_month,
     s.salary_year,
     s.monthly_salary,
+    s.scheduled_working_days,
+    s.present_days,
+    s.paid_leave_days,
+    s.unpaid_leave_days,
+    s.absent_days,
+    s.half_day_deductions,
+    s.per_day_salary,
+    s.attendance_deduction,
     s.overdue_days,
     s.late_compensation,
     s.total_payable,
@@ -331,6 +339,7 @@ const paySalary = async (req, res) => {
                 s.salary_month,
                 s.salary_year,
                 s.monthly_salary,
+                s.attendance_deduction,
                 s.payment_status,
                 CASE
                     WHEN s.person_type = 'staff' THEN st.id
@@ -523,17 +532,31 @@ const formatReceiptSnapshot = (row) => {
             row.salary_year
         }`,
         monthly_salary: Number(row.monthly_salary || 0),
+        scheduled_working_days: Number(row.scheduled_working_days || 0),
+        present_days: Number(row.present_days || 0),
+        paid_leave_days: Number(row.paid_leave_days || 0),
+        unpaid_leave_days: Number(row.unpaid_leave_days || 0),
+        absent_days: Number(row.absent_days || 0),
+        half_day_deductions: Number(row.half_day_deductions || 0),
+        per_day_salary: Number(row.per_day_salary || 0),
+        attendance_deduction: Number(row.attendance_deduction || 0),
         overdue_days: Number(row.overdue_days || 0),
         late_compensation: Number(row.late_compensation || 0),
         total_payable: Number(
             row.total_payable ??
-                Number(row.monthly_salary || 0) +
-                    Number(row.late_compensation || 0)
+                Math.max(
+                    0,
+                    Number(row.monthly_salary || 0) -
+                        Number(row.attendance_deduction || 0)
+                ) + Number(row.late_compensation || 0)
         ),
         paid_amount: Number(
             row.total_payable ??
-                Number(row.monthly_salary || 0) +
-                    Number(row.late_compensation || 0)
+                Math.max(
+                    0,
+                    Number(row.monthly_salary || 0) -
+                        Number(row.attendance_deduction || 0)
+                ) + Number(row.late_compensation || 0)
         ),
         payment_date: row.payment_date,
         payment_date_display: paymentDateDisplay,
@@ -797,6 +820,13 @@ const createSalaryCheckoutOrder = async (req, res) => {
                 salary_month: salary.salary_month,
                 salary_year: salary.salary_year,
                 monthly_salary: amountRupees,
+                scheduled_working_days: Number(salary.scheduled_working_days || 0),
+                present_days: Number(salary.present_days || 0),
+                paid_leave_days: Number(salary.paid_leave_days || 0),
+                unpaid_leave_days: Number(salary.unpaid_leave_days || 0),
+                absent_days: Number(salary.absent_days || 0),
+                half_day_deductions: Number(salary.half_day_deductions || 0),
+                attendance_deduction: cycleInfo.attendance_deduction,
                 overdue_days: cycleInfo.overdue_days,
                 late_compensation: cycleInfo.late_compensation,
                 total_payable: cycleInfo.total_payable
@@ -865,6 +895,7 @@ const verifySalaryCheckoutPayment = async (req, res) => {
                 s.salary_month,
                 s.salary_year,
                 s.monthly_salary,
+                s.attendance_deduction,
                 s.payment_status,
                 CASE
                     WHEN s.person_type = 'staff' THEN st.id

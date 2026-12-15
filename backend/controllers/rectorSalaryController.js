@@ -59,6 +59,9 @@ const getMySalary = async (req, res) => {
 
         const [rows] = await db.query(
             `SELECT s.id, s.salary_month, s.salary_year, s.monthly_salary,
+                    s.scheduled_working_days, s.present_days, s.paid_leave_days,
+                    s.unpaid_leave_days, s.absent_days, s.half_day_deductions,
+                    s.per_day_salary, s.attendance_deduction,
                     s.overdue_days, s.late_compensation, s.total_payable,
                     s.payment_status,
                     s.payment_date, s.paid_at, s.payment_method, s.transaction_reference,

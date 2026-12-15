@@ -38,6 +38,8 @@ const adminRectorRoutes = require("./routes/adminRectorRoutes");
 const adminSalaryRoutes = require("./routes/adminSalaryRoutes");
 const adminAnnouncementRoutes = require("./routes/adminAnnouncementRoutes");
 const adminCancellationRoutes = require("./routes/adminCancellationRoutes");
+const adminLeaveRoutes = require("./routes/adminLeaveRoutes");
+const adminAttendanceRoutes = require("./routes/adminAttendanceRoutes");
 
 
 
@@ -261,6 +263,10 @@ app.use("/api/admin/salary-accounts", salaryAccountRoutes);
 app.use("/api/admin/announcements", adminAnnouncementRoutes);
 
 app.use("/api/admin/hostel-cancellation", adminCancellationRoutes);
+
+app.use("/api/admin/leaves", adminLeaveRoutes);
+
+app.use("/api/admin/attendance", adminAttendanceRoutes);
 
 // =====================================================
 // RECTOR PROTECTED ROUTES

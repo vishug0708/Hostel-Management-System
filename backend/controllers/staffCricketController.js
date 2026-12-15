@@ -1289,7 +1289,7 @@ const getMyAttendance = async (req, res) => {
                     remarks,
                     CASE WHEN created_at IS NOT NULL THEN DATE_FORMAT(created_at, '%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS created_at
                 FROM staff_attendance
-                WHERE ${conditions.join(" AND ")}
+                WHERE ${conditions.join(" AND ")} AND person_type = 'staff'
                 ORDER BY attendance_date DESC, id DESC
                 LIMIT 120
                 `,
