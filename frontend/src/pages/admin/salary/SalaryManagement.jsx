@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import { useToast } from "../../components/common/ToastContext";
@@ -268,6 +268,8 @@ export default function SalaryManagement() {
     const [receiptPreview, setReceiptPreview] = useState(null);
     const [loadingReceipt, setLoadingReceipt] = useState(false);
     const [downloadingId, setDownloadingId] = useState(null);
+    const abortControllerRef = useRef(null);
+    const requestIdRef = useRef(0);
 
     const loadSalaries = useCallback(async () => {
         const token = localStorage.getItem("adminToken");
@@ -276,11 +278,19 @@ export default function SalaryManagement() {
             return;
         }
 
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort();
+        }
+        const controller = new AbortController();
+        abortControllerRef.current = controller;
+        const currentReqId = ++requestIdRef.current;
+
         try {
             setLoading(true);
 
             const response = await fetch(getEndpointForMode(mode), {
-                headers: { Authorization: `Bearer ${token}` }
+                headers: { Authorization: `Bearer ${token}` },
+                signal: controller.signal
             });
 
             if (response.status === 401 || response.status === 403) {
@@ -297,13 +307,19 @@ export default function SalaryManagement() {
                 );
             }
 
+            if (currentReqId !== requestIdRef.current) return;
+
             setSalaries(Array.isArray(data.salaries) ? data.salaries : []);
             setOrphanedCount(Number(data.orphanedCount || 0));
         } catch (err) {
+            if (err.name === "AbortError") return;
+            if (currentReqId !== requestIdRef.current) return;
             console.error("Load Salaries Error:", err);
             toast.error(err.message || "Unable to load salary records.");
         } finally {
-            setLoading(false);
+            if (currentReqId === requestIdRef.current) {
+                setLoading(false);
+            }
         }
     }, [mode, navigate, toast]);
 
@@ -317,6 +333,12 @@ export default function SalaryManagement() {
         Promise.resolve().then(() => {
             loadSalaries();
         });
+
+        return () => {
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+        };
     }, [loadSalaries, navigate]);
 
     useEffect(() => {
