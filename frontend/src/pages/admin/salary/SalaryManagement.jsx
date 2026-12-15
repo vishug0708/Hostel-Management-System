@@ -419,7 +419,8 @@ export default function SalaryManagement() {
     const totalAmount = useMemo(
         () =>
             filteredSalaries.reduce(
-                (acc, s) => acc + Number(s.monthly_salary || 0),
+                (acc, s) =>
+                    acc + Number(s.total_payable ?? s.monthly_salary ?? 0),
                 0
             ),
         [filteredSalaries]
@@ -431,7 +432,11 @@ export default function SalaryManagement() {
                 .filter(
                     (s) => String(s.payment_status).toLowerCase() === "paid"
                 )
-                .reduce((acc, s) => acc + Number(s.monthly_salary || 0), 0),
+                .reduce(
+                    (acc, s) =>
+                        acc + Number(s.total_payable ?? s.monthly_salary ?? 0),
+                    0
+                ),
         [filteredSalaries]
     );
 
@@ -441,7 +446,20 @@ export default function SalaryManagement() {
                 .filter(
                     (s) => String(s.payment_status).toLowerCase() === "pending"
                 )
-                .reduce((acc, s) => acc + Number(s.monthly_salary || 0), 0),
+                .reduce(
+                    (acc, s) =>
+                        acc + Number(s.total_payable ?? s.monthly_salary ?? 0),
+                    0
+                ),
+        [filteredSalaries]
+    );
+
+    const totalLateCompensation = useMemo(
+        () =>
+            filteredSalaries.reduce(
+                (acc, s) => acc + Number(s.late_compensation || 0),
+                0
+            ),
         [filteredSalaries]
     );
 
@@ -885,6 +903,20 @@ export default function SalaryManagement() {
                             </strong>
                         </div>
                     </div>
+
+                    <div className="salary-summary-card">
+                        <div className="salary-summary-icon compensation">
+                            <SalaryIcon name="alert" size={20} />
+                        </div>
+                        <div className="salary-summary-body">
+                            <small>TOTAL LATE COMPENSATION</small>
+                            <strong>
+                                {loading
+                                    ? "—"
+                                    : formatSummaryMoney(totalLateCompensation)}
+                            </strong>
+                        </div>
+                    </div>
                 </section>
 
                 {orphanedCount > 0 && (
@@ -1012,7 +1044,10 @@ export default function SalaryManagement() {
                                         <tr>
                                             <th>Staff</th>
                                             <th>Salary Month</th>
-                                            <th>Monthly Salary</th>
+                                            <th>Base Salary</th>
+                                            <th>Overdue Days</th>
+                                            <th>Late Compensation</th>
+                                            <th>Total Payable</th>
                                             <th>Status</th>
                                             <th>Action</th>
                                         </tr>
@@ -1021,7 +1056,10 @@ export default function SalaryManagement() {
                                         <tr>
                                             <th>Rector</th>
                                             <th>Salary Month</th>
-                                            <th>Monthly Salary</th>
+                                            <th>Base Salary</th>
+                                            <th>Overdue Days</th>
+                                            <th>Late Compensation</th>
+                                            <th>Total Payable</th>
                                             <th>Status</th>
                                             <th>Action</th>
                                         </tr>
@@ -1031,7 +1069,10 @@ export default function SalaryManagement() {
                                             <th>Employee</th>
                                             <th>Employee Type</th>
                                             <th>Salary Month</th>
-                                            <th>Salary Amount</th>
+                                            <th>Base Salary</th>
+                                            <th>Overdue Days</th>
+                                            <th>Late Compensation</th>
+                                            <th>Total Payable</th>
                                             <th>Status</th>
                                             <th>Action</th>
                                         </tr>
@@ -1087,7 +1128,8 @@ export default function SalaryManagement() {
                                                     <td>
                                                         <strong className="salary-amount">
                                                             {formatMoney(
-                                                                salary.monthly_salary
+                                                                salary.total_payable ??
+                                                                    salary.monthly_salary
                                                             )}
                                                         </strong>
                                                     </td>
@@ -1148,7 +1190,8 @@ export default function SalaryManagement() {
                                                     <td>
                                                         <strong className="salary-amount">
                                                             {formatMoney(
-                                                                salary.monthly_salary
+                                                                salary.total_payable ??
+                                                                    salary.monthly_salary
                                                             )}
                                                         </strong>
                                                     </td>
@@ -1242,9 +1285,28 @@ export default function SalaryManagement() {
                                                 )}
                                                 <td>{periodLabel}</td>
                                                 <td>
+                                                    {formatMoney(
+                                                        salary.monthly_salary
+                                                    )}
+                                                </td>
+                                                <td>
+                                                    {Number(
+                                                        salary.overdue_days || 0
+                                                    ) > 0
+                                                        ? `${salary.overdue_days} day(s)`
+                                                        : "0"}
+                                                </td>
+                                                <td>
+                                                    {formatMoney(
+                                                        salary.late_compensation ||
+                                                            0
+                                                    )}
+                                                </td>
+                                                <td>
                                                     <strong className="salary-amount">
                                                         {formatMoney(
-                                                            salary.monthly_salary
+                                                            salary.total_payable ??
+                                                                salary.monthly_salary
                                                         )}
                                                     </strong>
                                                 </td>
@@ -1435,10 +1497,38 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
-                                    <small>Payable Amount</small>
-                                    <strong className="salary-modal-amount">
+                                    <small>Base Salary</small>
+                                    <strong>
                                         {formatMoney(
                                             selectedSalary.monthly_salary
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Overdue Days</small>
+                                    <strong>
+                                        {Number(
+                                            selectedSalary.overdue_days || 0
+                                        ) > 0
+                                            ? `${selectedSalary.overdue_days} day(s)`
+                                            : "0 days"}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Late Compensation (₹50/day)</small>
+                                    <strong>
+                                        {formatMoney(
+                                            selectedSalary.late_compensation ||
+                                                0
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Total Payable</small>
+                                    <strong className="salary-modal-amount">
+                                        {formatMoney(
+                                            selectedSalary.total_payable ??
+                                                selectedSalary.monthly_salary
                                         )}
                                     </strong>
                                 </div>
@@ -1528,7 +1618,8 @@ export default function SalaryManagement() {
                                             {paying
                                                 ? "Processing..."
                                                 : `Pay ${formatMoney(
-                                                      selectedSalary.monthly_salary
+                                                      selectedSalary.total_payable ??
+                                                          selectedSalary.monthly_salary
                                                   )}`}
                                         </button>
                                     </>
@@ -1605,7 +1696,7 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
-                                    <small>Monthly Salary</small>
+                                    <small>Base Monthly Salary</small>
                                     <strong>
                                         {formatMoney(
                                             receiptPreview.monthly_salary
@@ -1613,10 +1704,30 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
-                                    <small>Paid Amount</small>
+                                    <small>Overdue Days</small>
+                                    <strong>
+                                        {Number(
+                                            receiptPreview.overdue_days || 0
+                                        ) > 0
+                                            ? `${receiptPreview.overdue_days} day(s)`
+                                            : "0 days"}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Late Compensation (₹50/day)</small>
+                                    <strong>
+                                        {formatMoney(
+                                            receiptPreview.late_compensation ||
+                                                0
+                                        )}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Total Paid Amount</small>
                                     <strong className="salary-modal-amount">
                                         {formatMoney(
-                                            receiptPreview.paid_amount
+                                            receiptPreview.total_payable ??
+                                                receiptPreview.paid_amount
                                         )}
                                     </strong>
                                 </div>

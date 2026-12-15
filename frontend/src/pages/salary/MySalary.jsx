@@ -432,7 +432,7 @@ function MySalary() {
 
                     <div class="amount">
                         ${formatMoney(
-                            salary.monthly_salary
+                            salary.total_payable ?? salary.monthly_salary
                         )}
                     </div>
 
@@ -440,6 +440,48 @@ function MySalary() {
                         PAYMENT STATUS:
                         ${(salary.payment_status || "")
                             .toUpperCase()}
+                    </div>
+
+                    <div class="row">
+                        <span class="label">
+                            Monthly Salary
+                        </span>
+
+                        <span>
+                            ${formatMoney(salary.monthly_salary)}
+                        </span>
+                    </div>
+
+                    <div class="row">
+                        <span class="label">
+                            Overdue Days
+                        </span>
+
+                        <span>
+                            ${Number(salary.overdue_days || 0)} day(s)
+                        </span>
+                    </div>
+
+                    <div class="row">
+                        <span class="label">
+                            Late Salary Compensation
+                        </span>
+
+                        <span>
+                            ${formatMoney(salary.late_compensation || 0)}
+                        </span>
+                    </div>
+
+                    <div class="row">
+                        <span class="label">
+                            Total Salary Received
+                        </span>
+
+                        <span>
+                            ${formatMoney(
+                                salary.total_payable ?? salary.monthly_salary
+                            )}
+                        </span>
                     </div>
 
                     <div class="row">
@@ -592,20 +634,31 @@ function MySalary() {
 
                         <strong className="current-amount">
                             {formatMoney(
-                                currentSalary?.monthly_salary
+                                currentSalary?.total_payable ??
+                                    currentSalary?.monthly_salary
                             )}
                         </strong>
+
+                        {currentSalary && Number(currentSalary.late_compensation || 0) > 0 && (
+                            <p style={{ margin: "6px 0 0", fontSize: "13px", color: "#475569" }}>
+                                Base: {formatMoney(currentSalary.monthly_salary)} + Late Compensation:{" "}
+                                {formatMoney(currentSalary.late_compensation)} ({currentSalary.overdue_days || 0} overdue day(s))
+                            </p>
+                        )}
 
                         {currentSalary && (
                             <span
                                 className={`large-status ${
-                                    currentSalary.payment_status
+                                    currentSalary.computed_status || currentSalary.payment_status
                                 }`}
                             >
-                                {currentSalary.payment_status ===
-                                "paid"
+                                {currentSalary.payment_status === "paid"
                                     ? "✓ Salary Paid"
-                                    : "⏳ Salary Pending"}
+                                    : currentSalary.computed_status === "overdue"
+                                      ? `⏳ Overdue (${currentSalary.overdue_days || 0} day(s))`
+                                      : currentSalary.computed_status === "upcoming"
+                                        ? "⏳ Upcoming"
+                                        : "⏳ Salary Pending"}
                             </span>
                         )}
 
@@ -715,6 +768,18 @@ function MySalary() {
                                         </th>
 
                                         <th>
+                                            Overdue Days
+                                        </th>
+
+                                        <th>
+                                            Late Compensation
+                                        </th>
+
+                                        <th>
+                                            Total Salary Received
+                                        </th>
+
+                                        <th>
                                             Status
                                         </th>
 
@@ -761,9 +826,31 @@ function MySalary() {
                                                 </td>
 
                                                 <td>
+                                                    {formatMoney(
+                                                        salary.monthly_salary
+                                                    )}
+                                                </td>
+
+                                                <td>
+                                                    {Number(
+                                                        salary.overdue_days || 0
+                                                    ) > 0
+                                                        ? `${salary.overdue_days} day(s)`
+                                                        : "0"}
+                                                </td>
+
+                                                <td>
+                                                    {formatMoney(
+                                                        salary.late_compensation ||
+                                                            0
+                                                    )}
+                                                </td>
+
+                                                <td>
                                                     <strong className="history-amount">
                                                         {formatMoney(
-                                                            salary.monthly_salary
+                                                            salary.total_payable ??
+                                                                salary.monthly_salary
                                                         )}
                                                     </strong>
                                                 </td>
@@ -771,13 +858,20 @@ function MySalary() {
                                                 <td>
                                                     <span
                                                         className={`history-status ${
+                                                            salary.computed_status ||
                                                             salary.payment_status
                                                         }`}
                                                     >
                                                         {salary.payment_status ===
                                                         "paid"
                                                             ? "Paid"
-                                                            : "Pending"}
+                                                            : salary.computed_status ===
+                                                                "overdue"
+                                                              ? "Overdue"
+                                                              : salary.computed_status ===
+                                                                  "upcoming"
+                                                                ? "Upcoming"
+                                                                : "Pending"}
                                                     </span>
                                                 </td>
 
@@ -889,8 +983,59 @@ function MySalary() {
 
                         <div className="detail-amount">
                             {formatMoney(
-                                selectedSalary.monthly_salary
+                                selectedSalary.total_payable ??
+                                    selectedSalary.monthly_salary
                             )}
+                        </div>
+
+                        <div className="detail-row">
+                            <span>
+                                Monthly Salary
+                            </span>
+
+                            <strong>
+                                {formatMoney(
+                                    selectedSalary.monthly_salary
+                                )}
+                            </strong>
+                        </div>
+
+                        <div className="detail-row">
+                            <span>
+                                Overdue Days
+                            </span>
+
+                            <strong>
+                                {Number(
+                                    selectedSalary.overdue_days || 0
+                                )}{" "}
+                                day(s)
+                            </strong>
+                        </div>
+
+                        <div className="detail-row">
+                            <span>
+                                Late Salary Compensation
+                            </span>
+
+                            <strong>
+                                {formatMoney(
+                                    selectedSalary.late_compensation || 0
+                                )}
+                            </strong>
+                        </div>
+
+                        <div className="detail-row">
+                            <span>
+                                Total Salary Received
+                            </span>
+
+                            <strong>
+                                {formatMoney(
+                                    selectedSalary.total_payable ??
+                                        selectedSalary.monthly_salary
+                                )}
+                            </strong>
                         </div>
 
                         <div className="detail-row">
