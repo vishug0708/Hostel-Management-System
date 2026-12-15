@@ -102,6 +102,11 @@ async function ensureSalarySchema() {
                     "CREATE INDEX idx_salary_archived ON salary (is_archived)"
                 );
             }
+            if (!idxNames.has("idx_salary_period_status")) {
+                await db.query(
+                    "CREATE INDEX idx_salary_period_status ON salary (is_archived, salary_year, salary_month, payment_status)"
+                );
+            }
 
             // Safely archive unresolved pending orphaned rows inside a transaction (never delete)
             await db.query(
@@ -199,49 +204,58 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
         try {
             await connection.beginTransaction();
 
-            const [staffRows] = await connection.query(
-                `SELECT id, salary, created_at
+            const [staffInsertRes] = await connection.query(
+                `INSERT IGNORE INTO salary
+                    (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
+                 SELECT id, 'staff', ?, ?, COALESCE(salary, 0), 'pending'
                  FROM staff
-                 WHERE LOWER(status) = 'active'`
+                 WHERE LOWER(status) = 'active'
+                   AND (
+                       created_at IS NULL
+                       OR DATE_FORMAT(CONVERT_TZ(created_at, '+00:00', '+05:30'), '%Y-%m') <= ?
+                   )`,
+                [month, year, periodKey]
             );
 
-            const [rectorRows] = await connection.query(
-                `SELECT id, salary
+            const [rectorInsertRes] = await connection.query(
+                `INSERT IGNORE INTO salary
+                    (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
+                 SELECT id, 'rector', ?, ?, COALESCE(salary, 0), 'pending'
                  FROM rectors
-                 WHERE LOWER(status) = 'active'`
+                 WHERE LOWER(status) = 'active'`,
+                [month, year]
             );
 
-            let insertedCount = 0;
+            // Reconcile any current-month pending 0.00 rows where employee salary was configured (> 0)
+            await connection.query(
+                `UPDATE salary s
+                 INNER JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+                 SET s.monthly_salary = st.salary
+                 WHERE s.salary_month = ? AND s.salary_year = ?
+                   AND COALESCE(s.is_archived, 0) = 0
+                   AND s.payment_status = 'pending'
+                   AND COALESCE(s.razorpay_status, '') <> 'processing'
+                   AND COALESCE(s.monthly_salary, 0) = 0
+                   AND COALESCE(st.salary, 0) > 0`,
+                [month, year]
+            );
 
-            for (const person of staffRows) {
-                if (person.created_at) {
-                    const joined = getKolkataDateParts(new Date(person.created_at));
-                    if (
-                        joined.year > year ||
-                        (joined.year === year && joined.month > month)
-                    ) {
-                        continue;
-                    }
-                }
+            await connection.query(
+                `UPDATE salary s
+                 INNER JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+                 SET s.monthly_salary = r.salary
+                 WHERE s.salary_month = ? AND s.salary_year = ?
+                   AND COALESCE(s.is_archived, 0) = 0
+                   AND s.payment_status = 'pending'
+                   AND COALESCE(s.razorpay_status, '') <> 'processing'
+                   AND COALESCE(s.monthly_salary, 0) = 0
+                   AND COALESCE(r.salary, 0) > 0`,
+                [month, year]
+            );
 
-                const [res] = await connection.query(
-                    `INSERT IGNORE INTO salary
-                        (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
-                     VALUES (?, 'staff', ?, ?, ?, 'pending')`,
-                    [person.id, month, year, Number(person.salary || 0)]
-                );
-                if (res.affectedRows > 0) insertedCount += 1;
-            }
-
-            for (const person of rectorRows) {
-                const [res] = await connection.query(
-                    `INSERT IGNORE INTO salary
-                        (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
-                     VALUES (?, 'rector', ?, ?, ?, 'pending')`,
-                    [person.id, month, year, Number(person.salary || 0)]
-                );
-                if (res.affectedRows > 0) insertedCount += 1;
-            }
+            const insertedCount =
+                Number(staffInsertRes.affectedRows || 0) +
+                Number(rectorInsertRes.affectedRows || 0);
 
             const [pendingSummary] = await connection.query(
                 `SELECT COUNT(*) AS cnt, COALESCE(SUM(s.monthly_salary), 0) AS total_amount
@@ -255,8 +269,19 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                 [month, year]
             );
 
-            const [pendingRows] = await connection.query(
-                `SELECT s.id, s.person_id, s.person_type
+            const label = `${getMonthName(month, year)} ${year}`;
+
+            await connection.query(
+                `INSERT IGNORE INTO salary_notifications
+                    (person_id, person_type, salary_id, notification_type, title, message, link)
+                 SELECT
+                    s.person_id,
+                    s.person_type,
+                    s.id,
+                    'due',
+                    'Salary Due',
+                    ?,
+                    CASE WHEN s.person_type = 'staff' THEN '/staff/salary' ELSE '/rector/salary' END
                  FROM salary s
                  LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
                  LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
@@ -264,27 +289,8 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                    AND COALESCE(s.is_archived, 0) = 0
                    AND COALESCE(s.monthly_salary, 0) > 0
                    AND ((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))`,
-                [month, year]
+                [`Your salary for ${label} is pending.`, month, year]
             );
-
-            const label = `${getMonthName(month, year)} ${year}`;
-
-            for (const salary of pendingRows) {
-                await connection.query(
-                    `INSERT IGNORE INTO salary_notifications
-                        (person_id, person_type, salary_id, notification_type, title, message, link)
-                     VALUES (?, ?, ?, 'due', 'Salary Due', ?, ?)`,
-                    [
-                        salary.person_id,
-                        salary.person_type,
-                        salary.id,
-                        `Your salary for ${label} is pending.`,
-                        salary.person_type === "staff"
-                            ? "/staff/salary"
-                            : "/rector/salary"
-                    ]
-                );
-            }
 
             const totalPendingCount = Number(pendingSummary[0]?.cnt || 0);
             const totalPayable = Number(pendingSummary[0]?.total_amount || 0);
@@ -310,8 +316,6 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                 month,
                 year,
                 insertedCount,
-                staffCount: staffRows.length,
-                rectorCount: rectorRows.length,
                 salaryCount: totalPendingCount,
                 totalPayable
             };

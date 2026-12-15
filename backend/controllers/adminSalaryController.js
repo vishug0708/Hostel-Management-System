@@ -166,7 +166,7 @@ const listSalaries = async (req, res, fixedFilters = {}) => {
     if (!requireAdmin(req, res)) return;
 
     try {
-        await generateMonthlySalaryRecords({ force: true });
+        await generateMonthlySalaryRecords();
         const salaries = await buildSalaryQuery({
             personType: fixedFilters.personType ?? req.query.person_type ?? null,
             paymentStatus:
