@@ -5,10 +5,14 @@ const jwt = require("jsonwebtoken");
 const {
     ensureSalarySchema,
     generateMonthlySalaryRecords,
+    processAdminSalaryReminders,
     createPaidNotification,
     generateTransactionReference,
     generateReceiptNumber,
     getKolkataDateParts,
+    getPreviousWorkingPeriod,
+    getPaymentWindowForSalaryPeriod,
+    computeSalaryCycleStatus,
     getMonthName,
     buildSalaryReceiptPdfBuffer
 } = require("../services/salaryService");
@@ -159,7 +163,10 @@ const buildSalaryQuery = async ({
     `;
 
     const [rows] = await db.query(query, params);
-    return rows;
+    return rows.map((row) => ({
+        ...row,
+        ...computeSalaryCycleStatus(row)
+    }));
 };
 
 const listSalaries = async (req, res, fixedFilters = {}) => {
@@ -183,11 +190,29 @@ const listSalaries = async (req, res, fixedFilters = {}) => {
             `SELECT COUNT(*) AS cnt FROM salary WHERE COALESCE(is_archived, 0) = 1`
         );
 
+        const prevPeriod = getPreviousWorkingPeriod();
+        const prevWindow = getPaymentWindowForSalaryPeriod(
+            prevPeriod.salaryMonth,
+            prevPeriod.salaryYear
+        );
+
         return res.json({
             success: true,
             salaries,
             orphanedCount,
-            archivedOrphanCount: Number(archivedRows[0]?.cnt || 0)
+            archivedOrphanCount: Number(archivedRows[0]?.cnt || 0),
+            cycle: {
+                salaryMonth: prevPeriod.salaryMonth,
+                salaryYear: prevPeriod.salaryYear,
+                salaryPeriodLabel: `${getMonthName(
+                    prevPeriod.salaryMonth,
+                    prevPeriod.salaryYear
+                )} ${prevPeriod.salaryYear}`,
+                windowStart: prevWindow.windowStart,
+                windowEnd: prevWindow.windowEnd,
+                windowStartDisplay: prevWindow.windowStartDisplay,
+                windowEndDisplay: prevWindow.windowEndDisplay
+            }
         });
     } catch (error) {
         console.error("Load salaries error:", error);
@@ -575,6 +600,7 @@ const getAdminSalaryNotifications = async (req, res) => {
     try {
         await ensureSalarySchema();
         await generateMonthlySalaryRecords();
+        await processAdminSalaryReminders();
 
         const [rows] = await db.query(
             `SELECT id, notification_type, title, message, link, period_key, is_read, created_at
@@ -687,6 +713,16 @@ const createSalaryCheckoutOrder = async (req, res) => {
             return res.status(400).json({
                 success: false,
                 message: "Cannot process payment for a zero-salary record."
+            });
+        }
+        const cycleInfo = computeSalaryCycleStatus(salary);
+        if (cycleInfo.computed_status === "upcoming") {
+            return res.status(400).json({
+                success: false,
+                message: `Payment window for ${getMonthName(
+                    salary.salary_month,
+                    salary.salary_year
+                )} ${salary.salary_year} opens on ${cycleInfo.payment_window_start_display}. Early payments are not allowed.`
             });
         }
 
@@ -815,6 +851,14 @@ const verifySalaryCheckoutPayment = async (req, res) => {
         if (String(salary.payment_status).toLowerCase() === "paid") {
             await connection.rollback();
             return res.status(400).json({ success: false, message: "This salary has already been paid." });
+        }
+        const cycleInfo = computeSalaryCycleStatus(salary);
+        if (cycleInfo.computed_status === "upcoming") {
+            await connection.rollback();
+            return res.status(400).json({
+                success: false,
+                message: `Payment window opens on ${cycleInfo.payment_window_start_display}. Early payments are not allowed.`
+            });
         }
 
         const { isoDate } = getKolkataDateParts();

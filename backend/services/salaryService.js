@@ -8,15 +8,21 @@ let lastGeneratedPeriodKey = null;
 let inFlightGeneration = null;
 let schedulerHandle = null;
 
+function pad2(n) {
+    return String(n).padStart(2, "0");
+}
+
 /**
- * Return current date parts in Asia/Kolkata timezone.
+ * Return current date & hour parts in Asia/Kolkata timezone.
  */
 function getKolkataDateParts(date = new Date()) {
     const formatter = new Intl.DateTimeFormat("en-CA", {
         timeZone: KOLKATA_TZ,
         year: "numeric",
         month: "2-digit",
-        day: "2-digit"
+        day: "2-digit",
+        hour: "2-digit",
+        hour12: false
     });
     const parts = formatter.formatToParts(date);
     const map = {};
@@ -26,12 +32,100 @@ function getKolkataDateParts(date = new Date()) {
     const year = Number(map.year);
     const month = Number(map.month);
     const day = Number(map.day);
+    const hour = Number(map.hour) % 24;
     return {
         year,
         month,
         day,
+        hour,
         isoDate: `${map.year}-${map.month}-${map.day}`,
         periodKey: `${map.year}-${map.month}`
+    };
+}
+
+/**
+ * Compute the previous working month from a reference date in Asia/Kolkata.
+ * Handles Jan -> Dec (year - 1) transitions dynamically.
+ */
+function getPreviousWorkingPeriod(date = new Date()) {
+    const now = getKolkataDateParts(date);
+    const salaryMonth = now.month === 1 ? 12 : now.month - 1;
+    const salaryYear = now.month === 1 ? now.year - 1 : now.year;
+    const payMonth = now.month;
+    const payYear = now.year;
+    return {
+        salaryMonth,
+        salaryYear,
+        salaryPeriodKey: `${salaryYear}-${pad2(salaryMonth)}`,
+        payMonth,
+        payYear,
+        windowStart: `${payYear}-${pad2(payMonth)}-05`,
+        windowEnd: `${payYear}-${pad2(payMonth)}-10`,
+        now
+    };
+}
+
+/**
+ * Compute the 5th-10th payment window (in the following month) for any salary period.
+ */
+function getPaymentWindowForSalaryPeriod(salaryMonth, salaryYear) {
+    const m = Number(salaryMonth);
+    const y = Number(salaryYear);
+    const payMonth = m === 12 ? 1 : m + 1;
+    const payYear = m === 12 ? y + 1 : y;
+    const windowStart = `${payYear}-${pad2(payMonth)}-05`;
+    const windowEnd = `${payYear}-${pad2(payMonth)}-10`;
+    const fmt = (iso) =>
+        new Date(`${iso}T00:00:00+05:30`).toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: KOLKATA_TZ
+        });
+    return {
+        payMonth,
+        payYear,
+        windowStart,
+        windowEnd,
+        windowStartDisplay: fmt(windowStart),
+        windowEndDisplay: fmt(windowEnd)
+    };
+}
+
+/**
+ * Compute dynamic lifecycle status:
+ * paid | not_configured | upcoming | pending | overdue
+ */
+function computeSalaryCycleStatus(row, referenceDate = new Date()) {
+    const { isoDate } = getKolkataDateParts(referenceDate);
+    const window = getPaymentWindowForSalaryPeriod(
+        row.salary_month,
+        row.salary_year
+    );
+    const paymentStatus = String(row.payment_status || "").toLowerCase();
+    const amount = Number(row.monthly_salary || 0);
+
+    let computedStatus = "pending";
+    if (paymentStatus === "paid") {
+        computedStatus = "paid";
+    } else if (amount <= 0) {
+        computedStatus = "not_configured";
+    } else if (isoDate < window.windowStart) {
+        computedStatus = "upcoming";
+    } else if (isoDate > window.windowEnd) {
+        computedStatus = "overdue";
+    } else {
+        computedStatus = "pending";
+    }
+
+    return {
+        computed_status: computedStatus,
+        payment_window_start: window.windowStart,
+        payment_window_end: window.windowEnd,
+        payment_window_start_display: window.windowStartDisplay,
+        payment_window_end_display: window.windowEndDisplay,
+        payment_deadline: window.windowEnd,
+        payment_deadline_display: window.windowEndDisplay
     };
 }
 
@@ -140,11 +234,11 @@ async function ensureSalarySchema() {
             if (
                 notifColMap.notification_type &&
                 !String(notifColMap.notification_type.Type).includes(
-                    "'monthly_generated'"
+                    "'overdue_alert'"
                 )
             ) {
                 await db.query(
-                    "ALTER TABLE salary_notifications MODIFY COLUMN notification_type ENUM('due','paid','monthly_generated') NOT NULL"
+                    "ALTER TABLE salary_notifications MODIFY COLUMN notification_type ENUM('due','paid','monthly_generated','payment_reminder','overdue_alert') NOT NULL"
                 );
             }
             if (notifColMap.salary_id && notifColMap.salary_id.Null === "NO") {
@@ -183,13 +277,17 @@ async function ensureSalarySchema() {
 }
 
 /**
- * Generate monthly salary records for eligible active staff & rectors.
+ * Generate previous working month's salary records for eligible active staff & rectors.
  * Idempotent & concurrency-safe via unique_monthly_salary constraint.
  */
-async function generateMonthlySalaryRecords({ force = false } = {}) {
+async function generateMonthlySalaryRecords({ force = false, referenceDate = new Date() } = {}) {
     await ensureSalarySchema();
 
-    const { month, year, periodKey } = getKolkataDateParts();
+    const {
+        salaryMonth: month,
+        salaryYear: year,
+        salaryPeriodKey: periodKey
+    } = getPreviousWorkingPeriod(referenceDate);
 
     if (!force && lastGeneratedPeriodKey === periodKey) {
         return { month, year, skipped: true };
@@ -226,7 +324,7 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                 [month, year]
             );
 
-            // Reconcile any current-month pending 0.00 rows where employee salary was configured (> 0)
+            // Reconcile any unpaid 0.00 rows in the active working month if employee salary was configured (> 0)
             await connection.query(
                 `UPDATE salary s
                  INNER JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
@@ -289,21 +387,22 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
                    AND COALESCE(s.is_archived, 0) = 0
                    AND COALESCE(s.monthly_salary, 0) > 0
                    AND ((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))`,
-                [`Your salary for ${label} is pending.`, month, year]
+                [`Your salary for ${label} is ready for the monthly payment cycle.`, month, year]
             );
 
             const totalPendingCount = Number(pendingSummary[0]?.cnt || 0);
             const totalPayable = Number(pendingSummary[0]?.total_amount || 0);
 
             if (totalPendingCount > 0) {
+                const win = getPaymentWindowForSalaryPeriod(month, year);
                 await connection.query(
                     `INSERT IGNORE INTO salary_notifications
                         (person_id, person_type, salary_id, notification_type, title, message, link, period_key)
                      VALUES (0, 'admin', NULL, 'monthly_generated', 'Monthly Salary Due', ?, '/admin/salary/pending', ?)`,
                     [
-                        `Staff and Rector salaries for ${label} are ready for payment. Eligible employees: ${totalPendingCount}, Pending amount: ${formatInr(
+                        `Staff and Rector salaries for ${label} are ready (${totalPendingCount} employees, ${formatInr(
                             totalPayable
-                        )}.`,
+                        )}). Payment window: ${win.windowStartDisplay} – ${win.windowEndDisplay}.`,
                         periodKey
                     ]
                 );
@@ -332,21 +431,101 @@ async function generateMonthlySalaryRecords({ force = false } = {}) {
 }
 
 /**
- * Start reliable monthly salary scheduler + startup catch-up (Asia/Kolkata).
+ * Evaluate and dispatch automated Admin salary reminders:
+ * - 5th to 10th at/after 9:00 AM IST: daily reminder if unpaid payable salaries exist
+ * - 11th+: overdue alert if unpaid payable salaries remain
+ */
+async function processAdminSalaryReminders(referenceDate = new Date()) {
+    await ensureSalarySchema();
+    const {
+        salaryMonth,
+        salaryYear,
+        payMonth,
+        payYear,
+        windowStartDisplay,
+        windowEndDisplay,
+        now
+    } = (() => {
+        const p = getPreviousWorkingPeriod(referenceDate);
+        const w = getPaymentWindowForSalaryPeriod(p.salaryMonth, p.salaryYear);
+        return { ...p, ...w };
+    })();
+
+    const [summaryRows] = await db.query(
+        `SELECT COUNT(*) AS cnt, COALESCE(SUM(s.monthly_salary), 0) AS total_amount
+         FROM salary s
+         LEFT JOIN staff st ON s.person_type = 'staff' AND s.person_id = st.id
+         LEFT JOIN rectors r ON s.person_type = 'rector' AND s.person_id = r.id
+         WHERE s.salary_month = ? AND s.salary_year = ? AND s.payment_status = 'pending'
+           AND COALESCE(s.is_archived, 0) = 0
+           AND COALESCE(s.monthly_salary, 0) > 0
+           AND ((s.person_type = 'staff' AND st.id IS NOT NULL) OR (s.person_type = 'rector' AND r.id IS NOT NULL))`,
+        [salaryMonth, salaryYear]
+    );
+
+    const unpaidCount = Number(summaryRows[0]?.cnt || 0);
+    const unpaidAmount = Number(summaryRows[0]?.total_amount || 0);
+
+    if (unpaidCount === 0) {
+        return { skipped: true, reason: "no_unpaid_salaries" };
+    }
+
+    const label = `${getMonthName(salaryMonth, salaryYear)} ${salaryYear}`;
+
+    // 5th to 10th daily reminder at/after 9:00 AM IST
+    if (now.day >= 5 && now.day <= 10 && now.hour >= 9) {
+        const dailyKey = `rem-${payYear}-${pad2(payMonth)}-${pad2(now.day)}`;
+        const [res] = await db.query(
+            `INSERT IGNORE INTO salary_notifications
+                (person_id, person_type, salary_id, notification_type, title, message, link, period_key)
+             VALUES (0, 'admin', NULL, 'payment_reminder', 'Salary Payment Reminder', ?, '/admin/salary/pending', ?)`,
+            [
+                `${label} salaries pending: ${unpaidCount} employee(s), total ${formatInr(
+                    unpaidAmount
+                )}. Payment deadline: ${windowEndDisplay}.`,
+                dailyKey
+            ]
+        );
+        return { sent: res.affectedRows > 0, type: "payment_reminder", key: dailyKey, unpaidCount, unpaidAmount };
+    }
+
+    // 11th+ overdue notification (once per cycle)
+    if (now.day >= 11) {
+        const overdueKey = `overdue-${payYear}-${pad2(payMonth)}`;
+        const [res] = await db.query(
+            `INSERT IGNORE INTO salary_notifications
+                (person_id, person_type, salary_id, notification_type, title, message, link, period_key)
+             VALUES (0, 'admin', NULL, 'overdue_alert', 'Overdue Salary Alert', ?, '/admin/salary/pending', ?)`,
+            [
+                `${label} salaries are overdue: ${unpaidCount} employee(s) remain unpaid (${formatInr(
+                    unpaidAmount
+                )}). Payment window (${windowStartDisplay} – ${windowEndDisplay}) has ended.`,
+                overdueKey
+            ]
+        );
+        return { sent: res.affectedRows > 0, type: "overdue_alert", key: overdueKey, unpaidCount, unpaidAmount };
+    }
+
+    return { skipped: true, reason: "outside_reminder_window" };
+}
+
+/**
+ * Start reliable monthly salary cycle scheduler + startup catch-up (Asia/Kolkata).
  */
 function startSalaryScheduler() {
-    generateMonthlySalaryRecords().catch((err) => {
-        console.warn("Initial monthly salary catch-up warning:", err.message);
-    });
+    const runCycle = () =>
+        generateMonthlySalaryRecords()
+            .then(() => processAdminSalaryReminders())
+            .catch((err) => {
+                console.warn("Salary cycle scheduler warning:", err.message);
+            });
+
+    runCycle();
 
     if (schedulerHandle) return schedulerHandle;
 
-    // Check every 6 hours so missed 1st-of-month runs are caught up even after restarts
-    schedulerHandle = setInterval(() => {
-        generateMonthlySalaryRecords().catch((err) => {
-            console.warn("Scheduled monthly salary check warning:", err.message);
-        });
-    }, 6 * 60 * 60 * 1000);
+    // Check every 15 minutes so 1st-of-month generation and 9:00 AM IST reminders fire reliably
+    schedulerHandle = setInterval(runCycle, 15 * 60 * 1000);
 
     if (typeof schedulerHandle.unref === "function") {
         schedulerHandle.unref();
@@ -566,10 +745,10 @@ async function syncEmployeeCurrentMonthSalary(
 ) {
     await ensureSalarySchema();
     const numericSalary = Number(salary || 0);
-    const { month, year } = getKolkataDateParts();
+    const { salaryMonth: month, salaryYear: year } = getPreviousWorkingPeriod();
 
     const [existing] = await connectionOrDb.query(
-        `SELECT id, payment_status, razorpay_status, is_archived
+        `SELECT id, monthly_salary, payment_status, razorpay_status, is_archived
          FROM salary
          WHERE person_id = ? AND person_type = ? AND salary_month = ? AND salary_year = ?
          LIMIT 1
@@ -585,7 +764,13 @@ async function syncEmployeeCurrentMonthSalary(
         if (String(row.razorpay_status || "").toLowerCase() === "processing") {
             return;
         }
-        if (Number(row.is_archived || 0) === 0 && numericSalary >= 0) {
+        // Only sync unpaid 0.00 (Not Configured) records in the active working month;
+        // do not overwrite existing positive historical/configured monthly salaries retroactively.
+        if (
+            Number(row.is_archived || 0) === 0 &&
+            Number(row.monthly_salary || 0) <= 0 &&
+            numericSalary > 0
+        ) {
             await connectionOrDb.query(
                 `UPDATE salary
                  SET monthly_salary = ?
@@ -596,24 +781,25 @@ async function syncEmployeeCurrentMonthSalary(
         return;
     }
 
-    if (String(status || "").toLowerCase() === "active" && numericSalary >= 0) {
-        await connectionOrDb.query(
-            `INSERT IGNORE INTO salary
-                (person_id, person_type, salary_month, salary_year, monthly_salary, payment_status)
-             VALUES (?, ?, ?, ?, ?, 'pending')`,
-            [Number(personId), personType, month, year, numericSalary]
-        );
+    // Do not auto-create previous working month's salary for newly joined employees;
+    // their configured salary will be generated on the 1st of the next month.
+    if (String(status || "").toLowerCase() === "active" && numericSalary < 0) {
+        return;
     }
 }
 
 module.exports = {
     ensureSalarySchema,
     generateMonthlySalaryRecords,
+    processAdminSalaryReminders,
     startSalaryScheduler,
     createPaidNotification,
     generateTransactionReference,
     generateReceiptNumber,
     getKolkataDateParts,
+    getPreviousWorkingPeriod,
+    getPaymentWindowForSalaryPeriod,
+    computeSalaryCycleStatus,
     getMonthName,
     buildSalaryReceiptPdfBuffer,
     fetchOwnedSalaryReceipt,
