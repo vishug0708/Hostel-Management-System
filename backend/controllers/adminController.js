@@ -552,6 +552,8 @@ const getAdminDashboard = async (req, res) => {
                     s.salary_month,
                     s.salary_year,
                     s.monthly_salary,
+                    s.late_compensation,
+                    s.total_payable,
                     s.receipt_number,
                     s.transaction_reference,
                     COALESCE(s.paid_at, s.payment_date) AS timestamp,
@@ -576,7 +578,16 @@ const getAdminDashboard = async (req, res) => {
                     Number(row.salary_month) - 1,
                     1
                 ).toLocaleString("en-IN", { month: "long" });
-                const amt = Number(row.monthly_salary || 0).toLocaleString("en-IN");
+                const lateComp = Number(row.late_compensation || 0);
+                const totalPaid =
+                    row.total_payable !== null && row.total_payable !== undefined
+                        ? Number(row.total_payable)
+                        : Number(row.monthly_salary || 0) + lateComp;
+                const amt = totalPaid.toLocaleString("en-IN");
+                const compNote =
+                    lateComp > 0
+                        ? ` (incl. ₹${lateComp.toLocaleString("en-IN")} late compensation)`
+                        : "";
                 const name = row.person_name || `Employee #${row.person_id}`;
                 const code = row.person_code ? ` (${row.person_code})` : "";
                 const receipt =
@@ -586,7 +597,7 @@ const getAdminDashboard = async (req, res) => {
                     id: `salary-pay-${row.id}`,
                     type: "salary_payment",
                     title: "Salary Payment Completed",
-                    description: `${monthLabel} ${row.salary_year} salary of ₹${amt} processed for ${name}${code}.`,
+                    description: `${monthLabel} ${row.salary_year} salary of ₹${amt}${compNote} processed for ${name}${code}.`,
                     meta: receipt,
                     timestamp: row.timestamp
                 });

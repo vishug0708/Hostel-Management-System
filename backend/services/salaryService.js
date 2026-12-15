@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const db = require("../config/database");
 
 const KOLKATA_TZ = "Asia/Kolkata";
+const LATE_COMPENSATION_PER_DAY = 50;
 let schemaReady = false;
 let schemaInitPromise = null;
 let lastGeneratedPeriodKey = null;
@@ -92,8 +93,18 @@ function getPaymentWindowForSalaryPeriod(salaryMonth, salaryYear) {
     };
 }
 
+function diffCalendarDays(laterIsoDate, earlierIsoDate) {
+    if (!laterIsoDate || !earlierIsoDate) return 0;
+    const [ly, lm, ld] = String(laterIsoDate).split("-").map(Number);
+    const [ey, em, ed] = String(earlierIsoDate).split("-").map(Number);
+    if (!ly || !lm || !ld || !ey || !em || !ed) return 0;
+    const laterUtc = Date.UTC(ly, lm - 1, ld);
+    const earlierUtc = Date.UTC(ey, em - 1, ed);
+    return Math.max(0, Math.round((laterUtc - earlierUtc) / 86400000));
+}
+
 /**
- * Compute dynamic lifecycle status:
+ * Compute dynamic lifecycle status & late compensation:
  * paid | not_configured | upcoming | pending | overdue
  */
 function computeSalaryCycleStatus(row, referenceDate = new Date()) {
@@ -103,23 +114,42 @@ function computeSalaryCycleStatus(row, referenceDate = new Date()) {
         row.salary_year
     );
     const paymentStatus = String(row.payment_status || "").toLowerCase();
-    const amount = Number(row.monthly_salary || 0);
+    const baseSalary = Number(row.monthly_salary || 0);
 
     let computedStatus = "pending";
+    let overdueDays = 0;
+    let lateCompensation = 0;
+    let totalPayable = baseSalary;
+
     if (paymentStatus === "paid") {
         computedStatus = "paid";
-    } else if (amount <= 0) {
+        overdueDays = Math.max(0, Number(row.overdue_days || 0));
+        lateCompensation = Math.max(0, Number(row.late_compensation || 0));
+        totalPayable =
+            row.total_payable !== null && row.total_payable !== undefined
+                ? Number(row.total_payable)
+                : baseSalary + lateCompensation;
+    } else if (baseSalary <= 0) {
         computedStatus = "not_configured";
+        overdueDays = 0;
+        lateCompensation = 0;
+        totalPayable = 0;
     } else if (isoDate < window.windowStart) {
         computedStatus = "upcoming";
     } else if (isoDate > window.windowEnd) {
         computedStatus = "overdue";
+        overdueDays = diffCalendarDays(isoDate, window.windowEnd);
+        lateCompensation = overdueDays * LATE_COMPENSATION_PER_DAY;
+        totalPayable = baseSalary + lateCompensation;
     } else {
         computedStatus = "pending";
     }
 
     return {
         computed_status: computedStatus,
+        overdue_days: overdueDays,
+        late_compensation: lateCompensation,
+        total_payable: totalPayable,
         payment_window_start: window.windowStart,
         payment_window_end: window.windowEnd,
         payment_window_start_display: window.windowStartDisplay,
@@ -176,6 +206,21 @@ async function ensureSalarySchema() {
             if (!colNames.has("archive_reason")) {
                 await db.query(
                     "ALTER TABLE salary ADD COLUMN archive_reason VARCHAR(255) NULL AFTER archived_at"
+                );
+            }
+            if (!colNames.has("overdue_days")) {
+                await db.query(
+                    "ALTER TABLE salary ADD COLUMN overdue_days INT NOT NULL DEFAULT 0 AFTER monthly_salary"
+                );
+            }
+            if (!colNames.has("late_compensation")) {
+                await db.query(
+                    "ALTER TABLE salary ADD COLUMN late_compensation DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER overdue_days"
+                );
+            }
+            if (!colNames.has("total_payable")) {
+                await db.query(
+                    "ALTER TABLE salary ADD COLUMN total_payable DECIMAL(10,2) NULL AFTER late_compensation"
                 );
             }
 
@@ -489,21 +534,38 @@ async function processAdminSalaryReminders(referenceDate = new Date()) {
         return { sent: res.affectedRows > 0, type: "payment_reminder", key: dailyKey, unpaidCount, unpaidAmount };
     }
 
-    // 11th+ overdue notification (once per cycle)
+    // 11th+ consolidated daily overdue notification with compensation details
     if (now.day >= 11) {
-        const overdueKey = `overdue-${payYear}-${pad2(payMonth)}`;
+        const overdueKey = `overdue-${payYear}-${pad2(payMonth)}-${pad2(now.day)}`;
+        const overdueDays = diffCalendarDays(
+            now.isoDate,
+            `${payYear}-${pad2(payMonth)}-10`
+        );
+        const totalCompensation = unpaidCount * overdueDays * LATE_COMPENSATION_PER_DAY;
+        const totalPayable = unpaidAmount + totalCompensation;
         const [res] = await db.query(
             `INSERT IGNORE INTO salary_notifications
                 (person_id, person_type, salary_id, notification_type, title, message, link, period_key)
              VALUES (0, 'admin', NULL, 'overdue_alert', 'Overdue Salary Alert', ?, '/admin/salary/pending', ?)`,
             [
-                `${label} salaries are overdue: ${unpaidCount} employee(s) remain unpaid (${formatInr(
+                `${label} salaries are overdue by ${overdueDays} day(s): ${unpaidCount} employee(s) unpaid. Base: ${formatInr(
                     unpaidAmount
-                )}). Payment window (${windowStartDisplay} – ${windowEndDisplay}) has ended.`,
+                )}, Late Compensation: ${formatInr(
+                    totalCompensation
+                )}, Total Payable: ${formatInr(totalPayable)}.`,
                 overdueKey
             ]
         );
-        return { sent: res.affectedRows > 0, type: "overdue_alert", key: overdueKey, unpaidCount, unpaidAmount };
+        return {
+            sent: res.affectedRows > 0,
+            type: "overdue_alert",
+            key: overdueKey,
+            unpaidCount,
+            unpaidAmount,
+            overdueDays,
+            totalCompensation,
+            totalPayable
+        };
     }
 
     return { skipped: true, reason: "outside_reminder_window" };
@@ -550,7 +612,19 @@ async function createPaidNotification(connectionOrDb, salary, paymentDate) {
     }`;
     const link =
         salary.person_type === "staff" ? "/staff/salary" : "/rector/salary";
-    const amountText = formatInr(salary.monthly_salary);
+    const baseAmount = Number(salary.monthly_salary || 0);
+    const lateComp = Number(salary.late_compensation || 0);
+    const totalPaid =
+        salary.total_payable !== null && salary.total_payable !== undefined
+            ? Number(salary.total_payable)
+            : baseAmount + lateComp;
+    const amountText = formatInr(totalPaid);
+    const compNote =
+        lateComp > 0
+            ? ` (includes ${formatInr(lateComp)} late salary compensation for ${Number(
+                  salary.overdue_days || 0
+              )} overdue day(s))`
+            : "";
 
     await connectionOrDb.query(
         `INSERT INTO salary_notifications
@@ -564,7 +638,7 @@ async function createPaidNotification(connectionOrDb, salary, paymentDate) {
             salary.person_id,
             salary.person_type,
             salary.id,
-            `Your ${label} salary of ${amountText} has been processed${
+            `Your ${label} salary of ${amountText}${compNote} has been processed${
                 paymentDate ? ` on ${paymentDate}` : ""
             }. Your salary receipt is available in the Salary menu.`,
             link
@@ -584,10 +658,22 @@ function buildSalaryReceiptPdfBuffer(receipt) {
             .replace(/\(/g, "\\(")
             .replace(/\)/g, "\\)");
 
-    const amountStr = `INR ${Number(receipt.monthly_salary || 0).toLocaleString(
-        "en-IN",
-        { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-    )}`;
+    const baseAmount = Number(receipt.monthly_salary || 0);
+    const overdueDays = Number(receipt.overdue_days || 0);
+    const lateComp = Number(receipt.late_compensation || 0);
+    const totalPaid = Number(
+        receipt.total_payable ?? receipt.paid_amount ?? baseAmount + lateComp
+    );
+
+    const fmtInr = (val) =>
+        `INR ${Number(val || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })}`;
+
+    const baseStr = fmtInr(baseAmount);
+    const compStr = fmtInr(lateComp);
+    const totalStr = fmtInr(totalPaid);
     const periodStr = `${getMonthName(
         receipt.salary_month,
         receipt.salary_year
@@ -603,13 +689,15 @@ function buildSalaryReceiptPdfBuffer(receipt) {
         { text: `Employee ID         : ${receipt.person_code}`, size: 11, bold: false, y: 622, color: "0.06 0.09 0.16" },
         { text: `Employee Type/Role  : ${receipt.person_role}`, size: 11, bold: false, y: 602, color: "0.06 0.09 0.16" },
         { text: `Salary Period       : ${periodStr}`, size: 11, bold: false, y: 582, color: "0.06 0.09 0.16" },
-        { text: `Monthly Salary      : ${amountStr}`, size: 11, bold: false, y: 562, color: "0.06 0.09 0.16" },
-        { text: `Paid Amount         : ${amountStr}`, size: 11, bold: true, y: 542, color: "0.06 0.46 0.43" },
-        { text: `Payment Date        : ${receipt.payment_date_display}`, size: 11, bold: false, y: 522, color: "0.06 0.09 0.16" },
-        { text: `Payment Method      : ${receipt.payment_method || "Simulated Payment"}`, size: 11, bold: false, y: 502, color: "0.06 0.09 0.16" },
-        { text: `Payment Reference   : ${receipt.transaction_reference}`, size: 11, bold: false, y: 482, color: "0.06 0.09 0.16" },
-        { text: "--------------------------------------------------------------------------------", size: 10, bold: false, y: 458, color: "0.80 0.84 0.89" },
-        { text: "Note: This is a system-generated Simulated Payment receipt.", size: 9, bold: false, y: 438, color: "0.39 0.45 0.55" }
+        { text: `Base Monthly Salary : ${baseStr}`, size: 11, bold: false, y: 562, color: "0.06 0.09 0.16" },
+        { text: `Overdue Days        : ${overdueDays} day(s)`, size: 11, bold: false, y: 542, color: "0.06 0.09 0.16" },
+        { text: `Late Compensation   : ${compStr} (INR 50/day)`, size: 11, bold: false, y: 522, color: "0.06 0.09 0.16" },
+        { text: `Total Paid Amount   : ${totalStr}`, size: 11, bold: true, y: 502, color: "0.06 0.46 0.43" },
+        { text: `Payment Date        : ${receipt.payment_date_display}`, size: 11, bold: false, y: 482, color: "0.06 0.09 0.16" },
+        { text: `Payment Method      : ${receipt.payment_method || "Simulated Payment"}`, size: 11, bold: false, y: 462, color: "0.06 0.09 0.16" },
+        { text: `Payment Reference   : ${receipt.transaction_reference}`, size: 11, bold: false, y: 442, color: "0.06 0.09 0.16" },
+        { text: "--------------------------------------------------------------------------------", size: 10, bold: false, y: 418, color: "0.80 0.84 0.89" },
+        { text: "Note: This is a system-generated Simulated Payment receipt.", size: 9, bold: false, y: 398, color: "0.39 0.45 0.55" }
     ];
 
     const streamParts = lines.map((l) => {
@@ -658,6 +746,9 @@ async function fetchOwnedSalaryReceipt(personType, personId, salaryId) {
             s.salary_month,
             s.salary_year,
             s.monthly_salary,
+            s.overdue_days,
+            s.late_compensation,
+            s.total_payable,
             s.payment_status,
             s.payment_date,
             s.paid_at,
@@ -727,7 +818,18 @@ async function fetchOwnedSalaryReceipt(personType, personId, salaryId) {
                 row.salary_year
             )} ${row.salary_year}`,
             monthly_salary: Number(row.monthly_salary || 0),
-            paid_amount: Number(row.monthly_salary || 0),
+            overdue_days: Number(row.overdue_days || 0),
+            late_compensation: Number(row.late_compensation || 0),
+            total_payable: Number(
+                row.total_payable ??
+                    Number(row.monthly_salary || 0) +
+                        Number(row.late_compensation || 0)
+            ),
+            paid_amount: Number(
+                row.total_payable ??
+                    Number(row.monthly_salary || 0) +
+                        Number(row.late_compensation || 0)
+            ),
             payment_date: row.payment_date,
             payment_date_display: paymentDateDisplay,
             paid_at: row.paid_at,
@@ -789,6 +891,8 @@ async function syncEmployeeCurrentMonthSalary(
 }
 
 module.exports = {
+    LATE_COMPENSATION_PER_DAY,
+    diffCalendarDays,
     ensureSalarySchema,
     generateMonthlySalaryRecords,
     processAdminSalaryReminders,

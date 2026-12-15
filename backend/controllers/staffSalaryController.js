@@ -2,6 +2,7 @@ const db = require("../config/database");
 const {
     ensureSalarySchema,
     generateMonthlySalaryRecords,
+    computeSalaryCycleStatus,
     fetchOwnedSalaryReceipt,
     buildSalaryReceiptPdfBuffer
 } = require("../services/salaryService");
@@ -19,7 +20,9 @@ const getMySalary = async (req, res) => {
         await generateMonthlySalaryRecords();
 
         const [rows] = await db.query(
-            `SELECT s.id, s.salary_month, s.salary_year, s.monthly_salary, s.payment_status,
+            `SELECT s.id, s.salary_month, s.salary_year, s.monthly_salary,
+                    s.overdue_days, s.late_compensation, s.total_payable,
+                    s.payment_status,
                     s.payment_date, s.paid_at, s.payment_method, s.transaction_reference,
                     s.receipt_number, s.remarks, s.created_at,
                     st.name AS person_name, st.staff_id AS person_code,
@@ -27,10 +30,16 @@ const getMySalary = async (req, res) => {
              FROM salary s
              INNER JOIN staff st ON st.id = s.person_id
              WHERE s.person_id = ? AND s.person_type = 'staff'
+               AND COALESCE(s.is_archived, 0) = 0
                AND NOT (s.payment_status = 'pending' AND COALESCE(s.monthly_salary, 0) <= 0)
              ORDER BY s.salary_year DESC, s.salary_month DESC, s.id DESC`,
             [staffId]
         );
+
+        const enrichedRows = rows.map((row) => ({
+            ...row,
+            ...computeSalaryCycleStatus(row)
+        }));
 
         const [notifications] = await db.query(
             `SELECT id, salary_id, notification_type, title, message, link, is_read, created_at
@@ -43,8 +52,8 @@ const getMySalary = async (req, res) => {
 
         return res.json({
             success: true,
-            salary: rows,
-            salaries: rows,
+            salary: enrichedRows,
+            salaries: enrichedRows,
             notifications
         });
     } catch (error) {

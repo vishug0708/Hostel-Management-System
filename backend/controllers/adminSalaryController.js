@@ -89,6 +89,9 @@ const SALARY_SELECT_FIELDS = `
     s.salary_month,
     s.salary_year,
     s.monthly_salary,
+    s.overdue_days,
+    s.late_compensation,
+    s.total_payable,
     s.payment_status,
     s.payment_date,
     s.paid_at,
@@ -267,7 +270,7 @@ const fetchSalaryRowById = async (id) => {
          LIMIT 1`,
         [id]
     );
-    return rows[0] || null;
+    return rows[0] ? { ...rows[0], ...computeSalaryCycleStatus(rows[0]) } : null;
 };
 
 const getSalaryById = async (req, res) => {
@@ -391,6 +394,10 @@ const paySalary = async (req, res) => {
         const paymentDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)
             ? requestedDate
             : isoDate;
+        const cycleInfo = computeSalaryCycleStatus(
+            salary,
+            new Date(`${paymentDate}T12:00:00+05:30`)
+        );
         const remarks = req.body?.remarks
             ? String(req.body.remarks).trim().slice(0, 500)
             : null;
@@ -410,6 +417,9 @@ const paySalary = async (req, res) => {
                 payment_status = 'paid',
                 payment_date = ?,
                 paid_at = NOW(),
+                overdue_days = ?,
+                late_compensation = ?,
+                total_payable = ?,
                 payment_method = 'Simulated Payment',
                 transaction_reference = ?,
                 receipt_number = ?,
@@ -418,6 +428,9 @@ const paySalary = async (req, res) => {
                AND payment_status = 'pending'`,
             [
                 paymentDate,
+                cycleInfo.overdue_days,
+                cycleInfo.late_compensation,
+                cycleInfo.total_payable,
                 transactionReference,
                 receiptNumber,
                 remarks,
@@ -433,7 +446,16 @@ const paySalary = async (req, res) => {
             });
         }
 
-        await createPaidNotification(connection, salary, paymentDate);
+        await createPaidNotification(
+            connection,
+            {
+                ...salary,
+                overdue_days: cycleInfo.overdue_days,
+                late_compensation: cycleInfo.late_compensation,
+                total_payable: cycleInfo.total_payable
+            },
+            paymentDate
+        );
 
         await connection.commit();
 
@@ -449,7 +471,10 @@ const paySalary = async (req, res) => {
                 transaction_reference: transactionReference,
                 payment_date: paymentDate,
                 payment_method: "Simulated Payment",
-                monthly_salary: Number(salary.monthly_salary)
+                monthly_salary: Number(salary.monthly_salary),
+                overdue_days: cycleInfo.overdue_days,
+                late_compensation: cycleInfo.late_compensation,
+                total_payable: cycleInfo.total_payable
             }
         });
     } catch (error) {
@@ -498,7 +523,18 @@ const formatReceiptSnapshot = (row) => {
             row.salary_year
         }`,
         monthly_salary: Number(row.monthly_salary || 0),
-        paid_amount: Number(row.monthly_salary || 0),
+        overdue_days: Number(row.overdue_days || 0),
+        late_compensation: Number(row.late_compensation || 0),
+        total_payable: Number(
+            row.total_payable ??
+                Number(row.monthly_salary || 0) +
+                    Number(row.late_compensation || 0)
+        ),
+        paid_amount: Number(
+            row.total_payable ??
+                Number(row.monthly_salary || 0) +
+                    Number(row.late_compensation || 0)
+        ),
         payment_date: row.payment_date,
         payment_date_display: paymentDateDisplay,
         paid_at: row.paid_at,
@@ -726,7 +762,7 @@ const createSalaryCheckoutOrder = async (req, res) => {
             });
         }
 
-        const amountInPaise = Math.round(amountRupees * 100);
+        const amountInPaise = Math.round(Number(cycleInfo.total_payable || amountRupees) * 100);
         const order = await rzp.client.orders.create({
             amount: amountInPaise,
             currency: "INR",
@@ -735,6 +771,10 @@ const createSalaryCheckoutOrder = async (req, res) => {
                 salary_id: String(salary.id),
                 person_type: String(salary.person_type),
                 person_id: String(salary.person_id),
+                base_salary: String(amountRupees),
+                overdue_days: String(cycleInfo.overdue_days),
+                late_compensation: String(cycleInfo.late_compensation),
+                total_payable: String(cycleInfo.total_payable),
                 mode: "Simulated Payment"
             }
         });
@@ -756,7 +796,10 @@ const createSalaryCheckoutOrder = async (req, res) => {
                 email: salary.email,
                 salary_month: salary.salary_month,
                 salary_year: salary.salary_year,
-                monthly_salary: amountRupees
+                monthly_salary: amountRupees,
+                overdue_days: cycleInfo.overdue_days,
+                late_compensation: cycleInfo.late_compensation,
+                total_payable: cycleInfo.total_payable
             }
         });
     } catch (error) {
@@ -874,6 +917,9 @@ const verifySalaryCheckoutPayment = async (req, res) => {
                 payment_status = 'paid',
                 payment_date = ?,
                 paid_at = NOW(),
+                overdue_days = ?,
+                late_compensation = ?,
+                total_payable = ?,
                 payment_method = 'Simulated Payment',
                 transaction_reference = ?,
                 receipt_number = ?,
@@ -881,7 +927,16 @@ const verifySalaryCheckoutPayment = async (req, res) => {
                 razorpay_status = 'processed',
                 remarks = 'Razorpay Test Checkout (Simulated Payment)'
              WHERE id = ? AND payment_status = 'pending'`,
-            [isoDate, transactionReference, receiptNumber, String(razorpay_payment_id), salary.id]
+            [
+                isoDate,
+                cycleInfo.overdue_days,
+                cycleInfo.late_compensation,
+                cycleInfo.total_payable,
+                transactionReference,
+                receiptNumber,
+                String(razorpay_payment_id),
+                salary.id
+            ]
         );
 
         if (!updateResult.affectedRows) {
@@ -892,7 +947,16 @@ const verifySalaryCheckoutPayment = async (req, res) => {
             });
         }
 
-        await createPaidNotification(connection, salary, isoDate);
+        await createPaidNotification(
+            connection,
+            {
+                ...salary,
+                overdue_days: cycleInfo.overdue_days,
+                late_compensation: cycleInfo.late_compensation,
+                total_payable: cycleInfo.total_payable
+            },
+            isoDate
+        );
         await connection.commit();
 
         const updated = await fetchSalaryRowById(salary.id);
@@ -905,7 +969,10 @@ const verifySalaryCheckoutPayment = async (req, res) => {
                 transaction_reference: transactionReference,
                 payment_date: isoDate,
                 payment_method: "Simulated Payment",
-                monthly_salary: Number(salary.monthly_salary)
+                monthly_salary: Number(salary.monthly_salary),
+                overdue_days: cycleInfo.overdue_days,
+                late_compensation: cycleInfo.late_compensation,
+                total_payable: cycleInfo.total_payable
             }
         });
     } catch (error) {
