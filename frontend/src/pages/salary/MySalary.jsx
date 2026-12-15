@@ -1002,6 +1002,18 @@ function MySalary() {
 
                         <div className="detail-row">
                             <span>
+                                Attendance Deduction ({Number(selectedSalary.unpaid_leave_days || 0)} Unpaid / {Number(selectedSalary.absent_days || 0)} Absent / {Number(selectedSalary.half_day_deductions || 0)} Half-Day)
+                            </span>
+
+                            <strong style={{ color: "#DC2626" }}>
+                                -{formatMoney(
+                                    selectedSalary.attendance_deduction || 0
+                                )}
+                            </strong>
+                        </div>
+
+                        <div className="detail-row">
+                            <span>
                                 Overdue Days
                             </span>
 

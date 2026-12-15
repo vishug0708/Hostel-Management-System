@@ -126,7 +126,9 @@ export default function CricketStaffLayout({
         if (key === "dashboard") return currentPath === "/staff/cricket-box";
         if (key === "profile") return currentPath === "/staff/cricket-box/profile";
         if (key === "announcements") return currentPath.startsWith("/staff/cricket-box/announcements");
-        if (key === "attendance") return currentPath === "/staff/cricket-box/attendance";
+        if (key === "attendance") return currentPath === "/staff/attendance" || currentPath === "/staff/cricket-box/attendance";
+        if (key === "leaves") return currentPath === "/staff/leaves";
+        if (key === "salary") return currentPath === "/staff/salary";
         if (key === "scan") return currentPath === "/staff/cricket-box/scan";
         if (key === "bookings") {
             return (
@@ -206,10 +208,26 @@ export default function CricketStaffLayout({
                         <button
                             type="button"
                             className={`scb-nav-item${isRouteActive("attendance") ? " active" : ""}`}
-                            onClick={() => go("/staff/cricket-box/attendance")}
+                            onClick={() => go("/staff/attendance")}
                         >
                             <CricketStaffIcon name="attendance" />
-                            <span>Attendance</span>
+                            <span>My Attendance</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`scb-nav-item${isRouteActive("leaves") ? " active" : ""}`}
+                            onClick={() => go("/staff/leaves")}
+                        >
+                            <CricketStaffIcon name="history" />
+                            <span>My Leaves</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`scb-nav-item${isRouteActive("salary") ? " active" : ""}`}
+                            onClick={() => go("/staff/salary")}
+                        >
+                            <CricketStaffIcon name="profile" />
+                            <span>My Salary</span>
                         </button>
                         <button
                             type="button"

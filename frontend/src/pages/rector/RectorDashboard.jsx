@@ -188,7 +188,7 @@ function RectorDashboard() {
                             )
                         }
                     >
-                        📝 Leave Requests
+                        📝 My Leaves
                     </button>
 
                     <button
@@ -231,7 +231,17 @@ function RectorDashboard() {
                             )
                         }
                     >
-                        📅 Attendance
+                        📅 My Attendance
+                    </button>
+
+                    <button
+                        onClick={() =>
+                            navigate(
+                                "/rector/salary"
+                            )
+                        }
+                    >
+                        💰 My Salary
                     </button>
 
                     <button

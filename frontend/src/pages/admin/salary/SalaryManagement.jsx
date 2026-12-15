@@ -1505,6 +1505,30 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
+                                    <small>Scheduled Working Days</small>
+                                    <strong>
+                                        {Number(selectedSalary.scheduled_working_days || 0)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Present / Paid Leave</small>
+                                    <strong>
+                                        {Number(selectedSalary.present_days || 0)} / {Number(selectedSalary.paid_leave_days || 0)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Unpaid Leave / Absent / Half-Day</small>
+                                    <strong>
+                                        {Number(selectedSalary.unpaid_leave_days || 0)} / {Number(selectedSalary.absent_days || 0)} / {Number(selectedSalary.half_day_deductions || 0)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Total Attendance Deduction</small>
+                                    <strong style={{ color: "#DC2626" }}>
+                                        -{formatMoney(selectedSalary.attendance_deduction || 0)}
+                                    </strong>
+                                </div>
+                                <div>
                                     <small>Overdue Days</small>
                                     <strong>
                                         {Number(
@@ -1524,7 +1548,7 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
-                                    <small>Total Payable</small>
+                                    <small>Final Payable Salary</small>
                                     <strong className="salary-modal-amount">
                                         {formatMoney(
                                             selectedSalary.total_payable ??
@@ -1704,6 +1728,24 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
+                                    <small>Scheduled / Present / Paid Leave</small>
+                                    <strong>
+                                        {Number(receiptPreview.scheduled_working_days || 0)} / {Number(receiptPreview.present_days || 0)} / {Number(receiptPreview.paid_leave_days || 0)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Unpaid Leave / Absent / Half-Day</small>
+                                    <strong>
+                                        {Number(receiptPreview.unpaid_leave_days || 0)} / {Number(receiptPreview.absent_days || 0)} / {Number(receiptPreview.half_day_deductions || 0)}
+                                    </strong>
+                                </div>
+                                <div>
+                                    <small>Attendance Deduction</small>
+                                    <strong style={{ color: "#DC2626" }}>
+                                        -{formatMoney(receiptPreview.attendance_deduction || 0)}
+                                    </strong>
+                                </div>
+                                <div>
                                     <small>Overdue Days</small>
                                     <strong>
                                         {Number(
@@ -1723,7 +1765,7 @@ export default function SalaryManagement() {
                                     </strong>
                                 </div>
                                 <div>
-                                    <small>Total Paid Amount</small>
+                                    <small>Final Payable Salary</small>
                                     <strong className="salary-modal-amount">
                                         {formatMoney(
                                             receiptPreview.total_payable ??

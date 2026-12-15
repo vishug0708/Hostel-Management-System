@@ -194,7 +194,25 @@ function StaffDashboard() {
               navigate("/staff/attendance");
             }}
           >
-            <span>📅</span>Attendance
+            <span>📅</span>My Attendance
+          </button>
+          <button
+            className="staff-dashboard-nav-item"
+            onClick={() => {
+              closeMobileMenu();
+              navigate("/staff/leaves");
+            }}
+          >
+            <span>📝</span>My Leaves
+          </button>
+          <button
+            className="staff-dashboard-nav-item"
+            onClick={() => {
+              closeMobileMenu();
+              navigate("/staff/salary");
+            }}
+          >
+            <span>💰</span>My Salary
           </button>
           <button
             className="staff-dashboard-nav-item"

@@ -40,6 +40,10 @@ import AddRector from "./pages/admin/rector/AddRector";
 import ManageRector from "./pages/admin/rector/ManageRector";
 import EditRector from "./pages/admin/rector/EditRector";
 import SalaryManagement from "./pages/admin/salary/SalaryManagement";
+import LeaveManagement from "./pages/admin/leaves/LeaveManagement";
+import AttendanceManagement from "./pages/admin/attendance/AttendanceManagement";
+import MyLeaves from "./pages/employee/MyLeaves";
+import MyAttendance from "./pages/employee/MyAttendance";
 import AdminAnnouncements from "./pages/admin/announcements/Announcements";
 import AddAnnouncement from "./pages/admin/announcements/AddAnnouncement";
 import EditAnnouncement from "./pages/admin/announcements/EditAnnouncement";
@@ -241,6 +245,9 @@ function App() {
 
         <Route path="/admin/salary/slips" element={<SalaryManagement />} />
 
+        <Route path="/admin/leaves" element={<LeaveManagement />} />
+        <Route path="/admin/attendance" element={<AttendanceManagement />} />
+
         <Route path="/admin/announcements" element={<AdminAnnouncements />} />
         <Route path="/admin/announcements/add" element={<AddAnnouncement />} />
         <Route path="/admin/announcements/edit/:id" element={<EditAnnouncement />} />
@@ -290,6 +297,8 @@ function App() {
         <Route path="/rector/complaints" element={<RectorComplaints />} />
 
         <Route path="/rector/salary" element={<MySalary />} />
+        <Route path="/rector/leaves" element={<MyLeaves />} />
+        <Route path="/rector/attendance" element={<MyAttendance />} />
         <Route path="/rector/announcements" element={<RectorAnnouncements />} />
         <Route path="/rector/announcements/view/:id" element={<RectorViewAnnouncement />} />
         <Route path="/rector/parent-visitor" element={<RectorVisitors />} />
@@ -382,6 +391,8 @@ function App() {
         <Route path="/staff/profile" element={<StaffProfile />} />
 
         <Route path="/staff/salary" element={<MySalary />} />
+        <Route path="/staff/leaves" element={<MyLeaves />} />
+        <Route path="/staff/attendance" element={<MyAttendance />} />
 
         <Route path="/staff/cricket-box" element={<StaffCricketDashboard />} />
         <Route path="/staff/cricket-box/profile" element={<StaffCricketProfile />} />

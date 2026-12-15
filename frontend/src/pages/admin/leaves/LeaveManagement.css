@@ -1,0 +1,345 @@
+.adm-leave-page {
+    display: flex;
+    min-height: 100vh;
+    background: #EEF3F8;
+    color: #0F172A;
+}
+
+.adm-leave-main {
+    flex: 1;
+    margin-left: 256px;
+    padding: 26px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.adm-leave-eyebrow {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #0F766E;
+}
+
+.adm-leave-header h1 {
+    margin: 4px 0 4px;
+    font-size: 24px;
+}
+
+.adm-leave-header p {
+    margin: 0;
+    color: #64748B;
+    font-size: 14px;
+}
+
+.adm-leave-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.adm-leave-tab {
+    border: 1px solid #DCE4ED;
+    background: #FFFFFF;
+    color: #334155;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+}
+
+.adm-leave-tab.active {
+    background: #0F766E;
+    border-color: #0F766E;
+    color: #FFFFFF;
+}
+
+.adm-leave-card {
+    background: #FFFFFF;
+    border: 1px solid #DCE4ED;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.adm-leave-toolbar {
+    padding: 16px 20px;
+    border-bottom: 1px solid #E2E8F0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.adm-leave-toolbar input {
+    padding: 9px 14px;
+    border: 1px solid #CBD5E1;
+    border-radius: 9px;
+    min-width: 260px;
+    font-size: 14px;
+}
+
+.adm-leave-table-wrap {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.adm-leave-table-wrap::-webkit-scrollbar {
+    display: none;
+}
+
+.adm-leave-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 780px;
+}
+
+.adm-leave-table th {
+    text-align: left;
+    padding: 12px 16px;
+    background: #F8FAFC;
+    color: #475569;
+    font-size: 12px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+.adm-leave-table td {
+    padding: 13px 16px;
+    border-bottom: 1px solid #EEF2F7;
+    font-size: 14px;
+}
+
+.adm-sub {
+    display: block;
+    font-size: 12px;
+    color: #64748B;
+}
+
+.adm-pill {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.adm-pill.is-pending { background: #FEF3C7; color: #B45309; }
+.adm-pill.is-approved { background: #DCFCE7; color: #15803D; }
+.adm-pill.is-rejected { background: #FEE2E2; color: #B91C1C; }
+.adm-pill.is-cancelled { background: #F1F5F9; color: #475569; }
+
+.adm-btn-view {
+    border: 1px solid #0F766E;
+    background: #F0FDFA;
+    color: #0F766E;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.adm-leave-loading {
+    padding: 40px 20px;
+    text-align: center;
+    color: #64748B;
+}
+
+.adm-leave-settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.adm-policy-form {
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.adm-policy-form h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.adm-policy-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.adm-policy-fields label,
+.adm-full-label,
+.adm-decision-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.adm-policy-fields input,
+.adm-policy-fields select,
+.adm-full-label input,
+.adm-decision-row select,
+.adm-decision-row input,
+.adm-holiday-form input {
+    padding: 9px 12px;
+    border: 1px solid #CBD5E1;
+    border-radius: 9px;
+    font-size: 14px;
+}
+
+.adm-policy-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13.5px;
+}
+
+.adm-holiday-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.adm-holiday-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.adm-holiday-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: #F8FAFC;
+    border-radius: 8px;
+    font-size: 13.5px;
+}
+
+.adm-holiday-list li button {
+    border: none;
+    background: #FEE2E2;
+    color: #DC2626;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.adm-btn-primary {
+    background: #0F766E;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.adm-btn-danger {
+    background: #DC2626;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.adm-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 1200;
+}
+
+.adm-modal {
+    background: #FFFFFF;
+    border-radius: 16px;
+    width: 100%;
+    max-width: 620px;
+    overflow: hidden;
+}
+
+.adm-modal-head {
+    padding: 16px 22px;
+    background: linear-gradient(135deg, #0F172A, #0F766E);
+    color: #FFFFFF;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.adm-modal-head h3 { margin: 0; font-size: 17px; }
+.adm-modal-head button { background: transparent; border: none; color: #fff; font-size: 22px; cursor: pointer; }
+
+.adm-modal-body {
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.adm-modal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    background: #F8FAFC;
+    padding: 14px;
+    border-radius: 10px;
+}
+
+.adm-modal-grid small { display: block; color: #64748B; font-size: 12px; }
+
+.adm-reason-box {
+    background: #F8FAFC;
+    padding: 12px 14px;
+    border-radius: 10px;
+}
+
+.adm-reason-box p { margin: 6px 0 0; font-size: 14px; }
+
+.adm-decision-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.adm-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.adm-global-footer {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid #DCE4ED;
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #64748B;
+}
+
+@media (max-width: 1024px) {
+    .adm-leave-main { margin-left: 0; padding: 18px; }
+    .adm-leave-settings-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+    .adm-policy-fields, .adm-modal-grid, .adm-decision-row { grid-template-columns: 1fr; }
+    .adm-global-footer { flex-direction: column; align-items: center; gap: 6px; }
+}

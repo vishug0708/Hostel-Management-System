@@ -292,6 +292,20 @@ const MENU_SECTIONS = [
                 icon: "salary",
                 path: "/admin/salary/staff",
                 matchPrefixes: ["/admin/salary"]
+            },
+            {
+                key: "leaves",
+                label: "Leave Management",
+                icon: "complaints",
+                path: "/admin/leaves",
+                matchPrefixes: ["/admin/leaves"]
+            },
+            {
+                key: "attendance",
+                label: "Attendance Management",
+                icon: "rectors",
+                path: "/admin/attendance",
+                matchPrefixes: ["/admin/attendance"]
             }
         ]
     },
