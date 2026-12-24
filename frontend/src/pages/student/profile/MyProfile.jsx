@@ -156,12 +156,10 @@ function InfoField({ icon, label, value }) {
 const MyProfile = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const photoInputRef = useRef(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [student, setStudent] = useState(() => getStoredStudent());
   const [loading, setLoading] = useState(true);
-  const [photoUploading, setPhotoUploading] = useState(false);
   const [photoError, setPhotoError] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState(() =>
@@ -225,62 +223,6 @@ const MyProfile = () => {
     }, 0);
     return () => clearTimeout(timer);
   }, [fetchProfile]);
-
-  const handleQuickPhotoUpload = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      showToast("error", "Unsupported file format. Please select JPG, JPEG, PNG or WEBP.");
-      return;
-    }
-
-    if (file.size > MAX_PHOTO_BYTES) {
-      showToast("error", "Photo size exceeds 5 MB. Please choose a smaller image.");
-      return;
-    }
-
-    const token = getStudentToken();
-    if (!token) {
-      clearStudentSession();
-      navigate("/student/login", { replace: true });
-      return;
-    }
-
-    try {
-      setPhotoUploading(true);
-      const body = new FormData();
-      body.append("photo", file);
-
-      const response = await fetch(`${API_URL}/api/student/profile`, {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${token}` },
-        body
-      });
-
-      if (response.status === 401 || response.status === 403) {
-        clearStudentSession();
-        navigate("/student/login", { replace: true });
-        return;
-      }
-
-      const data = await response.json();
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to update profile photo.");
-      }
-
-      setStudent(data.student);
-      setPhotoError(false);
-      localStorage.setItem("student", JSON.stringify(data.student));
-      window.dispatchEvent(new Event("student-profile-updated"));
-      showToast("success", data.message || "Profile photo updated successfully.");
-    } catch (err) {
-      showToast("error", err.message || "Unable to upload profile photo.");
-    } finally {
-      setPhotoUploading(false);
-    }
-  };
 
   const photoUrl = !photoError ? resolveStudentPhotoUrl(student?.photo) : "";
   const formattedStudentId = student?.id ? `STU-${student.id}` : "—";
@@ -380,17 +322,6 @@ const MyProfile = () => {
                       <span>{getStudentInitials(student?.name)}</span>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    className="myprofile-camera-badge"
-                    onClick={() => photoInputRef.current?.click()}
-                    disabled={photoUploading}
-                    aria-label="Change profile photo"
-                    title="Change profile photo"
-                  >
-                    <ProfileIcon name="camera" />
-                  </button>
                 </div>
 
                 <div className="myprofile-banner-meta">
@@ -410,23 +341,13 @@ const MyProfile = () => {
               </div>
 
               <div className="myprofile-banner-actions">
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  accept="image/jpeg,image/jpg,image/png,image/webp"
-                  onChange={handleQuickPhotoUpload}
-                  hidden
-                />
                 <button
                   type="button"
                   className="myprofile-change-photo-btn"
-                  onClick={() => photoInputRef.current?.click()}
-                  disabled={photoUploading}
+                  onClick={() => navigate("/student/profile/edit#change-password")}
                 >
-                  <ProfileIcon name="camera" />
-                  <span>{photoUploading ? "Uploading..." : "Change Photo"}</span>
+                  <span>Change Password</span>
                 </button>
-                <small>JPG, JPEG, PNG or WEBP · Max 5 MB</small>
               </div>
             </section>
 

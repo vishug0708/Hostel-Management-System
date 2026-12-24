@@ -1,6 +1,8 @@
 const operations = require("../operations/rectorController");
 const bcrypt = require("bcryptjs");
 const db = require("../config/database");
+const records = require("../config/records");
+const { fetchEnrichedStudentProfile } = require("./studentController");
 
 const getRectorDashboard = async (req, res) => {
   try {
@@ -92,7 +94,78 @@ const getRectorProfile = async (req, res) => {
   });
 };
 
+const getRectorStudentById = async (req, res) => {
+  try {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    let rectorId = null;
+
+    if (req.user && String(req.user.role || "").toLowerCase() === "rector") {
+      rectorId = Number(req.user.id);
+    } else if (/^rector-\d+$/i.test(token)) {
+      rectorId = Number(token.split("-")[1]);
+    } else if (token) {
+      try {
+        const jwt = require("jsonwebtoken");
+        const decoded = jwt.verify(
+          token,
+          process.env.JWT_SECRET || process.env.JWT_SECRET_KEY || "hostel_management_secret",
+        );
+        if (String(decoded.role || "").toLowerCase() === "rector") {
+          rectorId = Number(decoded.id);
+        }
+      } catch {
+        // invalid token
+      }
+    }
+
+    if (!Number.isInteger(rectorId) || rectorId <= 0) {
+      return res.status(401).json({ success: false, message: "Rector authentication required." });
+    }
+
+    const rectorRows = await records.find("rectors", { _id: rectorId }, "id status hostel hostel_name");
+    if (rectorRows.length === 0) {
+      return res.status(401).json({ success: false, message: "Rector account not found." });
+    }
+    const rector = rectorRows[0];
+    if (String(rector.status || "").toLowerCase() !== "active") {
+      return res.status(403).json({ success: false, message: "Rector account is not active." });
+    }
+
+    const studentId = Number(req.params.id);
+    if (!Number.isInteger(studentId) || studentId <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid student ID." });
+    }
+
+    const profile = await fetchEnrichedStudentProfile(studentId);
+    if (!profile) {
+      return res.status(404).json({ success: false, message: "Student not found." });
+    }
+
+    const rectorHostel = String(rector.hostel || rector.hostel_name || "").trim();
+    const studentHostel = String(profile.hostel || profile.hostel_name || "").trim();
+    if (rectorHostel && studentHostel && rectorHostel.toLowerCase() !== studentHostel.toLowerCase()) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied. Student is outside your assigned hostel scope.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      student: profile,
+    });
+  } catch (error) {
+    console.error("Rector View Student Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load student information.",
+    });
+  }
+};
+
 module.exports = {
   getRectorDashboard,
   getRectorProfile,
+  getRectorStudentById,
 };

@@ -8,6 +8,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 const {
   getStudentProfile,
   updateStudentProfile,
+  changeStudentPassword,
   getStudentDashboard,
   getStudentRoom,
   getStudentLeaves,
@@ -105,9 +106,11 @@ router.get("/profile/:id", authMiddleware, getStudentProfile);
 // UPDATE STUDENT PROFILE (AUTHENTICATED)
 // ===============================
 
-router.put("/profile", authMiddleware, handleProfilePhotoUpload, updateStudentProfile);
+router.put("/profile", authMiddleware, updateStudentProfile);
 
-router.put("/profile/:id", authMiddleware, handleProfilePhotoUpload, updateStudentProfile);
+router.put("/profile/:id", authMiddleware, updateStudentProfile);
+
+router.put("/change-password", authMiddleware, changeStudentPassword);
 
 // ===============================
 // STUDENT ROOM (AUTHENTICATED)

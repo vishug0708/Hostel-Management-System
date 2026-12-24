@@ -13,6 +13,22 @@ import "./StudentManagement.css";
 
 const API_URL = API_ORIGIN;
 const GENDER_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"];
+const COLLEGE_COURSES = {
+    AMPICS: ["BCA", "MCA"],
+    VMPCS: ["BBA", "MBA"],
+    UVPCE: ["B.Tech", "M.Tech"],
+    BSPP: [
+        "Diploma Civil",
+        "Diploma Electrical",
+        "Diploma Mechanical",
+        "Diploma Mechatronics",
+        "Diploma Computer Engineering",
+        "Diploma Information Technology"
+    ],
+    DCS: ["BSc.IT (CS)", "BSc.IT (DA)", "BSc.IT (AI/ML)", "BSc.IT (CA&IT)"],
+    IOT: ["B.Tech", "M.Tech", "Diploma Engineering"]
+};
+const COLLEGE_OPTIONS = Object.keys(COLLEGE_COURSES);
 const RELATIONSHIP_OPTIONS = [
     "Father",
     "Mother",
@@ -63,6 +79,7 @@ function EditStudent() {
     const [loading, setLoading] = useState(() => !initial.data);
     const [saving, setSaving] = useState(false);
     const [photoPreview, setPhotoPreview] = useState(() => initial.data?.photo || "");
+    const [customCourse, setCustomCourse] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
@@ -99,7 +116,11 @@ function EditStudent() {
                     college: student.college || "",
                     course: student.course || "",
                     admission_year: student.admission_year ? String(student.admission_year) : "",
-                    current_semester: student.current_semester ? String(student.current_semester) : "",
+                    current_semester: student.current_semester_number
+                        ? String(student.current_semester_number)
+                        : student.current_semester
+                          ? String(student.current_semester).replace(/^semester\s+/i, "")
+                          : "",
                     hostel: student.hostel || "",
                     parent_name: student.parent_name ?? student.guardian_name ?? "",
                     parent_mobile: student.parent_mobile ?? student.guardian_mobile ?? "",
@@ -141,7 +162,12 @@ function EditStudent() {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: value }));
+        if (name === "college") {
+            setCustomCourse("");
+            setFormData((prev) => ({ ...prev, college: value, course: "" }));
+        } else {
+            setFormData((prev) => ({ ...prev, [name]: value }));
+        }
         setError("");
         setSuccess("");
     };
@@ -238,7 +264,14 @@ function EditStudent() {
             body.append("mobile", formData.mobile.trim());
             body.append("address", formData.address.trim());
             body.append("college", formData.college.trim());
-            body.append("course", formData.course.trim());
+            const finalCourse =
+                formData.course === "__OTHER__" ? customCourse.trim() : formData.course.trim();
+            if (!finalCourse) {
+                setError("Please select or enter a course.");
+                setSaving(false);
+                return;
+            }
+            body.append("course", finalCourse);
             body.append("admission_year", formData.admission_year);
             body.append("current_semester", formData.current_semester);
             body.append("hostel", formData.hostel.trim());
@@ -452,30 +485,61 @@ function EditStudent() {
                                 <div className="sm-form-grid">
                                     <div className="sm-field">
                                         <label htmlFor="es-college">College Name *</label>
-                                        <input
+                                        <select
                                             id="es-college"
-                                            type="text"
                                             name="college"
                                             className="sm-input"
                                             value={formData.college}
                                             onChange={handleChange}
-                                            placeholder="Enter college name"
                                             required
-                                        />
+                                        >
+                                            <option value="">Select college</option>
+                                            {COLLEGE_OPTIONS.map((c) => (
+                                                <option key={c} value={c}>{c}</option>
+                                            ))}
+                                            {formData.college && !COLLEGE_OPTIONS.includes(formData.college) && (
+                                                <option value={formData.college}>{formData.college}</option>
+                                            )}
+                                        </select>
                                     </div>
                                     <div className="sm-field">
                                         <label htmlFor="es-course">Course *</label>
-                                        <input
+                                        <select
                                             id="es-course"
-                                            type="text"
                                             name="course"
                                             className="sm-input"
                                             value={formData.course}
                                             onChange={handleChange}
-                                            placeholder="Enter course / degree"
                                             required
-                                        />
+                                        >
+                                            <option value="">Select course</option>
+                                            {(COLLEGE_COURSES[formData.college] || []).map((cr) => (
+                                                <option key={cr} value={cr}>{cr}</option>
+                                            ))}
+                                            {formData.course &&
+                                                formData.course !== "__OTHER__" &&
+                                                !(COLLEGE_COURSES[formData.college] || []).includes(formData.course) && (
+                                                    <option value={formData.course}>{formData.course}</option>
+                                                )}
+                                            {formData.college === "IOT" && (
+                                                <option value="__OTHER__">Other (Enter manually)</option>
+                                            )}
+                                        </select>
                                     </div>
+                                    {formData.college === "IOT" && formData.course === "__OTHER__" && (
+                                        <div className="sm-field">
+                                            <label htmlFor="es-custom-course">Custom Course Name *</label>
+                                            <input
+                                                id="es-custom-course"
+                                                type="text"
+                                                className="sm-input"
+                                                value={customCourse}
+                                                onChange={(e) => setCustomCourse(e.target.value)}
+                                                placeholder="Enter course name"
+                                                required
+                                            />
+                                        </div>
+                                    )}
                                     <div className="sm-field">
                                         <label htmlFor="es-adm-year">Admission Year</label>
                                         <select

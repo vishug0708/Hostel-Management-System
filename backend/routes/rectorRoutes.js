@@ -5,7 +5,7 @@ const multer = require("multer");
 
 const router = express.Router();
 
-const { getRectorDashboard, getRectorProfile } = require("../controllers/rectorController");
+const { getRectorDashboard, getRectorProfile, getRectorStudentById } = require("../controllers/rectorController");
 const {
   getMyLeaves,
   applyLeave,
@@ -31,6 +31,8 @@ const uploadLeaveDoc = multer({
 router.get("/dashboard", getRectorDashboard);
 
 router.get("/profile/:id", getRectorProfile);
+
+router.get("/students/:id", getRectorStudentById);
 
 router.get("/leaves", getMyLeaves("rector"));
 router.post("/leaves", uploadLeaveDoc.single("document"), applyLeave("rector"));

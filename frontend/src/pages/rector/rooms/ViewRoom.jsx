@@ -425,7 +425,13 @@ const ViewRoom = () => {
                                                                     👨‍🎓
                                                                 </div>
 
-                                                                <strong>
+                                                                <strong
+                                                                    style={{ cursor: student.student_id || student.id ? "pointer" : "default", color: "#0F766E" }}
+                                                                    onClick={() => {
+                                                                        const sid = student.student_id || student.id;
+                                                                        if (sid) navigate(`/rector/students/${sid}`);
+                                                                    }}
+                                                                >
                                                                     {getStudentName(
                                                                         student
                                                                     )}

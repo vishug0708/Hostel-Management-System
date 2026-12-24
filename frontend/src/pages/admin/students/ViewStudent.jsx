@@ -208,7 +208,9 @@ function ViewStudent() {
                                         <span>Current Semester</span>
                                         <strong>
                                             {student.current_semester
-                                                ? `Semester ${student.current_semester}`
+                                                ? String(student.current_semester).startsWith("Semester")
+                                                    ? student.current_semester
+                                                    : `Semester ${student.current_semester}`
                                                 : "Not Assigned"}
                                         </strong>
                                     </div>
@@ -221,6 +223,32 @@ function ViewStudent() {
                                     <div className="sm-kv-item">
                                         <span>Hostel Name</span>
                                         <strong>{student.hostel || "Not Assigned"}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Room and Bed Information</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>Room Number</span>
+                                        <strong>{student.room_no || "Not Assigned"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Block</span>
+                                        <strong>{student.block || "Not Assigned"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Bed Number</span>
+                                        <strong>{student.bed_no ? `Bed ${student.bed_no}` : "Not Assigned"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Room Type</span>
+                                        <strong>{student.room_type || "Not Assigned"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Allocation Date</span>
+                                        <strong>{student.allocation_date || "Not Assigned"}</strong>
                                     </div>
                                 </div>
                             </div>

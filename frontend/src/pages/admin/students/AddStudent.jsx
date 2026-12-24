@@ -9,6 +9,23 @@ import "./StudentManagement.css";
 
 const API_URL = API_ORIGIN;
 const GENDER_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"];
+const COLLEGE_COURSES = {
+    AMPICS: ["BCA", "MCA"],
+    VMPCS: ["BBA", "MBA"],
+    UVPCE: ["B.Tech", "M.Tech"],
+    BSPP: [
+        "Diploma Civil",
+        "Diploma Electrical",
+        "Diploma Mechanical",
+        "Diploma Mechatronics",
+        "Diploma Computer Engineering",
+        "Diploma Information Technology"
+    ],
+    DCS: ["BSc.IT (CS)", "BSc.IT (DA)", "BSc.IT (AI/ML)", "BSc.IT (CA&IT)"],
+    IOT: ["B.Tech", "M.Tech", "Diploma Engineering"]
+};
+const COLLEGE_OPTIONS = Object.keys(COLLEGE_COURSES);
+
 const RELATIONSHIP_OPTIONS = [
     "Father",
     "Mother",
@@ -26,6 +43,7 @@ function AddStudent() {
     const navigate = useNavigate();
     const photoInputRef = useRef(null);
     const objectUrlRef = useRef("");
+    const [customCourse, setCustomCourse] = useState("");
 
     const admissionYears = useMemo(() => {
         const currentYear = new Date().getFullYear();
@@ -68,7 +86,12 @@ function AddStudent() {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: value }));
+        if (name === "college") {
+            setCustomCourse("");
+            setFormData((prev) => ({ ...prev, college: value, course: "" }));
+        } else {
+            setFormData((prev) => ({ ...prev, [name]: value }));
+        }
         setError("");
         setSuccess("");
     };
@@ -172,7 +195,14 @@ function AddStudent() {
             body.append("mobile", formData.mobile.trim());
             body.append("address", formData.address.trim());
             body.append("college", formData.college.trim());
-            body.append("course", formData.course.trim());
+            const finalCourse =
+                formData.course === "__OTHER__" ? customCourse.trim() : formData.course.trim();
+            if (!finalCourse) {
+                setError("Please select or enter a course.");
+                setSubmitting(false);
+                return;
+            }
+            body.append("course", finalCourse);
             body.append("admission_year", formData.admission_year);
             body.append("current_semester", formData.current_semester);
             body.append("hostel", formData.hostel.trim());
@@ -370,30 +400,54 @@ function AddStudent() {
                             <div className="sm-form-grid">
                                 <div className="sm-field">
                                     <label htmlFor="as-college">College Name *</label>
-                                    <input
+                                    <select
                                         id="as-college"
-                                        type="text"
                                         name="college"
                                         className="sm-input"
                                         value={formData.college}
                                         onChange={handleChange}
-                                        placeholder="Enter college name"
                                         required
-                                    />
+                                    >
+                                        <option value="">Select college</option>
+                                        {COLLEGE_OPTIONS.map((c) => (
+                                            <option key={c} value={c}>{c}</option>
+                                        ))}
+                                    </select>
                                 </div>
                                 <div className="sm-field">
                                     <label htmlFor="as-course">Course *</label>
-                                    <input
+                                    <select
                                         id="as-course"
-                                        type="text"
                                         name="course"
                                         className="sm-input"
                                         value={formData.course}
                                         onChange={handleChange}
-                                        placeholder="Enter course / degree"
+                                        disabled={!formData.college}
                                         required
-                                    />
+                                    >
+                                        <option value="">{formData.college ? "Select course" : "Select college first"}</option>
+                                        {(COLLEGE_COURSES[formData.college] || []).map((cr) => (
+                                            <option key={cr} value={cr}>{cr}</option>
+                                        ))}
+                                        {formData.college === "IOT" && (
+                                            <option value="__OTHER__">Other (Enter manually)</option>
+                                        )}
+                                    </select>
                                 </div>
+                                {formData.college === "IOT" && formData.course === "__OTHER__" && (
+                                    <div className="sm-field">
+                                        <label htmlFor="as-custom-course">Custom Course Name *</label>
+                                        <input
+                                            id="as-custom-course"
+                                            type="text"
+                                            className="sm-input"
+                                            value={customCourse}
+                                            onChange={(e) => setCustomCourse(e.target.value)}
+                                            placeholder="Enter course name"
+                                            required
+                                        />
+                                    </div>
+                                )}
                                 <div className="sm-field">
                                     <label htmlFor="as-adm-year">Admission Year</label>
                                     <select

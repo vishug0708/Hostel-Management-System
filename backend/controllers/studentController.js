@@ -1,15 +1,10 @@
 const operations = require("../operations/studentController");
-const fs = require("fs");
-const path = require("path");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const db = require("../config/database");
 const records = require("../config/records");
 const {
   assertSafeBodyStrings,
-  normalizeOptionalString,
-  validateDateOfBirth,
-  validateGender,
-  validateRelationship,
-  validateOptionalMobile,
 } = require("../utils/studentProfileValidation");
 const { getRecipientFeed, getRecipientUnreadCount } = require("../services/announcementService");
 const { evaluateBookingLifecycle } = require("../utils/cricketHelpers");
@@ -18,6 +13,12 @@ const RESTRICTED_PROFILE_FIELDS = [
   "id",
   "_id",
   "student_id",
+  "photo",
+  "date_of_birth",
+  "dob",
+  "gender",
+  "permanent_address",
+  "address",
   "college",
   "course",
   "admission_year",
@@ -32,7 +33,13 @@ const RESTRICTED_PROFILE_FIELDS = [
   "bed_no",
   "room_type",
   "allocation_date",
+  "parent_name",
+  "guardian_name",
+  "guardian_mobile",
+  "parent_mobile",
   "parent_email",
+  "guardian_relationship",
+  "relationship",
   "status",
   "admission_status",
   "portal_restricted",
@@ -40,6 +47,8 @@ const RESTRICTED_PROFILE_FIELDS = [
   "cancelled_at",
   "role",
   "password",
+  "current_password",
+  "new_password",
   "confirm_password",
   "created_at",
   "updated_at",
@@ -225,12 +234,9 @@ const getStudentProfile = async (req, res) => {
 // UPDATE STUDENT PROFILE
 // ===============================
 const updateStudentProfile = async (req, res) => {
-  const uploadedPath = req.file?.path || null;
-
   try {
     const authStudentId = getAuthenticatedStudentId(req);
     if (!authStudentId) {
-      await removeFileQuietly(uploadedPath);
       return res.status(401).json({
         success: false,
         message: "Student authentication required.",
@@ -238,10 +244,16 @@ const updateStudentProfile = async (req, res) => {
     }
 
     if (req.params.id && Number(req.params.id) !== authStudentId) {
-      await removeFileQuietly(uploadedPath);
       return res.status(403).json({
         success: false,
         message: "Access denied. You can only modify your own profile.",
+      });
+    }
+
+    if (req.file || (req.headers["content-type"] || "").includes("multipart/form-data")) {
+      return res.status(403).json({
+        success: false,
+        message: "Profile photo uploads are not allowed on student profile updates.",
       });
     }
 
@@ -249,7 +261,6 @@ const updateStudentProfile = async (req, res) => {
       (key) => req.body && Object.prototype.hasOwnProperty.call(req.body, key),
     );
     if (attemptedRestricted.length > 0) {
-      await removeFileQuietly(uploadedPath);
       return res.status(403).json({
         success: false,
         message: `Modification of restricted profile fields is not allowed: ${attemptedRestricted.join(", ")}.`,
@@ -257,9 +268,7 @@ const updateStudentProfile = async (req, res) => {
     }
 
     const [[existingRows]] = await Promise.all([db.run(operations.readStudents20, [authStudentId])]);
-
     if (existingRows.length === 0) {
-      await removeFileQuietly(uploadedPath);
       return res.status(404).json({
         success: false,
         message: "Student not found.",
@@ -267,183 +276,63 @@ const updateStudentProfile = async (req, res) => {
     }
 
     const current = existingRows[0];
-    const safeErr = assertSafeBodyStrings(req.body, [
-      "name",
-      "email",
-      "mobile",
-      "date_of_birth",
-      "gender",
-      "permanent_address",
-      "address",
-      "guardian_name",
-      "parent_name",
-      "guardian_mobile",
-      "parent_mobile",
-      "guardian_relationship",
-    ]);
+    const safeErr = assertSafeBodyStrings(req.body, ["name", "email", "mobile"]);
     if (safeErr) {
-      await removeFileQuietly(uploadedPath);
       return res.status(400).json({ success: false, message: safeErr });
     }
 
-    const isPhotoOnlyUpdate =
-      Boolean(req.file) &&
-      req.body?.name === undefined &&
-      req.body?.email === undefined &&
-      req.body?.mobile === undefined &&
-      req.body?.date_of_birth === undefined &&
-      req.body?.gender === undefined &&
-      req.body?.permanent_address === undefined &&
-      req.body?.address === undefined &&
-      req.body?.guardian_name === undefined &&
-      req.body?.parent_name === undefined &&
-      req.body?.guardian_mobile === undefined &&
-      req.body?.parent_mobile === undefined &&
-      req.body?.guardian_relationship === undefined;
+    const nextName = String(req.body?.name ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const nextEmail = String(req.body?.email ?? "")
+      .trim()
+      .toLowerCase();
+    const nextMobile = String(req.body?.mobile ?? "").trim();
 
-    let nextName = current.name;
-    let nextEmail = current.email;
-    let nextMobile = current.mobile;
-    let nextDob = current.date_of_birth ?? null;
-    let nextGender = current.gender ?? null;
-    let nextAddress = current.address ?? null;
-    let nextParentName = current.parent_name ?? null;
-    let nextParentMobile = current.parent_mobile ?? null;
-    let nextRelationship = current.guardian_relationship ?? null;
+    if (!nextName) {
+      return res.status(400).json({ success: false, message: "Full name is required." });
+    }
+    if (nextName.length < 2 || nextName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Full name must be between 2 and 100 characters.",
+      });
+    }
+    if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nextEmail) || nextEmail.length > 150) {
+      return res.status(400).json({ success: false, message: "Please provide a valid email address." });
+    }
+    if (!/^\d{10}$/.test(nextMobile)) {
+      return res.status(400).json({
+        success: false,
+        message: "Mobile number must be exactly 10 numeric digits.",
+      });
+    }
 
-    if (!isPhotoOnlyUpdate) {
-      nextName = String(req.body?.name ?? current.name ?? "")
-        .replace(/\s+/g, " ")
-        .trim();
-      nextEmail = String(req.body?.email ?? current.email ?? "")
+    const emailChanged =
+      nextEmail !==
+      String(current.email || "")
         .trim()
         .toLowerCase();
-      nextMobile = String(req.body?.mobile ?? current.mobile ?? "").trim();
+    const mobileChanged = nextMobile !== String(current.mobile || "").trim();
 
-      if (!nextName) {
-        await removeFileQuietly(uploadedPath);
-        return res.status(400).json({ success: false, message: "Full name is required." });
-      }
-      if (nextName.length < 2 || nextName.length > 100) {
-        await removeFileQuietly(uploadedPath);
-        return res.status(400).json({
+    if (emailChanged) {
+      const [emailRows] = await db.run(operations.readStudents21, [nextEmail, authStudentId]);
+      if (emailRows.length > 0) {
+        return res.status(409).json({
           success: false,
-          message: "Full name must be between 2 and 100 characters.",
+          message: "This email address is already registered to another account.",
         });
-      }
-      if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nextEmail) || nextEmail.length > 150) {
-        await removeFileQuietly(uploadedPath);
-        return res.status(400).json({ success: false, message: "Please provide a valid email address." });
-      }
-      if (!/^\d{10}$/.test(nextMobile)) {
-        await removeFileQuietly(uploadedPath);
-        return res.status(400).json({
-          success: false,
-          message: "Mobile number must be exactly 10 numeric digits.",
-        });
-      }
-
-      if (Object.prototype.hasOwnProperty.call(req.body || {}, "date_of_birth")) {
-        const dobRes = validateDateOfBirth(req.body.date_of_birth);
-        if (dobRes.error) {
-          await removeFileQuietly(uploadedPath);
-          return res.status(400).json({ success: false, message: dobRes.error });
-        }
-        nextDob = dobRes.value;
-      }
-
-      if (Object.prototype.hasOwnProperty.call(req.body || {}, "gender")) {
-        const gRes = validateGender(req.body.gender);
-        if (gRes.error) {
-          await removeFileQuietly(uploadedPath);
-          return res.status(400).json({ success: false, message: gRes.error });
-        }
-        nextGender = gRes.value;
-      }
-
-      if (
-        Object.prototype.hasOwnProperty.call(req.body || {}, "permanent_address") ||
-        Object.prototype.hasOwnProperty.call(req.body || {}, "address")
-      ) {
-        nextAddress = normalizeOptionalString(
-          req.body.permanent_address !== undefined ? req.body.permanent_address : req.body.address,
-        );
-      }
-
-      if (
-        Object.prototype.hasOwnProperty.call(req.body || {}, "guardian_name") ||
-        Object.prototype.hasOwnProperty.call(req.body || {}, "parent_name")
-      ) {
-        nextParentName = normalizeOptionalString(
-          req.body.guardian_name !== undefined ? req.body.guardian_name : req.body.parent_name,
-        );
-      }
-
-      if (
-        Object.prototype.hasOwnProperty.call(req.body || {}, "guardian_mobile") ||
-        Object.prototype.hasOwnProperty.call(req.body || {}, "parent_mobile")
-      ) {
-        const gmRes = validateOptionalMobile(
-          req.body.guardian_mobile !== undefined ? req.body.guardian_mobile : req.body.parent_mobile,
-          "Guardian mobile number",
-        );
-        if (gmRes.error) {
-          await removeFileQuietly(uploadedPath);
-          return res.status(400).json({ success: false, message: gmRes.error });
-        }
-        nextParentMobile = gmRes.value;
-      }
-
-      if (Object.prototype.hasOwnProperty.call(req.body || {}, "guardian_relationship")) {
-        const relRes = validateRelationship(req.body.guardian_relationship);
-        if (relRes.error) {
-          await removeFileQuietly(uploadedPath);
-          return res.status(400).json({ success: false, message: relRes.error });
-        }
-        nextRelationship = relRes.value;
-      }
-
-      const emailChanged =
-        nextEmail !==
-        String(current.email || "")
-          .trim()
-          .toLowerCase();
-      const mobileChanged = nextMobile !== String(current.mobile || "").trim();
-
-      if (emailChanged) {
-        const [emailRows] = await db.run(operations.readStudents21, [nextEmail, authStudentId]);
-        if (emailRows.length > 0) {
-          await removeFileQuietly(uploadedPath);
-          return res.status(409).json({
-            success: false,
-            message: "This email address is already registered to another account.",
-          });
-        }
-      }
-
-      if (mobileChanged) {
-        const [mobileRows] = await db.run(operations.readStudents22, [nextMobile, authStudentId]);
-        if (mobileRows.length > 0) {
-          await removeFileQuietly(uploadedPath);
-          return res.status(409).json({
-            success: false,
-            message: "This mobile number is already registered to another account.",
-          });
-        }
       }
     }
 
-    let nextPhoto = current.photo;
-    if (req.file) {
-      const validMagic = await validateUploadedImageMagicBytes(req.file.path);
-      if (!validMagic) {
-        await removeFileQuietly(uploadedPath);
-        return res.status(400).json({
+    if (mobileChanged) {
+      const [mobileRows] = await db.run(operations.readStudents22, [nextMobile, authStudentId]);
+      if (mobileRows.length > 0) {
+        return res.status(409).json({
           success: false,
-          message: "Invalid image file content. Please upload a genuine JPG, JPEG, PNG or WEBP image.",
+          message: "This mobile number is already registered to another account.",
         });
       }
-      nextPhoto = `uploads/students/${req.file.filename}`;
     }
 
     await records.write("students", {
@@ -452,43 +341,125 @@ const updateStudentProfile = async (req, res) => {
         name: nextName,
         email: nextEmail,
         mobile: nextMobile,
-        photo: nextPhoto,
-        date_of_birth: nextDob,
-        gender: nextGender,
-        address: nextAddress,
-        parent_name: nextParentName,
-        parent_mobile: nextParentMobile,
-        guardian_relationship: nextRelationship,
       },
     });
-
-    // Safely clean up replaced student photo file inside uploads/students
-    if (req.file && current.photo && current.photo !== nextPhoto) {
-      const normalizedOld = String(current.photo).replace(/^\/+/, "");
-      const oldBasename = path.basename(normalizedOld);
-      if (oldBasename && oldBasename !== req.file.filename) {
-        const uploadsDir = path.resolve(__dirname, "../uploads/students");
-        const oldPath = path.resolve(uploadsDir, oldBasename);
-        if (oldPath.startsWith(uploadsDir + path.sep)) {
-          await removeFileQuietly(oldPath);
-        }
-      }
-    }
 
     const updatedProfile = await fetchEnrichedStudentProfile(authStudentId);
 
     return res.json({
       success: true,
-      message: isPhotoOnlyUpdate ? "Profile photo updated successfully." : "Profile updated successfully.",
+      message: "Profile updated successfully.",
       student: updatedProfile,
     });
   } catch (error) {
-    await removeFileQuietly(uploadedPath);
     console.error("Update Student Profile Error:", error);
 
     return res.status(500).json({
       success: false,
       message: "Failed to update student profile.",
+    });
+  }
+};
+
+const changeStudentPassword = async (req, res) => {
+  try {
+    const authStudentId = getAuthenticatedStudentId(req);
+    if (!authStudentId) {
+      return res.status(401).json({
+        success: false,
+        message: "Student authentication required.",
+      });
+    }
+
+    const safeErr = assertSafeBodyStrings(req.body, [
+      "current_password",
+      "new_password",
+      "confirm_password",
+    ]);
+    if (safeErr) {
+      return res.status(400).json({ success: false, message: safeErr });
+    }
+
+    const currentPassword = String(req.body?.current_password || "");
+    const newPassword = String(req.body?.new_password || "");
+    const confirmPassword = String(req.body?.confirm_password || "");
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password, new password, and confirm password are required.",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 6 characters.",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password and confirm password do not match.",
+      });
+    }
+
+    const rows = await records.find(
+      "students",
+      { _id: authStudentId },
+      "id email password session_version",
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Student not found.",
+      });
+    }
+
+    const student = rows[0];
+    const match = await bcrypt.compare(currentPassword, student.password || "");
+    if (!match) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const nextSessionVersion = Number(student.session_version || 1) + 1;
+
+    await records.write("students", {
+      id: authStudentId,
+      update: {
+        password: hashedPassword,
+        session_version: nextSessionVersion,
+      },
+    });
+
+    const secret = process.env.JWT_SECRET || "hostel_management_secret";
+    const newToken = jwt.sign(
+      {
+        id: student.id,
+        student_id: student.id,
+        role: "student",
+        email: student.email,
+        session_version: nextSessionVersion,
+      },
+      secret,
+      { expiresIn: "1d" },
+    );
+
+    return res.json({
+      success: true,
+      message: "Password updated successfully.",
+      token: newToken,
+    });
+  } catch (error) {
+    console.error("Change Student Password Error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update password.",
     });
   }
 };
@@ -1497,8 +1468,10 @@ const getStudentComplaints = async (req, res) => {
 // EXPORTS
 // ===============================
 module.exports = {
+  fetchEnrichedStudentProfile,
   getStudentProfile,
   updateStudentProfile,
+  changeStudentPassword,
   getStudentDashboard,
   getStudentRoom,
   getStudentLeaves,

@@ -217,6 +217,8 @@ const getStudents = async (req, res) => {
 // GET STUDENT BY ID
 // =====================================================
 
+const { fetchEnrichedStudentProfile } = require("./studentController");
+
 const getStudentById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -228,9 +230,9 @@ const getStudentById = async (req, res) => {
       });
     }
 
-    const results = await db.find("students", { _id: Number(id) }, STUDENT_SAFE_FIELDS);
+    const enriched = await fetchEnrichedStudentProfile(Number(id));
 
-    if (results.length === 0) {
+    if (!enriched) {
       return res.status(404).json({
         success: false,
         message: "Student not found",
@@ -239,7 +241,7 @@ const getStudentById = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      student: formatAdminStudentRecord(results[0]),
+      student: formatAdminStudentRecord(enriched),
     });
   } catch (error) {
     console.error("Get Student By ID Error:", error);

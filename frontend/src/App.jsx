@@ -72,6 +72,7 @@ import RectorVisitors from "./pages/rector/visitor/RectorVisitors";
 import RectorViewVisitor from "./pages/rector/visitor/RectorViewVisitor";
 import RectorCancellations from "./pages/rector/cancellation/RectorCancellations";
 import RectorCancellationDetails from "./pages/rector/cancellation/RectorCancellationDetails";
+import RectorViewStudent from "./pages/rector/students/RectorViewStudent";
 
 // =====================================================
 // STUDENTS
@@ -299,6 +300,7 @@ function App() {
         <Route path="/rector/salary" element={<MySalary />} />
         <Route path="/rector/leaves" element={<MyLeaves />} />
         <Route path="/rector/attendance" element={<MyAttendance />} />
+        <Route path="/rector/students/:id" element={<RectorViewStudent />} />
         <Route path="/rector/announcements" element={<RectorAnnouncements />} />
         <Route path="/rector/announcements/view/:id" element={<RectorViewAnnouncement />} />
         <Route path="/rector/parent-visitor" element={<RectorVisitors />} />
