@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
@@ -5,7 +6,7 @@ import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import { useToast } from "../../components/common/ToastContext";
 import "./MyFees.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function MyFees() {
     const navigate = useNavigate();

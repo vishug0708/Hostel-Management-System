@@ -1,3 +1,4 @@
+const operations = require("../operations/announcementEmailService");
 const db = require("../config/database");
 const { sendEmail } = require("./emailService");
 
@@ -5,66 +6,66 @@ const RETRY_DELAY_MINUTES = [5, 15, 60];
 const SEND_THROTTLE_MS = 120;
 
 const escapeHtml = (value) => {
-    return String(value || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 };
 
 const formatISTDisplay = (isoOrDate) => {
-    if (!isoOrDate) return "—";
-    const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
-    if (Number.isNaN(d.getTime())) return String(isoOrDate);
-    return d.toLocaleString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-    });
+  if (!isoOrDate) return "—";
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return String(isoOrDate);
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 };
 
 const getPriorityBadgeColors = (priority) => {
-    switch (String(priority || "Normal")) {
-        case "Urgent":
-            return { bg: "#fee2e2", color: "#991b1b", border: "#fecaca" };
-        case "Important":
-            return { bg: "#fef3c7", color: "#92400e", border: "#fde68a" };
-        default:
-            return { bg: "#e2e8f0", color: "#334155", border: "#cbd5e1" };
-    }
+  switch (String(priority || "Normal")) {
+    case "Urgent":
+      return { bg: "#fee2e2", color: "#991b1b", border: "#fecaca" };
+    case "Important":
+      return { bg: "#fef3c7", color: "#92400e", border: "#fde68a" };
+    default:
+      return { bg: "#e2e8f0", color: "#334155", border: "#cbd5e1" };
+  }
 };
 
 const getRoleAnnouncementUrl = (role, announcementId) => {
-    const baseUrl = String(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
-    const normalizedRole = String(role || "student").toLowerCase();
-    if (normalizedRole === "rector") {
-        return `${baseUrl}/rector/announcements/view/${announcementId}`;
-    }
-    if (normalizedRole === "staff") {
-        return `${baseUrl}/staff/announcements/view/${announcementId}`;
-    }
-    return `${baseUrl}/student/announcements/view/${announcementId}`;
+  const baseUrl = String(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+  const normalizedRole = String(role || "student").toLowerCase();
+  if (normalizedRole === "rector") {
+    return `${baseUrl}/rector/announcements/view/${announcementId}`;
+  }
+  if (normalizedRole === "staff") {
+    return `${baseUrl}/staff/announcements/view/${announcementId}`;
+  }
+  return `${baseUrl}/student/announcements/view/${announcementId}`;
 };
 
 const buildAnnouncementEmailHtml = ({ announcement, recipientRole, recipientName }) => {
-    const badge = getPriorityBadgeColors(announcement.priority);
-    const viewUrl = getRoleAnnouncementUrl(recipientRole, announcement.id);
-    const safeTitle = escapeHtml(announcement.title);
-    const safeCode = escapeHtml(announcement.announcement_code || `ANN-${announcement.id}`);
-    const safeCategory = escapeHtml(announcement.category || "General");
-    const safePriority = escapeHtml(announcement.priority || "Normal");
-    const safeName = escapeHtml(recipientName || "Member");
-    const safeDescription = escapeHtml(announcement.description || announcement.message || "")
-        .replace(/\n/g, "<br/>");
-    const publishedDisplay = escapeHtml(
-        formatISTDisplay(announcement.published_at || new Date())
-    );
+  const badge = getPriorityBadgeColors(announcement.priority);
+  const viewUrl = getRoleAnnouncementUrl(recipientRole, announcement.id);
+  const safeTitle = escapeHtml(announcement.title);
+  const safeCode = escapeHtml(announcement.announcement_code || `ANN-${announcement.id}`);
+  const safeCategory = escapeHtml(announcement.category || "General");
+  const safePriority = escapeHtml(announcement.priority || "Normal");
+  const safeName = escapeHtml(recipientName || "Member");
+  const safeDescription = escapeHtml(announcement.description || announcement.message || "").replace(
+    /\n/g,
+    "<br/>",
+  );
+  const publishedDisplay = escapeHtml(formatISTDisplay(announcement.published_at || new Date()));
 
-    return `
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -130,189 +131,114 @@ const buildAnnouncementEmailHtml = ({ announcement, recipientRole, recipientName
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const isValidEmailAddress = (email) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || "").trim());
 };
 
 const processPendingEmailJobs = async ({ announcementId = null, batchSize = 20 } = {}) => {
-    const summary = {
-        processed: 0,
-        sent: 0,
-        failed: 0,
-        skipped: 0
-    };
+  const summary = {
+    processed: 0,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+  };
 
-    try {
-        const params = [];
-        let filterSql = "";
-        if (announcementId) {
-            filterSql = "AND j.announcement_id = ?";
-            params.push(Number(announcementId));
-        }
-
-        const [jobs] = await db.query(
-            `SELECT
-                j.id AS job_id,
-                j.announcement_id,
-                j.announcement_recipient_id,
-                j.recipient_role,
-                j.recipient_user_id,
-                j.recipient_email,
-                j.attempt_count,
-                j.max_attempts,
-                ar.recipient_name,
-                a.announcement_code,
-                a.title,
-                COALESCE(a.description, a.message) AS description,
-                a.category,
-                a.priority,
-                DATE_FORMAT(a.published_at, '%Y-%m-%dT%H:%i:%sZ') AS published_at
-            FROM announcement_email_jobs j
-            INNER JOIN announcement_recipients ar
-                ON ar.id = j.announcement_recipient_id
-            INNER JOIN announcements a
-                ON a.id = j.announcement_id
-            WHERE a.deleted_at IS NULL
-              AND a.status = 'Published'
-              AND (a.expires_at IS NULL OR a.expires_at > UTC_TIMESTAMP())
-              AND (
-                  j.delivery_status = 'pending'
-                  OR (
-                      j.delivery_status = 'failed'
-                      AND j.attempt_count < j.max_attempts
-                      AND j.next_retry_at IS NOT NULL
-                      AND j.next_retry_at <= UTC_TIMESTAMP()
-                  )
-              )
-              ${filterSql}
-            ORDER BY j.id ASC
-            LIMIT ?`,
-            [...params, Number(batchSize) || 20]
-        );
-
-        for (const job of jobs) {
-            const [claimResult] = await db.query(
-                `UPDATE announcement_email_jobs
-                 SET delivery_status = 'processing',
-                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = ?
-                   AND delivery_status IN ('pending', 'failed')`,
-                [job.job_id]
-            );
-
-            if (!claimResult.affectedRows) {
-                continue;
-            }
-
-            summary.processed += 1;
-
-            if (!isValidEmailAddress(job.recipient_email)) {
-                await db.query(
-                    `UPDATE announcement_email_jobs
-                     SET delivery_status = 'skipped',
-                         next_retry_at = NULL,
-                         last_error = 'Missing or invalid recipient email address.'
-                     WHERE id = ?`,
-                    [job.job_id]
-                );
-                await db.query(
-                    `UPDATE announcement_recipients
-                     SET email_status = 'skipped'
-                     WHERE id = ?`,
-                    [job.announcement_recipient_id]
-                );
-                summary.skipped += 1;
-                continue;
-            }
-
-            const html = buildAnnouncementEmailHtml({
-                announcement: {
-                    id: job.announcement_id,
-                    announcement_code: job.announcement_code,
-                    title: job.title,
-                    description: job.description,
-                    category: job.category,
-                    priority: job.priority,
-                    published_at: job.published_at
-                },
-                recipientRole: job.recipient_role,
-                recipientName: job.recipient_name
-            });
-
-            const subject = `[Hostel Announcement] ${job.title}`;
-            const plainText = `${job.title}\n\n${job.description || ""}\n\nView announcement: ${getRoleAnnouncementUrl(job.recipient_role, job.announcement_id)}`;
-
-            const result = await sendEmail({
-                to: String(job.recipient_email).trim(),
-                subject,
-                html,
-                text: plainText
-            });
-
-            if (result.success) {
-                await db.query(
-                    `UPDATE announcement_email_jobs
-                     SET delivery_status = 'sent',
-                         attempt_count = attempt_count + 1,
-                         sent_at = UTC_TIMESTAMP(),
-                         next_retry_at = NULL,
-                         provider_message_id = ?,
-                         last_error = NULL
-                     WHERE id = ?`,
-                    [result.messageId || null, job.job_id]
-                );
-                await db.query(
-                    `UPDATE announcement_recipients
-                     SET email_status = 'sent',
-                         email_sent_at = UTC_TIMESTAMP()
-                     WHERE id = ?`,
-                    [job.announcement_recipient_id]
-                );
-                summary.sent += 1;
-            } else {
-                const nextAttempt = Number(job.attempt_count || 0) + 1;
-                const maxAttempts = Number(job.max_attempts || 3);
-                const isPermanentConfigError =
-                    String(result.message || "").includes("not configured") ||
-                    String(result.message || "").includes("required");
-                const canRetry = !isPermanentConfigError && nextAttempt < maxAttempts;
-                const delayMinutes = RETRY_DELAY_MINUTES[Math.min(nextAttempt - 1, RETRY_DELAY_MINUTES.length - 1)] || 60;
-
-                await db.query(
-                    `UPDATE announcement_email_jobs
-                     SET delivery_status = 'failed',
-                         attempt_count = ?,
-                         next_retry_at = ${canRetry ? `DATE_ADD(UTC_TIMESTAMP(), INTERVAL ${delayMinutes} MINUTE)` : "NULL"},
-                         last_error = ?
-                     WHERE id = ?`,
-                    [nextAttempt, String(result.message || "Email delivery error.").slice(0, 1000), job.job_id]
-                );
-                await db.query(
-                    `UPDATE announcement_recipients
-                     SET email_status = 'failed'
-                     WHERE id = ?`,
-                    [job.announcement_recipient_id]
-                );
-                summary.failed += 1;
-            }
-
-            if (SEND_THROTTLE_MS > 0) {
-                await sleep(SEND_THROTTLE_MS);
-            }
-        }
-    } catch (error) {
-        if (error.code === "ER_NO_SUCH_TABLE" || error.code === "ER_BAD_FIELD_ERROR") {
-            console.warn("Announcement email job table not yet migrated:", error.message);
-        } else {
-            console.error("Process Announcement Email Jobs Error:", error);
-        }
+  try {
+    const params = [];
+    let jobFilters = "";
+    if (announcementId) {
+      jobFilters = "announcement_id;";
+      params.push(Number(announcementId));
     }
 
-    return summary;
+    const [jobs] = await db.run(operations.readAnnouncementEmailJobs3, [...params, Number(batchSize) || 20], {
+      flags: jobFilters,
+    });
+
+    for (const job of jobs) {
+      const [claimResult] = await db.run(operations.updateAnnouncementEmailJobs2, [job.job_id]);
+
+      if (!claimResult.affectedRows) {
+        continue;
+      }
+
+      summary.processed += 1;
+
+      if (!isValidEmailAddress(job.recipient_email)) {
+        await db.run(operations.updateAnnouncementEmailJobs3, [job.job_id]);
+        await db.run(operations.updateAnnouncementRecipients2, [job.announcement_recipient_id]);
+        summary.skipped += 1;
+        continue;
+      }
+
+      const html = buildAnnouncementEmailHtml({
+        announcement: {
+          id: job.announcement_id,
+          announcement_code: job.announcement_code,
+          title: job.title,
+          description: job.description,
+          category: job.category,
+          priority: job.priority,
+          published_at: job.published_at,
+        },
+        recipientRole: job.recipient_role,
+        recipientName: job.recipient_name,
+      });
+
+      const subject = `[Hostel Announcement] ${job.title}`;
+      const plainText = `${job.title}\n\n${job.description || ""}\n\nView announcement: ${getRoleAnnouncementUrl(job.recipient_role, job.announcement_id)}`;
+
+      const result = await sendEmail({
+        to: String(job.recipient_email).trim(),
+        subject,
+        html,
+        text: plainText,
+      });
+
+      if (result.success) {
+        await db.run(operations.updateAnnouncementEmailJobs4, [result.messageId || null, job.job_id]);
+        await db.run(operations.updateAnnouncementRecipients3, [job.announcement_recipient_id]);
+        summary.sent += 1;
+      } else {
+        const nextAttempt = Number(job.attempt_count || 0) + 1;
+        const maxAttempts = Number(job.max_attempts || 3);
+        const isPermanentConfigError =
+          String(result.message || "").includes("not configured") ||
+          String(result.message || "").includes("required");
+        const canRetry = !isPermanentConfigError && nextAttempt < maxAttempts;
+        const delayMinutes =
+          RETRY_DELAY_MINUTES[Math.min(nextAttempt - 1, RETRY_DELAY_MINUTES.length - 1)] || 60;
+
+        await db.run(
+          operations.updateAnnouncementEmailJobs5,
+          [nextAttempt, String(result.message || "Email delivery error.").slice(0, 1000), job.job_id],
+          {
+            optRetry: canRetry
+              ? new Date(Date.now() + delayMinutes * 60000).toISOString().slice(0, 19).replace("T", " ")
+              : null,
+          },
+        );
+        await db.run(operations.updateAnnouncementRecipients4, [job.announcement_recipient_id]);
+        summary.failed += 1;
+      }
+
+      if (SEND_THROTTLE_MS > 0) {
+        await sleep(SEND_THROTTLE_MS);
+      }
+    }
+  } catch (error) {
+    if (error.code === "ER_NO_SUCH_TABLE" || error.code === "ER_BAD_FIELD_ERROR") {
+      console.warn("Announcement email job table not yet migrated:", error.message);
+    } else {
+      console.error("Process Announcement Email Jobs Error:", error);
+    }
+  }
+
+  return summary;
 };
 
 module.exports = {
-    buildAnnouncementEmailHtml,
-    getRoleAnnouncementUrl,
-    isValidEmailAddress,
-    processPendingEmailJobs
+  buildAnnouncementEmailHtml,
+  getRoleAnnouncementUrl,
+  isValidEmailAddress,
+  processPendingEmailJobs,
 };

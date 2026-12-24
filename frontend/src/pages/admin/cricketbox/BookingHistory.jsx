@@ -1,10 +1,11 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./BookingHistory.css";
 
 const API_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5000";
+    API_ORIGIN;
 
 function HistoryIcon({ name, size = 18 }) {
     const props = {

@@ -1,7 +1,8 @@
+import { API_ORIGIN } from "./environment.js"
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: `${import.meta.env.VITE_API_URL}/api`,
+    baseURL: `${API_ORIGIN}/api`,
     headers: {
         "Content-Type": "application/json"
     }

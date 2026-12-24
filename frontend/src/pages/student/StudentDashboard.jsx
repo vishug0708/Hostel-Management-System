@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../components/student/StudentSidebar";
@@ -13,7 +14,7 @@ import {
 } from "../components/student/studentPortalUtils";
 import "./StudentDashboard.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function CardIcon({ name }) {
   const props = {

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
@@ -9,7 +10,7 @@ import {
 } from "../../components/common/ToastContext";
 import "./AddRector.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function getInitials(name) {
     const clean = String(name || "").trim();

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
@@ -6,7 +7,7 @@ import { invalidateStudentCache } from "./studentCache";
 import { StudentAvatar, StudentIcon } from "./studentUi";
 import "./StudentManagement.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function AddStudent() {
     const navigate = useNavigate();

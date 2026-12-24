@@ -3,20 +3,20 @@ const express = require("express");
 const router = express.Router();
 
 const {
-    generateMonthly,
-    getAllSalary,
-    getStaffSalary,
-    getRectorSalary,
-    getPendingSalary,
-    getSalaryHistory,
-    getSalaryById,
-    paySalary,
-    getSalaryReceipt,
-    downloadSalaryReceiptPdf,
-    getAdminSalaryNotifications,
-    markAdminSalaryNotificationRead,
-    createSalaryCheckoutOrder,
-    verifySalaryCheckoutPayment
+  generateMonthly,
+  getAllSalary,
+  getStaffSalary,
+  getRectorSalary,
+  getPendingSalary,
+  getSalaryHistory,
+  getSalaryById,
+  paySalary,
+  getSalaryReceipt,
+  downloadSalaryReceiptPdf,
+  getAdminSalaryNotifications,
+  markAdminSalaryNotificationRead,
+  createSalaryCheckoutOrder,
+  verifySalaryCheckoutPayment,
 } = require("../controllers/adminSalaryController");
 
 router.post("/generate-monthly", generateMonthly);

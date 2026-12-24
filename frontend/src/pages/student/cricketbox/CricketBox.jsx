@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
@@ -5,8 +6,7 @@ import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./CricketBox.css";
 
 const API_URL =
-    import.meta.env.VITE_API_URL ||
-    "http://localhost:5000";
+    API_ORIGIN;
 
 const getPhotoUrl = (photo) => {
     if (!photo) return "";

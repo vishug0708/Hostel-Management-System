@@ -1,8 +1,6 @@
 const express = require("express");
 
-const {
-    securityLogin
-} = require("../controllers/securityAuthController");
+const { securityLogin } = require("../controllers/securityAuthController");
 
 const router = express.Router();
 
@@ -10,9 +8,6 @@ const router = express.Router();
 // SECURITY LOGIN
 // ===============================
 
-router.post(
-    "/login",
-    securityLogin
-);
+router.post("/login", securityLogin);
 
 module.exports = router;

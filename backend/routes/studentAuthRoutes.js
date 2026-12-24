@@ -2,13 +2,8 @@ const express = require("express");
 
 const router = express.Router();
 
-const {
-    studentLogin
-} = require("../controllers/studentAuthController");
+const { studentLogin } = require("../controllers/studentAuthController");
 
-router.post(
-    "/login",
-    studentLogin
-);
+router.post("/login", studentLogin);
 
 module.exports = router;

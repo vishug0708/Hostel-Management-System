@@ -1,20 +1,20 @@
 const express = require("express");
 const {
-    requireRector,
-    getAllComplaints,
-    getComplaintHistory,
-    getComplaintDetails,
-    getComplaintsByStatus,
-    getComplaintsByCategory,
-    getComplaintStatistics,
-    getStaffPerformance,
-    getStudentComplaints,
-    getPendingResolutions,
-    getOverdueComplaints,
-    getClosedComplaintsWithRatings,
-    exportComplaintReport,
-    getResolutionTimeByCategory,
-    getComplaintsTrend
+  requireRector,
+  getAllComplaints,
+  getComplaintHistory,
+  getComplaintDetails,
+  getComplaintsByStatus,
+  getComplaintsByCategory,
+  getComplaintStatistics,
+  getStaffPerformance,
+  getStudentComplaints,
+  getPendingResolutions,
+  getOverdueComplaints,
+  getClosedComplaintsWithRatings,
+  exportComplaintReport,
+  getResolutionTimeByCategory,
+  getComplaintsTrend,
 } = require("../controllers/rectorComplaintController");
 
 const router = express.Router();

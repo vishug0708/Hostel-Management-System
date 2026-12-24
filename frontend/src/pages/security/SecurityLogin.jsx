@@ -1,10 +1,11 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PasswordInput from "../components/common/PasswordInput";
 import { FieldError, useToast } from "../components/common/ToastContext";
 import "./SecurityLogin.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const SecurityLogin = () => {
     const navigate = useNavigate();

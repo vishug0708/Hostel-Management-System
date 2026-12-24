@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
@@ -5,7 +6,7 @@ import { fetchRoomsCached, getCachedRooms, invalidateRoomCache } from "./roomCac
 import { RoomIcon } from "./roomUi";
 import "./RoomManagement.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 const BLOCKS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 const AddRoom = () => {

@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
@@ -12,7 +13,7 @@ import {
 } from "../../components/student/studentPortalUtils";
 import "./MyProfile.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 

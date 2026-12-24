@@ -2,19 +2,19 @@ const express = require("express");
 const { requireStudent, createRateLimiter } = require("../middleware/visitorAuthMiddleware");
 const { handleVisitorPhotoUpload } = require("../middleware/visitorUploadMiddleware");
 const {
-    getStudentVisitorEligibility,
-    createStudentVisitorRequest,
-    getStudentVisitors,
-    getStudentVisitorById
+  getStudentVisitorEligibility,
+  createStudentVisitorRequest,
+  getStudentVisitors,
+  getStudentVisitorById,
 } = require("../controllers/studentVisitorController");
 
 const router = express.Router();
 
 const createVisitorLimiter = createRateLimiter({
-    windowMs: 60 * 1000,
-    maxRequests: 20,
-    message: "Too many visitor request submissions. Please wait a minute and try again.",
-    keyFn: (req) => `student-visitor-create:${req.student?.id || req.ip}`
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+  message: "Too many visitor request submissions. Please wait a minute and try again.",
+  keyFn: (req) => `student-visitor-create:${req.student?.id || req.ip}`,
 });
 
 // Static routes registered before dynamic :id routes

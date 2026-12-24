@@ -1,21 +1,21 @@
 const express = require("express");
 
 const {
-    requireStaff,
-    getAssignedComplaints,
-    getAssignedSummary,
-    getComplaintHistory,
-    getRatingOverview,
-    getComplaintDetail,
-    setExpectedResolutionDate,
-    startComplaintWork,
-    updateComplaintStatus,
-    markResolutionDone,
-    addResolutionNote,
-    sendOTPToRecipient,
-    resendOTPToRecipient,
-    verifyOTP,
-    closeComplaint
+  requireStaff,
+  getAssignedComplaints,
+  getAssignedSummary,
+  getComplaintHistory,
+  getRatingOverview,
+  getComplaintDetail,
+  setExpectedResolutionDate,
+  startComplaintWork,
+  updateComplaintStatus,
+  markResolutionDone,
+  addResolutionNote,
+  sendOTPToRecipient,
+  resendOTPToRecipient,
+  verifyOTP,
+  closeComplaint,
 } = require("../controllers/staffComplaintsController.js");
 
 const authMiddleware = require("../middleware/authMiddleware.js");

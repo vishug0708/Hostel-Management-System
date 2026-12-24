@@ -1,9 +1,10 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "./MySalary.css";
 
 const API_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5000";
+    API_ORIGIN;
 
 const getUserType = () => {
     const staffToken = localStorage.getItem("staffToken");

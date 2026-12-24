@@ -3,23 +3,23 @@ const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
 
 const {
-    getFeesDashboard,
-    getFeeStructures,
-    getFeeStructureById,
-    createFeeStructure,
-    updateFeeStructure,
-    toggleFeeStructureStatus,
-    getEligibleStudents,
-    assignFeeStructure,
-    getInvoices,
-    getInvoiceDetails,
-    reviseInvoice,
-    cancelInvoice,
-    getStudentFeeDetails,
-    getPaymentHistory,
-    getPendingFees,
-    getFeeReports,
-    getReceiptDetails
+  getFeesDashboard,
+  getFeeStructures,
+  getFeeStructureById,
+  createFeeStructure,
+  updateFeeStructure,
+  toggleFeeStructureStatus,
+  getEligibleStudents,
+  assignFeeStructure,
+  getInvoices,
+  getInvoiceDetails,
+  reviseInvoice,
+  cancelInvoice,
+  getStudentFeeDetails,
+  getPaymentHistory,
+  getPendingFees,
+  getFeeReports,
+  getReceiptDetails,
 } = require("../controllers/adminFeeController");
 
 // =====================================================

@@ -1,9 +1,10 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./FeeStructures.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const DEFAULT_INITIAL_CHARGES = [
     { charge_name: "Accommodation Charges", amount: 25000, is_active: 1 },

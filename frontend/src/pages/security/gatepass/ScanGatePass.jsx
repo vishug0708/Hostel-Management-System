@@ -1,9 +1,10 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
 import "./ScanGatePass.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const ScanGatePass = () => {
     const navigate = useNavigate();

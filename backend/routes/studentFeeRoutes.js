@@ -3,10 +3,10 @@ const router = express.Router();
 const authMiddleware = require("../middleware/authMiddleware");
 
 const {
-    getMyInvoices,
-    createPaymentOrder,
-    verifyPayment,
-    getMyReceipt
+  getMyInvoices,
+  createPaymentOrder,
+  verifyPayment,
+  getMyReceipt,
 } = require("../controllers/studentFeeController");
 
 // =====================================================

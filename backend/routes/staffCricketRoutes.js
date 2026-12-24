@@ -2,15 +2,15 @@ const express = require("express");
 const router = express.Router();
 const { requireCricketBoxStaff } = require("../middleware/cricketStaffMiddleware");
 const {
-    getCricketDashboard,
-    getCricketStats,
-    previewCricketQr,
-    verifyCricketQr,
-    scanCricketQr,
-    getAssignedGroundBookings,
-    getAssignedGroundBookingById,
-    getScanHistory,
-    getMyAttendance
+  getCricketDashboard,
+  getCricketStats,
+  previewCricketQr,
+  verifyCricketQr,
+  scanCricketQr,
+  getAssignedGroundBookings,
+  getAssignedGroundBookingById,
+  getScanHistory,
+  getMyAttendance,
 } = require("../controllers/staffCricketController");
 
 router.use(requireCricketBoxStaff);

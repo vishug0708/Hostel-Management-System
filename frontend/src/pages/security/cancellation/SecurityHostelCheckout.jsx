@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Html5Qrcode } from "html5-qrcode";
@@ -11,7 +12,7 @@ import {
 import "../../components/cancellation/HostelCancellationPortal.css";
 import "../../staff/cricketbox/StaffCricketPortal.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 const SCANNER_ELEMENT_ID = "sec-hc-qr-reader";
 
 const mapCameraError = (err) => {

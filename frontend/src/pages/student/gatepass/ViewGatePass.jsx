@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
@@ -13,7 +14,7 @@ import {
 } from "../../components/student/studentPortalUtils";
 import "./ViewGatePass.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 const INDIA_TZ = "Asia/Kolkata";
 const POLL_INTERVAL_MS = 8000;
 

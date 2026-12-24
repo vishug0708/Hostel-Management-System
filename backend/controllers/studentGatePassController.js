@@ -1,51 +1,35 @@
+const operations = require("../operations/studentGatePassController");
 const db = require("../config/database");
 const crypto = require("crypto");
 const { sendEmail } = require("../services/emailService");
 const { createGatePassToken } = require("../utils/gatePassToken");
-const {
-    GATE_PASS_DATE_SQL,
-    GATE_PASS_TIME_SQL,
-    GATE_PASS_EXIT_DATETIME_SQL,
-    GATE_PASS_ENTRY_DATETIME_SQL,
-    GATE_PASS_UTC_DATETIME_SQL,
-    enrichGatePassRecord,
-    getGatePassSchemaCapabilities
-} = require("../utils/gatePassHelpers");
+const { enrichGatePassRecord, getGatePassSchemaCapabilities } = require("../utils/gatePassHelpers");
 
 const generateOTP = () => {
-    return crypto.randomInt(100000, 1000000).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 };
 
 // ======================================================
 // SEND PARENT GATE PASS EMAIL
 // ======================================================
 
-const sendParentGatePassEmail = async (
-    parentEmail,
-    studentName,
-    otp,
+const sendParentGatePassEmail = async (parentEmail, studentName, otp, gatePassId, verificationCode) => {
+  const frontendUrl = String(process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/$/, "");
+
+  const reviewToken = createGatePassToken({
     gatePassId,
-    verificationCode
-) => {
-    const frontendUrl = String(
-        process.env.FRONTEND_URL ||
-        "http://localhost:5173"
-    ).replace(/\/$/, "");
+    verificationCode,
+    verified: false,
+    expiresInSeconds: 24 * 60 * 60,
+  });
 
-    const reviewToken = createGatePassToken({
-        gatePassId,
-        verificationCode,
-        verified: false,
-        expiresInSeconds: 24 * 60 * 60
-    });
+  const reviewUrl = `${frontendUrl}/parent/gatepass/verify-otp/${gatePassId}?token=${encodeURIComponent(reviewToken)}`;
 
-    const reviewUrl = `${frontendUrl}/parent/gatepass/verify-otp/${gatePassId}?token=${encodeURIComponent(reviewToken)}`;
-
-    const result = await sendEmail({
-        to: parentEmail,
-        subject: "Gate Pass Verification - Virtuous Hostel",
-        text: `Dear Parent,\n\nYour ward ${studentName} has submitted a gate pass request.\n\nGate Pass ID: GP-${gatePassId}\nOTP: ${otp}\nOTP validity: 10 minutes\n\nReview Gate Pass: ${reviewUrl}\n\nPlease open the review link and enter the OTP to view the gate pass details and approve or reject the request.\n\nVirtuous Hostel\nHostel Management System`,
-        html: `
+  const result = await sendEmail({
+    to: parentEmail,
+    subject: "Gate Pass Verification - Virtuous Hostel",
+    text: `Dear Parent,\n\nYour ward ${studentName} has submitted a gate pass request.\n\nGate Pass ID: GP-${gatePassId}\nOTP: ${otp}\nOTP validity: 10 minutes\n\nReview Gate Pass: ${reviewUrl}\n\nPlease open the review link and enter the OTP to view the gate pass details and approve or reject the request.\n\nVirtuous Hostel\nHostel Management System`,
+    html: `
         <div style="max-width:620px;margin:auto;font-family:Arial,Helvetica,sans-serif;background:#f4f8fa;padding:28px;">
             <div style="background:#ffffff;border:1px solid #dce7ec;border-radius:18px;padding:32px;">
                 <h2 style="margin:0 0 8px;color:#117d75;">Virtuous Hostel</h2>
@@ -74,30 +58,24 @@ const sendParentGatePassEmail = async (
                 <p style="margin:0;color:#8a9aab;font-size:12px;">Virtuous Hostel<br>Hostel Management System</p>
             </div>
         </div>
-        `
-    });
+        `,
+  });
 
-    if (!result.success) {
-        throw new Error(
-            result.message ||
-            "Brevo could not send the parent gate pass email."
-        );
-    }
+  if (!result.success) {
+    throw new Error(result.message || "Brevo could not send the parent gate pass email.");
+  }
 
-    return result;
+  return result;
 };
 
 const getGatePassVerificationCode = async (gatePassId) => {
-    const [rows] = await db.query(
-        `SELECT verification_code FROM gate_pass WHERE id = ? LIMIT 1`,
-        [gatePassId]
-    );
+  const [rows] = await db.run(operations.readGatePass21, [gatePassId]);
 
-    if (!rows.length || !rows[0].verification_code) {
-        throw new Error("Gate pass verification code could not be created.");
-    }
+  if (!rows.length || !rows[0].verification_code) {
+    throw new Error("Gate pass verification code could not be created.");
+  }
 
-    return rows[0].verification_code;
+  return rows[0].verification_code;
 };
 
 // ======================================================
@@ -106,256 +84,137 @@ const getGatePassVerificationCode = async (gatePassId) => {
 // ======================================================
 
 const applyGatePass = async (req, res) => {
-    try {
-        const {
-            student_id,
-            purpose,
-            destination,
-            out_date,
-            return_date,
-            out_time,
-            return_time
-        } = req.body;
+  try {
+    const { student_id, purpose, destination, out_date, return_date, out_time, return_time } = req.body;
 
-        // --------------------------------------------------
-        // VALIDATION
-        // --------------------------------------------------
+    // --------------------------------------------------
+    // VALIDATION
+    // --------------------------------------------------
 
-        if (
-            !student_id ||
-            !purpose ||
-            !destination ||
-            !out_date ||
-            !return_date ||
-            !out_time ||
-            !return_time
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "All gate pass fields are required."
-            });
-        }
-
-        const exitDate = String(out_date).slice(0, 10);
-        const returnDate = String(return_date).slice(0, 10);
-        const exitTime = String(out_time).slice(0, 8);
-        const returnTime = String(return_time).slice(0, 8);
-
-        if (returnDate < exitDate || (returnDate === exitDate && returnTime <= exitTime)) {
-            return res.status(400).json({
-                success: false,
-                message: "Return date and time must be after exit date and time."
-            });
-        }
-
-        // --------------------------------------------------
-        // GET STUDENT
-        // --------------------------------------------------
-
-        const [students] = await db.query(
-            `
-            SELECT
-                id,
-                name,
-                email,
-                parent_email,
-                mobile,
-                college,
-                course,
-                hostel
-            FROM students
-            WHERE id = ?
-            LIMIT 1
-            `,
-            [student_id]
-        );
-
-        if (students.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: "Student not found."
-            });
-        }
-
-        const student = students[0];
-
-        // --------------------------------------------------
-        // CHECK PARENT EMAIL
-        // --------------------------------------------------
-
-        if (!student.parent_email) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "Parent email is not registered for this student."
-            });
-        }
-
-        // --------------------------------------------------
-        // CHECK EXISTING PENDING REQUEST
-        // --------------------------------------------------
-
-        const [pendingRequests] = await db.query(
-            `
-            SELECT id
-            FROM gate_pass
-            WHERE student_id = ?
-            AND rector = 'Pending'
-            AND security_exit = 'No'
-            AND security_entry = 'No'
-            LIMIT 1
-            `,
-            [student_id]
-        );
-
-        if (pendingRequests.length > 0) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "You already have a pending gate pass request."
-            });
-        }
-
-        // --------------------------------------------------
-        // GENERATE OTP
-        // --------------------------------------------------
-
-        const otp = generateOTP();
-
-        const otpExpiry = new Date(
-            Date.now() + 10 * 60 * 1000
-        );
-
-        // --------------------------------------------------
-        // INSERT GATE PASS
-        // --------------------------------------------------
-
-        const [result] = await db.query(
-            `
-            INSERT INTO gate_pass
-            (
-                student_id,
-                purpose,
-                destination,
-                out_date,
-                return_date,
-                out_time,
-                return_time,
-                rector,
-                created_at,
-                verification_code,
-                parent_otp,
-                otp_expiry,
-                otp_verified,
-                parent_decision,
-                otp_verified_at,
-                otp_attempts,
-                security_exit,
-                security_entry
-            )
-            VALUES
-            (
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                ?,
-                'Pending',
-                NOW(),
-                ?,
-                ?,
-                ?,
-                'No',
-                'Pending',
-                NULL,
-                0,
-                'No',
-                'No'
-            )
-            `,
-            [
-                student_id,
-                purpose.trim(),
-                destination.trim(),
-                out_date,
-                return_date,
-                out_time,
-                return_time,
-                crypto.randomBytes(32).toString("hex"),
-                otp,
-                otpExpiry
-            ]
-        );
-
-        const gatePassId = result.insertId;
-        const verificationCode = await getGatePassVerificationCode(
-            gatePassId
-        );
-
-        // --------------------------------------------------
-        // SEND PARENT GATE PASS EMAIL
-        // --------------------------------------------------
-
-        try {
-            await sendParentGatePassEmail(
-                student.parent_email,
-                student.name,
-                otp,
-                gatePassId,
-                verificationCode
-            );
-        } catch (emailError) {
-
-            console.error(
-                "Parent OTP Email Error:",
-                emailError
-            );
-
-            // Delete gate pass if email fails
-            await db.query(
-                `
-                DELETE FROM gate_pass
-                WHERE id = ?
-                `,
-                [gatePassId]
-            );
-
-            return res.status(500).json({
-                success: false,
-                message:
-                    "Gate pass could not be submitted because OTP email could not be sent."
-            });
-        }
-
-        // --------------------------------------------------
-        // RESPONSE
-        // --------------------------------------------------
-
-        return res.status(201).json({
-            success: true,
-            message:
-                "Gate pass submitted successfully. A review link and OTP have been sent to your parent's email.",
-            gate_pass_id: gatePassId,
-            otp_required: true,
-            parent_review_required: true
-        });
-
-    } catch (error) {
-
-        console.error(
-            "Apply Gate Pass Error:",
-            error
-        );
-
-        return res.status(500).json({
-            success: false,
-            message:
-                "Failed to apply gate pass.",
-            error: error.message
-        });
+    if (!student_id || !purpose || !destination || !out_date || !return_date || !out_time || !return_time) {
+      return res.status(400).json({
+        success: false,
+        message: "All gate pass fields are required.",
+      });
     }
+
+    const exitDate = String(out_date).slice(0, 10);
+    const returnDate = String(return_date).slice(0, 10);
+    const exitTime = String(out_time).slice(0, 8);
+    const returnTime = String(return_time).slice(0, 8);
+
+    if (returnDate < exitDate || (returnDate === exitDate && returnTime <= exitTime)) {
+      return res.status(400).json({
+        success: false,
+        message: "Return date and time must be after exit date and time.",
+      });
+    }
+
+    // --------------------------------------------------
+    // GET STUDENT
+    // --------------------------------------------------
+
+    const [students] = await db.run(operations.readStudents27, [student_id]);
+
+    if (students.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Student not found.",
+      });
+    }
+
+    const student = students[0];
+
+    // --------------------------------------------------
+    // CHECK PARENT EMAIL
+    // --------------------------------------------------
+
+    if (!student.parent_email) {
+      return res.status(400).json({
+        success: false,
+        message: "Parent email is not registered for this student.",
+      });
+    }
+
+    // --------------------------------------------------
+    // CHECK EXISTING PENDING REQUEST
+    // --------------------------------------------------
+
+    const [pendingRequests] = await db.run(operations.readGatePass22, [student_id]);
+
+    if (pendingRequests.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: "You already have a pending gate pass request.",
+      });
+    }
+
+    // --------------------------------------------------
+    // GENERATE OTP
+    // --------------------------------------------------
+
+    const otp = generateOTP();
+
+    const otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+
+    // --------------------------------------------------
+    // INSERT GATE PASS
+    // --------------------------------------------------
+
+    const [result] = await db.run(operations.createGatePass1, [
+      student_id,
+      purpose.trim(),
+      destination.trim(),
+      out_date,
+      return_date,
+      out_time,
+      return_time,
+      crypto.randomBytes(32).toString("hex"),
+      otp,
+      otpExpiry,
+    ]);
+
+    const gatePassId = result.insertId;
+    const verificationCode = await getGatePassVerificationCode(gatePassId);
+
+    // --------------------------------------------------
+    // SEND PARENT GATE PASS EMAIL
+    // --------------------------------------------------
+
+    try {
+      await sendParentGatePassEmail(student.parent_email, student.name, otp, gatePassId, verificationCode);
+    } catch (emailError) {
+      console.error("Parent OTP Email Error:", emailError);
+
+      // Delete gate pass if email fails
+      await db.run(operations.removeGatePass1, [gatePassId]);
+
+      return res.status(500).json({
+        success: false,
+        message: "Gate pass could not be submitted because OTP email could not be sent.",
+      });
+    }
+
+    // --------------------------------------------------
+    // RESPONSE
+    // --------------------------------------------------
+
+    return res.status(201).json({
+      success: true,
+      message: "Gate pass submitted successfully. A review link and OTP have been sent to your parent's email.",
+      gate_pass_id: gatePassId,
+      otp_required: true,
+      parent_review_required: true,
+    });
+  } catch (error) {
+    console.error("Apply Gate Pass Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to apply gate pass.",
+      error: error.message,
+    });
+  }
 };
 
 // ======================================================
@@ -369,97 +228,34 @@ const applyGatePass = async (req, res) => {
 // /api/student/gatepass/my/:student_id
 // ==========================================
 const getMyGatePasses = async (req, res) => {
-    try {
-        const { student_id } = req.params;
+  try {
+    const { student_id } = req.params;
 
-        if (!student_id) {
-            return res.status(400).json({
-                success: false,
-                message: "Student ID is required."
-            });
-        }
-
-        const caps = await getGatePassSchemaCapabilities(db);
-
-        const [rows] = await db.query(
-            `SELECT
-                gp.id,
-                gp.student_id,
-                gp.purpose,
-                gp.destination,
-                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
-                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
-                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
-                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
-                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
-                ${GATE_PASS_EXIT_DATETIME_SQL("security_exit_time")},
-                ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
-                ${GATE_PASS_ENTRY_DATETIME_SQL("security_entry_time")},
-                ${GATE_PASS_UTC_DATETIME_SQL("gp.created_at", "created_at")},
-                ${GATE_PASS_UTC_DATETIME_SQL("gp.otp_verified_at", "otp_verified_at")},
-                gp.rector,
-                gp.verification_code,
-                gp.qr_code,
-                gp.otp_verified,
-                gp.parent_decision,
-                gp.otp_attempts,
-                gp.security_exit,
-                gp.security_entry,
-                ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
-
-                s.name AS student_name,
-                s.email AS student_email,
-                s.mobile AS student_mobile,
-                s.parent_email,
-                s.college,
-                s.course,
-                s.hostel,
-                s.photo,
-                rm.room_no,
-                rm.block,
-                r.name AS rector_name,
-                r.phone AS rector_mobile
-
-             FROM gate_pass gp
-
-             INNER JOIN students s
-                ON gp.student_id = s.id
-
-             LEFT JOIN room_allocation ra
-                ON ra.id = (
-                    SELECT MAX(ra2.id)
-                    FROM room_allocation ra2
-                    WHERE ra2.student_id = s.id
-                      AND ra2.status = 'Allocated'
-                )
-
-             LEFT JOIN rooms rm
-                ON ra.room_id = rm.id
-
-             LEFT JOIN rectors r
-                ON gp.approved_by_rector_id = r.id
-
-             WHERE gp.student_id = ?
-
-             ORDER BY gp.created_at DESC, gp.id DESC`,
-            [student_id]
-        );
-
-        return res.status(200).json({
-            success: true,
-            message: "Gate passes fetched successfully.",
-            gatePasses: rows.map((row) => enrichGatePassRecord(row))
-        });
-
-    } catch (error) {
-        console.error("Get My Gate Passes Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Failed to fetch gate passes.",
-            error: error.message
-        });
+    if (!student_id) {
+      return res.status(400).json({
+        success: false,
+        message: "Student ID is required.",
+      });
     }
+
+    const caps = await getGatePassSchemaCapabilities(db);
+
+    const [rows] = await db.run(operations.readGatePass23, [student_id]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Gate passes fetched successfully.",
+      gatePasses: rows.map((row) => enrichGatePassRecord(row)),
+    });
+  } catch (error) {
+    console.error("Get My Gate Passes Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch gate passes.",
+      error: error.message,
+    });
+  }
 };
 // ======================================================
 // GET SINGLE GATE PASS
@@ -467,119 +263,40 @@ const getMyGatePasses = async (req, res) => {
 // ======================================================
 
 const getGatePassById = async (req, res) => {
-    try {
+  try {
+    const { student_id, gate_pass_id } = req.params;
 
-        const {
-            student_id,
-            gate_pass_id
-        } = req.params;
-
-        if (!student_id || !gate_pass_id) {
-            return res.status(400).json({
-                success: false,
-                message:
-                    "Student ID and Gate Pass ID are required."
-            });
-        }
-
-        const caps = await getGatePassSchemaCapabilities(db);
-
-        const [rows] = await db.query(
-            `
-            SELECT
-                gp.id,
-                gp.student_id,
-                gp.purpose,
-                gp.destination,
-                ${GATE_PASS_DATE_SQL("gp.out_date", "out_date")},
-                ${GATE_PASS_DATE_SQL("gp.return_date", "return_date")},
-                ${GATE_PASS_TIME_SQL("gp.out_time", "out_time")},
-                ${GATE_PASS_TIME_SQL("gp.return_time", "return_time")},
-                ${GATE_PASS_EXIT_DATETIME_SQL("exit_datetime")},
-                ${GATE_PASS_EXIT_DATETIME_SQL("security_exit_time")},
-                ${GATE_PASS_ENTRY_DATETIME_SQL("entry_datetime")},
-                ${GATE_PASS_ENTRY_DATETIME_SQL("security_entry_time")},
-                ${GATE_PASS_UTC_DATETIME_SQL("gp.created_at", "created_at")},
-                ${GATE_PASS_UTC_DATETIME_SQL("gp.otp_verified_at", "otp_verified_at")},
-                gp.rector,
-                gp.verification_code,
-                gp.qr_code,
-                gp.otp_verified,
-                gp.parent_decision,
-                gp.security_exit,
-                gp.security_entry,
-                ${caps.hasLateColumns ? "gp.is_late_return, gp.late_duration_minutes, gp.late_duration_text," : ""}
-
-                s.name AS student_name,
-                s.email AS student_email,
-                s.mobile AS student_mobile,
-                s.parent_email,
-                s.college,
-                s.course,
-                s.hostel,
-                s.photo,
-                rm.room_no,
-                rm.block,
-                r.name AS rector_name,
-                r.phone AS rector_mobile
-
-            FROM gate_pass gp
-
-            INNER JOIN students s
-                ON gp.student_id = s.id
-
-            LEFT JOIN room_allocation ra
-                ON ra.id = (
-                    SELECT MAX(ra2.id)
-                    FROM room_allocation ra2
-                    WHERE ra2.student_id = s.id
-                      AND ra2.status = 'Allocated'
-                )
-
-            LEFT JOIN rooms rm
-                ON ra.room_id = rm.id
-
-            LEFT JOIN rectors r
-                ON gp.approved_by_rector_id = r.id
-
-            WHERE gp.id = ?
-            AND gp.student_id = ?
-
-            LIMIT 1
-            `,
-            [
-                gate_pass_id,
-                student_id
-            ]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message:
-                    "Gate pass not found."
-            });
-        }
-
-        return res.status(200).json({
-            success: true,
-            data: enrichGatePassRecord(rows[0])
-        });
-
-    } catch (error) {
-
-        console.error(
-            "Get Gate Pass Error:",
-            error
-        );
-
-        return res.status(500).json({
-            success: false,
-            message:
-                "Failed to fetch gate pass.",
-            error: error.message
-        });
+    if (!student_id || !gate_pass_id) {
+      return res.status(400).json({
+        success: false,
+        message: "Student ID and Gate Pass ID are required.",
+      });
     }
+
+    const caps = await getGatePassSchemaCapabilities(db);
+
+    const [rows] = await db.run(operations.readGatePass24, [gate_pass_id, student_id]);
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Gate pass not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: enrichGatePassRecord(rows[0]),
+    });
+  } catch (error) {
+    console.error("Get Gate Pass Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch gate pass.",
+      error: error.message,
+    });
+  }
 };
 
 // ======================================================
@@ -587,8 +304,8 @@ const getGatePassById = async (req, res) => {
 // ======================================================
 
 module.exports = {
-    applyGatePass,
-    getMyGatePasses,
-    getGatePassById,
-    sendParentGatePassEmail
+  applyGatePass,
+  getMyGatePasses,
+  getGatePassById,
+  sendParentGatePassEmail,
 };

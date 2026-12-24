@@ -2,28 +2,28 @@ const { sendEmail } = require("./emailService");
 const { formatIstDate, formatIstDateTime } = require("../utils/cancellationHelpers");
 
 const escapeHtml = (str) =>
-    String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
+  String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const sendParentCancellationOtpEmail = async ({
-    studentName,
-    parentEmail,
-    hostelName,
-    roomNo,
-    block,
-    expectedLeavingDate,
-    cancellationReason,
-    otp,
-    expiresMinutes = 5
+  studentName,
+  parentEmail,
+  hostelName,
+  roomNo,
+  block,
+  expectedLeavingDate,
+  cancellationReason,
+  otp,
+  expiresMinutes = 5,
 }) => {
-    const leavingLabel = formatIstDate(expectedLeavingDate);
-    const roomLabel = roomNo ? `Room ${roomNo}${block ? ` (Block ${block})` : ""}` : "Not Allocated";
+  const leavingLabel = formatIstDate(expectedLeavingDate);
+  const roomLabel = roomNo ? `Room ${roomNo}${block ? ` (Block ${block})` : ""}` : "Not Allocated";
 
-    const html = `
+  const html = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -101,7 +101,7 @@ const sendParentCancellationOtpEmail = async ({
 </body>
 </html>`;
 
-    const text = `Hostel Cancellation Request — Parent Verification
+  const text = `Hostel Cancellation Request — Parent Verification
 Student: ${studentName}
 Hostel: ${hostelName || "Hostel"}
 Room: ${roomLabel}
@@ -110,27 +110,27 @@ Reason: ${cancellationReason}
 Verification OTP: ${otp} (Valid for ${expiresMinutes} minutes)
 Warning: Do not share this OTP unless you authorize this hostel cancellation.`;
 
-    return sendEmail({
-        to: parentEmail,
-        subject: "Hostel Cancellation Request — Parent Verification",
-        html,
-        text
-    });
+  return sendEmail({
+    to: parentEmail,
+    subject: "Hostel Cancellation Request — Parent Verification",
+    html,
+    text,
+  });
 };
 
 const sendFinalApprovalCheckoutEmail = async ({
-    studentName,
-    studentEmail,
-    cancellationCode,
-    hostelName,
-    roomNo,
-    expectedLeavingDate,
-    passCode,
-    approvedRefundAmount
+  studentName,
+  studentEmail,
+  cancellationCode,
+  hostelName,
+  roomNo,
+  expectedLeavingDate,
+  passCode,
+  approvedRefundAmount,
 }) => {
-    if (!studentEmail) return { success: false, message: "No student email available." };
+  if (!studentEmail) return { success: false, message: "No student email available." };
 
-    const html = `
+  const html = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -179,59 +179,58 @@ const sendFinalApprovalCheckoutEmail = async ({
 </body>
 </html>`;
 
-    return sendEmail({
-        to: studentEmail,
-        subject: `Final Checkout Pass Ready — ${cancellationCode}`,
-        html,
-        text: `Dear ${studentName}, your hostel cancellation ${cancellationCode} is approved for final checkout. Present Pass ${passCode} on the Hostel Cancellation page to Hostel Security.`
-    });
+  return sendEmail({
+    to: studentEmail,
+    subject: `Final Checkout Pass Ready — ${cancellationCode}`,
+    html,
+    text: `Dear ${studentName}, your hostel cancellation ${cancellationCode} is approved for final checkout. Present Pass ${passCode} on the Hostel Cancellation page to Hostel Security.`,
+  });
 };
 
 const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], student }) => {
-    const recipientEmail = student?.email;
-    if (!recipientEmail) {
-        return { success: false, message: "Registered student email address is missing." };
-    }
+  const recipientEmail = student?.email;
+  if (!recipientEmail) {
+    return { success: false, message: "Registered student email address is missing." };
+  }
 
-    const hostelName = requestRow.hostel_name || student?.hostel || "Virtuous Hostel";
-    const roomLabel = requestRow.room_no
-        ? `${requestRow.room_no}${requestRow.block ? ` (Block ${requestRow.block})` : ""}`
-        : "N/A";
-    const refundAmount = Number(requestRow.approved_refund_amount || 0);
-    const isZeroRefund = refundAmount <= 0 || requestRow.refund_status === "Not Required";
+  const hostelName = requestRow.hostel_name || student?.hostel || "Virtuous Hostel";
+  const roomLabel = requestRow.room_no
+    ? `${requestRow.room_no}${requestRow.block ? ` (Block ${requestRow.block})` : ""}`
+    : "N/A";
+  const refundAmount = Number(requestRow.approved_refund_amount || 0);
+  const isZeroRefund = refundAmount <= 0 || requestRow.refund_status === "Not Required";
 
-    const successfulRefundIds = refundRows
-        .filter((r) => r.refund_status === "Successful" && r.razorpay_refund_id)
-        .map((r) => r.razorpay_refund_id);
-    const refundRefLabel = successfulRefundIds.length > 0 ? successfulRefundIds.join(", ") : "N/A (No Refund Required)";
+  const successfulRefundIds = refundRows
+    .filter((r) => r.refund_status === "Successful" && r.razorpay_refund_id)
+    .map((r) => r.razorpay_refund_id);
+  const refundRefLabel =
+    successfulRefundIds.length > 0 ? successfulRefundIds.join(", ") : "N/A (No Refund Required)";
 
-    const latestRefundCompletedAt = refundRows
-        .filter((r) => r.refund_status === "Successful" && r.completed_at)
-        .map((r) => r.completed_at)
-        .sort()
-        .pop();
+  const latestRefundCompletedAt = refundRows
+    .filter((r) => r.refund_status === "Successful" && r.completed_at)
+    .map((r) => r.completed_at)
+    .sort()
+    .pop();
 
-    const refundCompletionDisplay = latestRefundCompletedAt
-        ? formatIstDateTime(latestRefundCompletedAt)
-        : formatIstDateTime(requestRow.finalized_at || new Date());
+  const refundCompletionDisplay = latestRefundCompletedAt
+    ? formatIstDateTime(latestRefundCompletedAt)
+    : formatIstDateTime(requestRow.finalized_at || new Date());
 
-    const checkoutDisplay = formatIstDateTime(requestRow.actual_checkout_at || requestRow.finalized_at);
+  const checkoutDisplay = formatIstDateTime(requestRow.actual_checkout_at || requestRow.finalized_at);
 
-    const subject = isZeroRefund
-        ? `Hostel Admission Cancellation Completed — ${requestRow.cancellation_code}`
-        : `Hostel Cancellation & Refund Completed — ${requestRow.cancellation_code}`;
+  const subject = isZeroRefund
+    ? `Hostel Admission Cancellation Completed — ${requestRow.cancellation_code}`
+    : `Hostel Cancellation & Refund Completed — ${requestRow.cancellation_code}`;
 
-    const headlineText = isZeroRefund
-        ? "Cancellation Completed Successfully"
-        : "Refund Completed Successfully";
+  const headlineText = isZeroRefund ? "Cancellation Completed Successfully" : "Refund Completed Successfully";
 
-    const introText = isZeroRefund
-        ? "Your hostel admission cancellation request has been successfully completed, including your room clearance, final checkout and financial settlement."
-        : "Your hostel admission cancellation request has been successfully completed, including your room clearance, final checkout and refund settlement.";
+  const introText = isZeroRefund
+    ? "Your hostel admission cancellation request has been successfully completed, including your room clearance, final checkout and financial settlement."
+    : "Your hostel admission cancellation request has been successfully completed, including your room clearance, final checkout and refund settlement.";
 
-    const refundStatusLabel = isZeroRefund ? "Not Required" : "Successful";
+  const refundStatusLabel = isZeroRefund ? "Not Required" : "Successful";
 
-    const html = `
+  const html = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -294,7 +293,9 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Refund Amount</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:800;color:#0f766e;">₹${refundAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           </tr>
-          ${!isZeroRefund ? `
+          ${
+            !isZeroRefund
+              ? `
           <tr>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Refund Method</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;">Razorpay</td>
@@ -303,12 +304,14 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Razorpay Refund Reference ID</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f172a;font-family:'Courier New',monospace;">${escapeHtml(refundRefLabel)}</td>
           </tr>
-          ` : `
+          `
+              : `
           <tr>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Financial Clearance</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f766e;">Completed</td>
           </tr>
-          `}
+          `
+          }
           <tr>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#64748b;">Refund Status</td>
             <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#0f766e;">${escapeHtml(refundStatusLabel)}</td>
@@ -331,15 +334,19 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
           </tr>
         </table>
 
-        ${!isZeroRefund ? `
+        ${
+          !isZeroRefund
+            ? `
         <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#0f766e;margin-bottom:22px;font-weight:600;">
           This is a simulated refund. No real money has been transferred.
         </div>
-        ` : `
+        `
+            : `
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:12.5px;color:#475569;margin-bottom:22px;">
           Your financial settlement has been completed. No refund is applicable to your hostel cancellation.
         </div>
-        `}
+        `
+        }
 
         <div style="border-top:1px solid #e2e8f0;padding-top:18px;">
           <h2 style="margin:0 0 10px;font-size:17px;color:#111827;">Best Wishes for Your Future!</h2>
@@ -368,16 +375,16 @@ const sendCompletionBestWishesEmail = async ({ requestRow, refundRows = [], stud
 </body>
 </html>`;
 
-    return sendEmail({
-        to: recipientEmail,
-        subject,
-        html,
-        text: `Dear ${student.name}, your hostel admission cancellation (${requestRow.cancellation_code}) at ${hostelName} is completed. Admission Status: Cancelled. Portal Status: Deactivated.`
-    });
+  return sendEmail({
+    to: recipientEmail,
+    subject,
+    html,
+    text: `Dear ${student.name}, your hostel admission cancellation (${requestRow.cancellation_code}) at ${hostelName} is completed. Admission Status: Cancelled. Portal Status: Deactivated.`,
+  });
 };
 
 module.exports = {
-    sendParentCancellationOtpEmail,
-    sendFinalApprovalCheckoutEmail,
-    sendCompletionBestWishesEmail
+  sendParentCancellationOtpEmail,
+  sendFinalApprovalCheckoutEmail,
+  sendCompletionBestWishesEmail,
 };

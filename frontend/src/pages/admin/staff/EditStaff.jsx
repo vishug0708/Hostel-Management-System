@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
@@ -20,7 +21,7 @@ const PRESET_STAFF_ROLES = [
     { value: "cricket_box_staff", label: "Cricket Box Staff" }
 ];
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function getPhotoUrl(photo) {
     if (!photo) return "";

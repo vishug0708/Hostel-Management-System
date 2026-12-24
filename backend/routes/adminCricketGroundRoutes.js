@@ -3,36 +3,21 @@ const express = require("express");
 const router = express.Router();
 
 const {
-    getGrounds,
-    getGroundById,
-    addGround,
-    updateGround,
-    deleteGround
+  getGrounds,
+  getGroundById,
+  addGround,
+  updateGround,
+  deleteGround,
 } = require("../controllers/adminCricketGroundController");
 
-router.get(
-    "/",
-    getGrounds
-);
+router.get("/", getGrounds);
 
-router.get(
-    "/:id",
-    getGroundById
-);
+router.get("/:id", getGroundById);
 
-router.post(
-    "/",
-    addGround
-);
+router.post("/", addGround);
 
-router.put(
-    "/:id",
-    updateGround
-);
+router.put("/:id", updateGround);
 
-router.delete(
-    "/:id",
-    deleteGround
-);
+router.delete("/:id", deleteGround);
 
 module.exports = router;

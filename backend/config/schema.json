@@ -1,0 +1,1277 @@
+{
+  "admins": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email": null,
+    "id": null,
+    "mobile": null,
+    "name": null,
+    "password": null,
+    "phone": null,
+    "photo": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "announcement_attachments": {
+    "announcement_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "file_size": null,
+    "id": null,
+    "mime_type": null,
+    "original_name": null,
+    "storage_path": null,
+    "storage_provider": "local",
+    "stored_name": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "uploaded_at": {
+      "default": "utcNow"
+    }
+  },
+  "announcement_email_jobs": {
+    "announcement_id": null,
+    "announcement_recipient_id": null,
+    "attempt_count": 0,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "delivery_status": "pending",
+    "id": null,
+    "idempotency_key": null,
+    "last_error": null,
+    "max_attempts": 3,
+    "next_retry_at": null,
+    "provider_message_id": null,
+    "recipient_email": null,
+    "recipient_role": null,
+    "recipient_user_id": null,
+    "sent_at": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "announcement_recipients": {
+    "announcement_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email_sent_at": null,
+    "email_status": "not_requested",
+    "hostel_room_label": null,
+    "id": null,
+    "is_read": 0,
+    "read_at": null,
+    "recipient_email": null,
+    "recipient_id": null,
+    "recipient_name": null,
+    "recipient_role": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "announcement_sequences": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "last_number": 0,
+    "seq_key": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "announcement_targets": {
+    "announcement_id": null,
+    "block_name": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "hostel_name": null,
+    "id": null,
+    "room_id": null,
+    "student_id": null,
+    "target_type": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "announcements": {
+    "announcement_code": null,
+    "announcement_date": null,
+    "attachment": null,
+    "audience_type": null,
+    "category": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "created_by": null,
+    "deleted_at": null,
+    "description": null,
+    "expires_at": null,
+    "id": null,
+    "message": null,
+    "priority": null,
+    "publish_at": null,
+    "published_at": null,
+    "scheduler_claim_token": null,
+    "send_email": null,
+    "status": null,
+    "target": "All",
+    "title": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "attendance": {
+    "attendance_date": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "status": null,
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "complaints": {
+    "assigned_at": null,
+    "assigned_by_id": null,
+    "assigned_by_type": null,
+    "assigned_staff_id": null,
+    "assigned_staff_mobile": null,
+    "assigned_staff_name": null,
+    "assigned_staff_photo": null,
+    "attachment": null,
+    "backup_student_id": null,
+    "category": null,
+    "closed_at": null,
+    "complaint_code": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "description": null,
+    "expected_resolution_at": null,
+    "id": null,
+    "otp_attempts": 0,
+    "otp_email": null,
+    "otp_expires_at": null,
+    "otp_hash": null,
+    "otp_recipient_type": null,
+    "otp_verified": "No",
+    "otp_verified_at": null,
+    "rated_at": null,
+    "rating": null,
+    "rating_feedback": null,
+    "resolution_marked_at": null,
+    "resolution_note": null,
+    "resolved_at": null,
+    "response": null,
+    "status": "Pending",
+    "student_id": null,
+    "subject": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "cricket_booking_players": {
+    "booking_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "mobile": null,
+    "student_id": null,
+    "student_name": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "cricket_booking_qr": {
+    "activates_at": null,
+    "booking_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "expires_at": null,
+    "id": null,
+    "qr_status": null,
+    "qr_token": null,
+    "qr_token_hash": null,
+    "scan_count": 0,
+    "scanned_by": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "used_at": null,
+    "verified_ground_id": null
+  },
+  "cricket_booking_qr_logs": {
+    "attempted_action": null,
+    "booking_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "ground_id": null,
+    "id": null,
+    "ip_address": null,
+    "qr_id": null,
+    "remarks": null,
+    "scan_status": null,
+    "scanned_at": null,
+    "scanned_by": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "cricket_bookings": {
+    "approved_at": null,
+    "approved_by": null,
+    "booking_date": null,
+    "booking_status": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "end_time": null,
+    "ground_id": null,
+    "id": null,
+    "payment_status": null,
+    "qr_verified_at": null,
+    "qr_verified_by": null,
+    "rector_remark": null,
+    "rejected_at": null,
+    "start_time": null,
+    "student_id": null,
+    "total_amount": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verified_ground_id": null
+  },
+  "cricket_grounds": {
+    "capacity": null,
+    "closing_time": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "description": null,
+    "id": null,
+    "location": null,
+    "name": null,
+    "opening_time": null,
+    "price_per_hour": null,
+    "slot_duration": null,
+    "status": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "cricket_payments": {
+    "amount": null,
+    "booking_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "paid_at": null,
+    "payment_method": null,
+    "refunded_at": null,
+    "student_id": null,
+    "transaction_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "cricket_slots": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "end_time": null,
+    "ground_id": null,
+    "id": null,
+    "price": null,
+    "slot_name": null,
+    "start_time": null,
+    "status": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "cricket_staff_grounds": {
+    "assigned_by": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "ground_id": null,
+    "id": null,
+    "staff_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "employee_attendance_audit_logs": {
+    "acted_by_id": 0,
+    "acted_by_role": null,
+    "action_type": null,
+    "attendance_date": null,
+    "attendance_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "new_status": null,
+    "old_status": null,
+    "person_id": null,
+    "person_type": null,
+    "reason": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "employee_holidays": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "holiday_date": null,
+    "id": null,
+    "title": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "employee_leave_balances": {
+    "casual_allocated": 12,
+    "casual_used": 0,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "leave_year": null,
+    "person_id": null,
+    "person_type": null,
+    "sick_allocated": 12,
+    "sick_used": 0,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "employee_leave_policies": {
+    "allow_half_day": 1,
+    "allow_negative_balance": 0,
+    "casual_days_per_year": 12,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "deduct_late_arrival": 0,
+    "deduct_unauthorized_absence": 1,
+    "default_weekly_off": 0,
+    "emergency_policy": "admin_decision",
+    "excess_paid_becomes_unpaid": 1,
+    "exclude_weekly_offs_and_holidays": 1,
+    "id": null,
+    "personal_policy": "unpaid",
+    "sick_days_per_year": 12,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "employee_leave_requests": {
+    "admin_decision_reason": null,
+    "cancelled_at": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "day_mode": "Full Day",
+    "document_path": null,
+    "from_date": null,
+    "half_day_portion": null,
+    "id": null,
+    "is_paid": 0,
+    "leave_type": null,
+    "paid_days": 0,
+    "person_id": null,
+    "person_type": null,
+    "policy_override_reason": null,
+    "reason": null,
+    "reviewed_at": null,
+    "reviewed_by": null,
+    "status": "Pending",
+    "to_date": null,
+    "total_days": null,
+    "unpaid_days": 0,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "employee_schedules": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "grace_minutes": 15,
+    "id": null,
+    "is_overnight": 0,
+    "person_id": null,
+    "person_type": null,
+    "shift_end": "18:00:00",
+    "shift_name": "General Shift",
+    "shift_start": "09:00:00",
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "weekly_off_day": 0
+  },
+  "fee_audit_logs": {
+    "action": null,
+    "admin_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "details": null,
+    "entity_id": null,
+    "entity_type": null,
+    "id": null,
+    "performed_by": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_email_logs": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "error_message": null,
+    "id": null,
+    "receipt_no": null,
+    "recipient_email": null,
+    "sent_at": {
+      "default": "utcNow"
+    },
+    "status": "sent",
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_invoice_items": {
+    "amount": null,
+    "charge_name": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "invoice_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_invoices": {
+    "academic_year": null,
+    "balance_amount": 0,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "due_date": null,
+    "fee_assignment_id": null,
+    "fee_structure_id": null,
+    "id": null,
+    "invoice_no": null,
+    "invoice_number": null,
+    "issue_date": null,
+    "paid_amount": 0,
+    "remarks": null,
+    "semester": null,
+    "semester_number": 1,
+    "status": "Unpaid",
+    "student_id": null,
+    "total_amount": 0,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_payments": {
+    "amount": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "failure_reason": null,
+    "id": null,
+    "invoice_id": null,
+    "notes": null,
+    "payment_date": {
+      "default": "utcNow"
+    },
+    "payment_method": "Razorpay",
+    "razorpay_order_id": null,
+    "razorpay_payment_id": null,
+    "razorpay_signature": null,
+    "receipt_no": null,
+    "status": "Pending",
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_receipts": {
+    "amount": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "invoice_id": null,
+    "issued_at": {
+      "default": "utcNow"
+    },
+    "payment_date": {
+      "default": "utcNow"
+    },
+    "payment_id": null,
+    "pdf_path": null,
+    "receipt_no": null,
+    "receipt_number": null,
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_structure_charges": {
+    "amount": 0,
+    "charge_name": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "fee_structure_id": null,
+    "id": null,
+    "is_active": 1,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fee_structures": {
+    "academic_year": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "description": null,
+    "id": null,
+    "is_active": 1,
+    "semester": null,
+    "semester_number": 1,
+    "status": "active",
+    "structure_name": null,
+    "title": null,
+    "total_amount": 0,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "fees": {
+    "amount": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "due_date": null,
+    "fee_type": "Hostel Fee",
+    "id": null,
+    "month": null,
+    "payment_date": {
+      "default": "utcNow"
+    },
+    "payment_method": "Razorpay",
+    "room_id": null,
+    "status": "Pending",
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "gate_pass": {
+    "approved_at": null,
+    "approved_by_rector_id": null,
+    "college": null,
+    "course": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "destination": null,
+    "entry_datetime": null,
+    "entry_verified_at": null,
+    "entry_verified_by": null,
+    "exit_date": null,
+    "exit_datetime": null,
+    "exit_time": null,
+    "exit_verified_at": null,
+    "exit_verified_by": null,
+    "gatepass_no": null,
+    "gatepass_seq": null,
+    "hostel_name": null,
+    "id": null,
+    "is_late_return": 0,
+    "late_duration_minutes": null,
+    "late_duration_text": null,
+    "otp_attempts": 0,
+    "otp_expiry": null,
+    "otp_verified": "No",
+    "otp_verified_at": null,
+    "out_date": null,
+    "out_time": null,
+    "parent_decision": null,
+    "parent_email": null,
+    "parent_otp": null,
+    "parent_status": "Pending",
+    "purpose": null,
+    "qr_code": null,
+    "qr_data": null,
+    "rector": null,
+    "rejected_at": null,
+    "rejection_reason": null,
+    "return_date": null,
+    "return_time": null,
+    "security_entry": "No",
+    "security_entry_id": null,
+    "security_entry_time": null,
+    "security_exit": "No",
+    "security_exit_id": null,
+    "security_exit_time": null,
+    "status": "Pending",
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verification_code": null
+  },
+  "gate_pass_security_logs": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "gate_pass_id": null,
+    "id": null,
+    "is_late_return": 0,
+    "late_duration_minutes": null,
+    "remarks": null,
+    "scan_action": null,
+    "scanned_at": null,
+    "security_id": null,
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verification_status": null
+  },
+  "hostel_cancellation_activity_logs": {
+    "actor_id": null,
+    "actor_name": null,
+    "actor_role": null,
+    "cancellation_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "description": null,
+    "event_key": null,
+    "id": null,
+    "metadata": null,
+    "status_badge": null,
+    "title": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "hostel_cancellation_checkout": {
+    "actual_checkout_at": null,
+    "cancellation_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "generated_at": null,
+    "id": null,
+    "identity_verified": 0,
+    "pass_code": null,
+    "qr_status": "Active",
+    "qr_token_encrypted": null,
+    "qr_token_hash": null,
+    "security_remarks": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verified_by_security_id": null,
+    "verified_by_security_name": null
+  },
+  "hostel_cancellation_financials": {
+    "adjustment_remarks": null,
+    "calculated_refundable_amount": 0,
+    "cancellation_id": null,
+    "clearance_status": "Pending",
+    "created_at": {
+      "default": "utcNow"
+    },
+    "damage_charges": 0,
+    "dues_waived": 0,
+    "final_refundable_amount": 0,
+    "id": null,
+    "max_razorpay_refundable": 0,
+    "other_deductions": 0,
+    "pending_electricity_charges": 0,
+    "pending_hostel_fees": 0,
+    "refund_eligible_payments": 0,
+    "security_deposit": 0,
+    "total_deductions": 0,
+    "total_fees_paid": 0,
+    "total_hostel_fees": 0,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verified_at": null,
+    "verified_by_admin_id": null,
+    "waiver_remarks": null
+  },
+  "hostel_cancellation_inspections": {
+    "actual_inspection_at": null,
+    "bed_mattress_inspected": 0,
+    "belongings_removed": 0,
+    "cancellation_id": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "damage_details": null,
+    "electrical_inspected": 0,
+    "furniture_inspected": 0,
+    "hostel_property_inspected": 0,
+    "id": null,
+    "inspection_completed_at": null,
+    "inspection_remarks": null,
+    "inspection_status": "Pending",
+    "key_remarks": null,
+    "key_returned": null,
+    "key_submission_at": null,
+    "recommended_damage_charges": 0,
+    "rector_id": null,
+    "room_condition_verified": 0,
+    "room_inspected": 0,
+    "room_key_submitted": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "hostel_cancellation_otps": {
+    "attempts": 0,
+    "context_hash": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "expires_at": null,
+    "id": null,
+    "invalidated_at": null,
+    "is_used": 0,
+    "is_verified": 0,
+    "last_sent_at": null,
+    "max_attempts": 5,
+    "otp_hash": null,
+    "parent_email": null,
+    "resend_count": 1,
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "used_for_request_id": null,
+    "verification_token_hash": null,
+    "verified_at": null
+  },
+  "hostel_cancellation_refunds": {
+    "attempt_number": 1,
+    "cancellation_id": null,
+    "completed_at": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "currency": "INR",
+    "failure_reason": null,
+    "id": null,
+    "initiated_at": null,
+    "initiated_by_admin_id": null,
+    "is_test_mode": 1,
+    "original_payment_id": null,
+    "raw_response": null,
+    "razorpay_payment_id": null,
+    "razorpay_refund_id": null,
+    "refund_amount": null,
+    "refund_amount_paise": null,
+    "refund_status": "Pending",
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "hostel_cancellation_requests": {
+    "account_deactivated": 0,
+    "account_deactivated_at": null,
+    "admin_approval_status": "Pending",
+    "admin_approved_at": null,
+    "admin_id": null,
+    "admin_remarks": null,
+    "approved_refund_amount": null,
+    "bed_no": null,
+    "block": null,
+    "cancellation_code": null,
+    "cancellation_reason": null,
+    "completion_email_attempts": 0,
+    "completion_email_error": null,
+    "completion_email_sent_at": null,
+    "completion_email_status": "Pending",
+    "created_at": {
+      "default": "utcNow"
+    },
+    "expected_leaving_date": null,
+    "final_cancellation_status": "In Progress",
+    "finalized_at": null,
+    "financial_clearance_status": "Pending",
+    "hostel_name": null,
+    "id": null,
+    "key_submission_status": "Pending",
+    "overall_status": null,
+    "parent_email": null,
+    "parent_verification_status": "Verified",
+    "parent_verified": 0,
+    "parent_verified_at": null,
+    "permanent_address": null,
+    "portal_restricted_at": null,
+    "rector_action_at": null,
+    "rector_approval_status": "Pending",
+    "rector_id": null,
+    "rector_remarks": null,
+    "refund_method": "Razorpay - Original Payment Method (Test Mode)",
+    "refund_status": "Not Initiated",
+    "rejected_at": null,
+    "rejected_by_id": null,
+    "rejected_by_role": null,
+    "rejection_reason": null,
+    "room_deallocated": 0,
+    "room_deallocated_at": null,
+    "room_id": null,
+    "room_inspection_status": "Pending",
+    "room_no": null,
+    "security_checkout_status": "Not Ready",
+    "student_confirmed": 1,
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "hostel_cancellation_sequences": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "last_number": 0,
+    "seq_key": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "hostel_cancellation_webhook_events": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "event_type": null,
+    "gateway_event_id": null,
+    "id": null,
+    "last_error": null,
+    "payload": null,
+    "processed_at": null,
+    "processing_status": "received",
+    "razorpay_refund_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "leave_requests": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "from_date": null,
+    "id": null,
+    "reason": null,
+    "status": null,
+    "student_id": null,
+    "to_date": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "notifications": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "is_read": 0,
+    "message": null,
+    "notification_date": null,
+    "security_id": null,
+    "status": null,
+    "student_id": null,
+    "title": null,
+    "type": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "payments": {
+    "amount": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "fee_id": null,
+    "id": null,
+    "payment_date": {
+      "default": "utcNow"
+    },
+    "payment_method": null,
+    "receipt_no": null,
+    "status": "Success",
+    "student_id": null,
+    "transaction_id": null
+  },
+  "rectors": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email": null,
+    "id": null,
+    "name": null,
+    "password": null,
+    "phone": null,
+    "photo": null,
+    "rector_id": null,
+    "salary": null,
+    "status": "Active",
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "room_allocation": {
+    "allocated_date": null,
+    "allocation_date": null,
+    "bed_no": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "deallocation_date": null,
+    "id": null,
+    "room_id": null,
+    "status": "Active",
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "vacated_date": null
+  },
+  "rooms": {
+    "block": null,
+    "capacity": 1,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "floor": null,
+    "hostel": null,
+    "id": null,
+    "room_no": null,
+    "status": "Available",
+    "total_beds": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "salary": {
+    "absent_days": null,
+    "archive_reason": null,
+    "archived_at": null,
+    "attendance_deduction": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "half_day_deductions": null,
+    "id": null,
+    "is_archived": 0,
+    "late_compensation": 0,
+    "monthly_salary": null,
+    "overdue_days": 0,
+    "paid_at": null,
+    "paid_leave_days": null,
+    "payment_date": null,
+    "payment_method": null,
+    "payment_status": "pending",
+    "per_day_salary": null,
+    "person_id": null,
+    "person_type": null,
+    "present_days": null,
+    "razorpay_payout_id": null,
+    "razorpay_status": null,
+    "receipt_number": null,
+    "remarks": null,
+    "salary_month": null,
+    "salary_year": null,
+    "scheduled_working_days": null,
+    "total_payable": null,
+    "transaction_reference": null,
+    "unpaid_leave_days": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "salary_accounts": {
+    "account_holder_name": null,
+    "bank_account_number": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "ifsc_code": null,
+    "person_id": null,
+    "person_type": null,
+    "razorpay_contact_id": null,
+    "razorpay_fund_account_id": null,
+    "status": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "vpa": null
+  },
+  "salary_notifications": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "is_read": 0,
+    "link": null,
+    "message": null,
+    "notification_type": null,
+    "period_key": null,
+    "person_id": null,
+    "person_type": null,
+    "salary_id": null,
+    "title": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "salary_payout_webhook_logs": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "event_name": null,
+    "id": null,
+    "payload": null,
+    "razorpay_payout_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "security": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email": null,
+    "employee_id": null,
+    "hostel": null,
+    "hostel_name": null,
+    "id": null,
+    "mobile": null,
+    "name": null,
+    "password": null,
+    "photo": null,
+    "shift": "Morning",
+    "status": "Active",
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "staff": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email": null,
+    "id": null,
+    "mobile": null,
+    "name": null,
+    "password": null,
+    "photo": null,
+    "role": null,
+    "salary": null,
+    "staff_id": null,
+    "status": "Active",
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "staff_attendance": {
+    "attendance_date": null,
+    "check_in_time": null,
+    "check_out_time": null,
+    "correction_reason": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "is_overnight": null,
+    "leave_day_portion": null,
+    "leave_is_paid": null,
+    "leave_request_id": null,
+    "marked_by": null,
+    "person_type": "staff",
+    "remarks": null,
+    "shift_name": null,
+    "staff_id": null,
+    "status": "Present",
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verification_status": "unverified",
+    "verified_at": null,
+    "verified_by": null,
+    "working_minutes": 0
+  },
+  "student_fee_assignments": {
+    "academic_year": null,
+    "assigned_amount": null,
+    "assigned_at": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "fee_structure_id": null,
+    "id": null,
+    "semester_number": null,
+    "status": null,
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "students": {
+    "address": null,
+    "admission_status": "Active",
+    "cancelled_at": null,
+    "college": null,
+    "course": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email": null,
+    "gender": "Male",
+    "hostel": null,
+    "hostel_fee": null,
+    "hostel_name": null,
+    "id": null,
+    "mobile": null,
+    "name": null,
+    "parent_email": null,
+    "parent_mobile": null,
+    "parent_name": null,
+    "password": null,
+    "photo": null,
+    "portal_restricted": 0,
+    "session_version": 1,
+    "status": "Active",
+    "student_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    }
+  },
+  "visitor_member_photos": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "file_size": null,
+    "id": null,
+    "image_data": null,
+    "mime_type": null,
+    "sha256_hash": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "visitor_member_id": null
+  },
+  "visitor_members": {
+    "actual_entry_time": null,
+    "actual_exit_time": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "email": null,
+    "email_attempts": 0,
+    "email_error": null,
+    "email_sent_at": null,
+    "email_status": "Not Required",
+    "entry_verified_by": null,
+    "exit_verified_by": null,
+    "full_name": null,
+    "id": null,
+    "late_exit_minutes": null,
+    "pass_code": null,
+    "phone": null,
+    "photo_external_url": null,
+    "photo_mime": null,
+    "photo_sha256": null,
+    "photo_size": null,
+    "photo_storage": "database",
+    "qr_token_encrypted": null,
+    "qr_token_hash": null,
+    "relationship": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "visit_status": null,
+    "visitor_number": null,
+    "visitor_request_id": null
+  },
+  "visitor_requests": {
+    "approved_at": null,
+    "approved_by_rector_id": null,
+    "block": null,
+    "created_at": {
+      "default": "utcNow"
+    },
+    "hostel_name": null,
+    "id": null,
+    "purpose": null,
+    "qr_valid_until": null,
+    "rector_status": "Pending",
+    "rejected_at": null,
+    "rejected_by_rector_id": null,
+    "rejection_reason": null,
+    "request_code": null,
+    "room_no": null,
+    "scheduled_entry_time": null,
+    "scheduled_exit_time": null,
+    "student_id": null,
+    "total_visitors": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "visit_date": null,
+    "visit_status": null
+  },
+  "visitor_scan_logs": {
+    "created_at": {
+      "default": "utcNow"
+    },
+    "id": null,
+    "ip_address": null,
+    "is_late_exit": 0,
+    "late_exit_minutes": null,
+    "pass_code": null,
+    "remarks": null,
+    "scan_action": null,
+    "scanned_at": {
+      "default": "utcNow"
+    },
+    "security_id": null,
+    "updated_at": {
+      "default": "utcNow"
+    },
+    "verification_status": null,
+    "visitor_member_id": null,
+    "visitor_request_id": null
+  }
+}

@@ -1,10 +1,10 @@
 const express = require("express");
 
 const {
-    getCricketStats,
-    getCricketBookings,
-    getCricketBookingById,
-    updateCricketBookingStatus
+  getCricketStats,
+  getCricketBookings,
+  getCricketBookingById,
+  updateCricketBookingStatus,
 } = require("../controllers/rectorCricketController");
 
 const router = express.Router();

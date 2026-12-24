@@ -1,8 +1,9 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import "./ParentGatePass.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const ParentGatePass = () => {
     const navigate = useNavigate();

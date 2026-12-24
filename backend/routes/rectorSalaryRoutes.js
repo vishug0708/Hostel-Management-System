@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const {
-    getMySalary,
-    getMySalaryReceipt,
-    downloadMySalaryReceiptPdf
+  getMySalary,
+  getMySalaryReceipt,
+  downloadMySalaryReceiptPdf,
 } = require("../controllers/rectorSalaryController");
 
 router.get("/", getMySalary);

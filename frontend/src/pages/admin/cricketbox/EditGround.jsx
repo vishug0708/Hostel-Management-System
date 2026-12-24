@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
@@ -5,7 +6,7 @@ import { useToast } from "../../components/common/ToastContext";
 import "./EditGround.css";
 
 const API_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5000";
+    API_ORIGIN;
 
 function EditGroundIcon({ name, size = 18 }) {
     const props = {

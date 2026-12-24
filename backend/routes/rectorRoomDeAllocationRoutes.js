@@ -2,32 +2,18 @@ const express = require("express");
 
 const router = express.Router();
 
-const {
-    getRectorRoomAllocations,
-    deallocateRoom
-} = require(
-    "../controllers/rectorRoomDeAllocationController"
-);
-
+const { getRectorRoomAllocations, deallocateRoom } = require("../controllers/rectorRoomDeAllocationController");
 
 // =====================================================
 // GET ACTIVE ROOM ALLOCATIONS
 // =====================================================
 
-router.get(
-    "/",
-    getRectorRoomAllocations
-);
-
+router.get("/", getRectorRoomAllocations);
 
 // =====================================================
 // DEALLOCATE STUDENT
 // =====================================================
 
-router.put(
-    "/deallocate",
-    deallocateRoom
-);
-
+router.put("/deallocate", deallocateRoom);
 
 module.exports = router;

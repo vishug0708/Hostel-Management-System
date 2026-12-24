@@ -1,79 +1,79 @@
 const { transporter } = require("./emailService");
 const { generateQrPngBuffer } = require("../utils/qrCodeGenerator");
 const {
-    MAX_VISITOR_EXIT_LABEL,
-    buildQrPayloadForMember,
-    formatIstDateDisplay,
-    formatIstTimeDisplay
+  MAX_VISITOR_EXIT_LABEL,
+  buildQrPayloadForMember,
+  formatIstDateDisplay,
+  formatIstTimeDisplay,
 } = require("../utils/visitorHelpers");
 
 const escapeHtml = (value) =>
-    String(value || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
+  String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const sendIndividualVisitorApprovalEmail = async ({ request, member, student }) => {
-    const passCode = member.pass_code || `${request.request_code}-0${member.visitor_number}`;
-    const qrPayload = buildQrPayloadForMember(member);
-    if (!qrPayload) {
-        throw new Error("QR token is unavailable for this visitor pass.");
-    }
+  const passCode = member.pass_code || `${request.request_code}-0${member.visitor_number}`;
+  const qrPayload = buildQrPayloadForMember(member);
+  if (!qrPayload) {
+    throw new Error("QR token is unavailable for this visitor pass.");
+  }
 
-    const smtpUser = process.env.BREVO_SMTP_USER || "";
-    const smtpPass = String(process.env.BREVO_SMTP_PASS || "").replace(/\s/g, "");
-    const fromEmail = process.env.BREVO_FROM_EMAIL || "";
-    const fromName = process.env.BREVO_FROM_NAME || "Hostel Management System";
+  const smtpUser = process.env.BREVO_SMTP_USER || "";
+  const smtpPass = String(process.env.BREVO_SMTP_PASS || "").replace(/\s/g, "");
+  const fromEmail = process.env.BREVO_FROM_EMAIL || "";
+  const fromName = process.env.BREVO_FROM_NAME || "Hostel Management System";
 
-    if (!smtpUser || !smtpPass || !fromEmail) {
-        throw new Error("Brevo SMTP credentials are not configured.");
-    }
+  if (!smtpUser || !smtpPass || !fromEmail) {
+    throw new Error("Brevo SMTP credentials are not configured.");
+  }
 
-    const qrPngBuffer = generateQrPngBuffer(qrPayload, { scale: 8, margin: 4 });
-    const cid = `visitor-qr-${passCode.replace(/[^A-Za-z0-9_-]/g, "")}@hms`;
+  const qrPngBuffer = generateQrPngBuffer(qrPayload, { scale: 8, margin: 4 });
+  const cid = `visitor-qr-${passCode.replace(/[^A-Za-z0-9_-]/g, "")}@hms`;
 
-    const visitDateStr = formatIstDateDisplay(request.visit_date);
-    const entryStr = formatIstTimeDisplay(request.scheduled_entry_time);
-    const exitStr = formatIstTimeDisplay(request.scheduled_exit_time);
-    const roomStr = request.room_no
-        ? `${request.room_no}${request.block ? ` (Block ${request.block})` : ""}`
-        : "Not Allocated";
+  const visitDateStr = formatIstDateDisplay(request.visit_date);
+  const entryStr = formatIstTimeDisplay(request.scheduled_entry_time);
+  const exitStr = formatIstTimeDisplay(request.scheduled_exit_time);
+  const roomStr = request.room_no
+    ? `${request.room_no}${request.block ? ` (Block ${request.block})` : ""}`
+    : "Not Allocated";
 
-    const safeVisitorName = escapeHtml(member.full_name);
-    const safeRelation = escapeHtml(member.relationship);
-    const safePassCode = escapeHtml(passCode);
-    const safeStudentName = escapeHtml(student.name || request.student_name);
-    const safeHostel = escapeHtml(request.hostel_name || student.hostel || "Hostel");
-    const safeRoom = escapeHtml(roomStr);
-    const safePurpose = escapeHtml(request.purpose);
+  const safeVisitorName = escapeHtml(member.full_name);
+  const safeRelation = escapeHtml(member.relationship);
+  const safePassCode = escapeHtml(passCode);
+  const safeStudentName = escapeHtml(student.name || request.student_name);
+  const safeHostel = escapeHtml(request.hostel_name || student.hostel || "Hostel");
+  const safeRoom = escapeHtml(roomStr);
+  const safePurpose = escapeHtml(request.purpose);
 
-    const subject = `Visitor Pass Approved (${passCode}) — ${request.hostel_name || "Hostel"}`;
+  const subject = `Visitor Pass Approved (${passCode}) — ${request.hostel_name || "Hostel"}`;
 
-    const text = [
-        `Dear ${member.full_name},`,
-        "",
-        `Your hostel visit request (${request.request_code}) has been APPROVED by the Rector.`,
-        "",
-        `Visitor Pass ID: ${passCode}`,
-        `Visitor Name: ${member.full_name} (${member.relationship})`,
-        `Student Name: ${student.name || request.student_name}`,
-        `Hostel & Room Number: ${request.hostel_name || "Hostel"} · ${roomStr}`,
-        `Scheduled Entry: ${visitDateStr}, ${entryStr} IST`,
-        `Scheduled Exit: ${visitDateStr}, ${exitStr} IST`,
-        `Purpose of Visit: ${request.purpose}`,
-        "",
-        "SECURITY & VISITOR GUIDELINES:",
-        `1. Maximum permitted visiting time is ${MAX_VISITOR_EXIT_LABEL} IST on the same day (${visitDateStr}).`,
-        "2. Present your individual QR code shown in this email to Hostel Security for BOTH entry and exit.",
-        "3. Carry an original Government Photo ID for gate verification.",
-        `4. Entry is permitted only between ${entryStr} and ${exitStr} IST on ${visitDateStr}. Exits after ${exitStr} IST will be marked as Late Exit.`,
-        "",
-        `${safeHostel} — Hostel Management System`
-    ].join("\n");
+  const text = [
+    `Dear ${member.full_name},`,
+    "",
+    `Your hostel visit request (${request.request_code}) has been APPROVED by the Rector.`,
+    "",
+    `Visitor Pass ID: ${passCode}`,
+    `Visitor Name: ${member.full_name} (${member.relationship})`,
+    `Student Name: ${student.name || request.student_name}`,
+    `Hostel & Room Number: ${request.hostel_name || "Hostel"} · ${roomStr}`,
+    `Scheduled Entry: ${visitDateStr}, ${entryStr} IST`,
+    `Scheduled Exit: ${visitDateStr}, ${exitStr} IST`,
+    `Purpose of Visit: ${request.purpose}`,
+    "",
+    "SECURITY & VISITOR GUIDELINES:",
+    `1. Maximum permitted visiting time is ${MAX_VISITOR_EXIT_LABEL} IST on the same day (${visitDateStr}).`,
+    "2. Present your individual QR code shown in this email to Hostel Security for BOTH entry and exit.",
+    "3. Carry an original Government Photo ID for gate verification.",
+    `4. Entry is permitted only between ${entryStr} and ${exitStr} IST on ${visitDateStr}. Exits after ${exitStr} IST will be marked as Late Exit.`,
+    "",
+    `${safeHostel} — Hostel Management System`,
+  ].join("\n");
 
-    const html = `
+  const html = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -203,30 +203,30 @@ const sendIndividualVisitorApprovalEmail = async ({ request, member, student }) 
 </body>
 </html>`.trim();
 
-    // Embed ONLY inline CID QR image (no separate downloadable attachments or PDFs)
-    const info = await transporter.sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
-        to: member.email,
-        subject,
-        text,
-        html,
-        attachments: [
-            {
-                filename: `${passCode}-qr.png`,
-                content: qrPngBuffer,
-                contentType: "image/png",
-                cid,
-                contentDisposition: "inline"
-            }
-        ]
-    });
+  // Embed ONLY inline CID QR image (no separate downloadable attachments or PDFs)
+  const info = await transporter.sendMail({
+    from: `"${fromName}" <${fromEmail}>`,
+    to: member.email,
+    subject,
+    text,
+    html,
+    attachments: [
+      {
+        filename: `${passCode}-qr.png`,
+        content: qrPngBuffer,
+        contentType: "image/png",
+        cid,
+        contentDisposition: "inline",
+      },
+    ],
+  });
 
-    return {
-        success: true,
-        messageId: info.messageId
-    };
+  return {
+    success: true,
+    messageId: info.messageId,
+  };
 };
 
 module.exports = {
-    sendIndividualVisitorApprovalEmail
+  sendIndividualVisitorApprovalEmail,
 };

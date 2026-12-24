@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PasswordInput from "../components/common/PasswordInput";
@@ -43,7 +44,7 @@ function RectorLogin() {
             setFieldErrors({});
 
             const response = await fetch(
-                `${import.meta.env.VITE_API_URL}/api/rector/login`,
+                `${API_ORIGIN}/api/rector/login`,
                 {
                     method: "POST",
                     headers: {
@@ -64,7 +65,7 @@ function RectorLogin() {
 
             localStorage.setItem(
                 "rectorToken",
-                `rector-${data.rector.id}`
+                data.token
             );
 
             localStorage.setItem(

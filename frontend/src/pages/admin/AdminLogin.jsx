@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import PasswordInput from "../components/common/PasswordInput";
@@ -44,7 +45,7 @@ function AdminLogin() {
             // =================================================
 
             const response = await fetch(
-                `${import.meta.env.VITE_API_URL}/api/auth/admin/login`,
+                `${API_ORIGIN}/api/auth/admin/login`,
                 {
                     method: "POST",
 

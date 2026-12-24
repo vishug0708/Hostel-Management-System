@@ -1,9 +1,10 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { isCricketBoxStaffRole } from "../components/cricketPortalUtils";
 import "./StaffDashboard.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function getPhotoUrl(photo) {
   if (!photo) return "";

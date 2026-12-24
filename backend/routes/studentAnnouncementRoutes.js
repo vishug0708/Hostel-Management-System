@@ -1,32 +1,32 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const {
-    getStudentAnnouncements,
-    getStudentUnreadCount,
-    getStudentAnnouncementById,
-    markStudentAnnouncementRead,
-    markAllStudentAnnouncementsRead,
-    downloadStudentAttachment
+  getStudentAnnouncements,
+  getStudentUnreadCount,
+  getStudentAnnouncementById,
+  markStudentAnnouncementRead,
+  markAllStudentAnnouncementsRead,
+  downloadStudentAttachment,
 } = require("../controllers/studentAnnouncementController");
 
 const router = express.Router();
 
 const requireStudent = (req, res, next) => {
-    if (!req.user) {
-        return res.status(401).json({
-            success: false,
-            message: "Student authentication required."
-        });
-    }
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: "Student authentication required.",
+    });
+  }
 
-    if (String(req.user.role || "").toLowerCase() !== "student") {
-        return res.status(403).json({
-            success: false,
-            message: "Access denied. Student authorization required."
-        });
-    }
+  if (String(req.user.role || "").toLowerCase() !== "student") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied. Student authorization required.",
+    });
+  }
 
-    return next();
+  return next();
 };
 
 // Static routes registered before dynamic :id routes

@@ -1,171 +1,149 @@
 const crypto = require("crypto");
 
 const getSecret = () => {
-    const secret = process.env.GATEPASS_TOKEN_SECRET;
+  const secret = process.env.GATEPASS_TOKEN_SECRET;
 
-    if (!secret) {
-        throw new Error("GATEPASS_TOKEN_SECRET is not configured.");
-    }
+  if (!secret) {
+    throw new Error("GATEPASS_TOKEN_SECRET is not configured.");
+  }
 
-    return secret;
+  return secret;
 };
 
 const base64UrlEncode = (value) => {
-    return Buffer.from(value)
-        .toString("base64")
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=+$/g, "");
+  return Buffer.from(value).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 };
 
 const base64UrlDecode = (value) => {
-    const padded = value
-        .replace(/-/g, "+")
-        .replace(/_/g, "/")
-        .padEnd(Math.ceil(value.length / 4) * 4, "=");
+  const padded = value
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(value.length / 4) * 4, "=");
 
-    return Buffer.from(padded, "base64").toString("utf8");
+  return Buffer.from(padded, "base64").toString("utf8");
 };
 
 const sign = (payload) => {
-    return crypto
-        .createHmac("sha256", getSecret())
-        .update(payload)
-        .digest("hex");
+  return crypto.createHmac("sha256", getSecret()).update(payload).digest("hex");
 };
 
-const createGatePassToken = ({
-    gatePassId,
+const createGatePassToken = ({ gatePassId, verificationCode, verified = false, expiresInSeconds = 900 }) => {
+  const payload = {
+    gatePassId: Number(gatePassId),
     verificationCode,
-    verified = false,
-    expiresInSeconds = 900
-}) => {
-    const payload = {
-        gatePassId: Number(gatePassId),
-        verificationCode,
-        verified,
-        exp: Date.now() + expiresInSeconds * 1000
-    };
+    verified,
+    exp: Date.now() + expiresInSeconds * 1000,
+  };
 
-    const encodedPayload = base64UrlEncode(
-        JSON.stringify(payload)
-    );
+  const encodedPayload = base64UrlEncode(JSON.stringify(payload));
 
-    const signature = sign(encodedPayload);
+  const signature = sign(encodedPayload);
 
-    return `${encodedPayload}.${signature}`;
+  return `${encodedPayload}.${signature}`;
 };
 
 const verifyGatePassToken = (token) => {
-    if (!token || typeof token !== "string") {
-        return null;
+  if (!token || typeof token !== "string") {
+    return null;
+  }
+
+  const parts = token.split(".");
+
+  if (parts.length !== 2) {
+    return null;
+  }
+
+  const [encodedPayload, signature] = parts;
+  const expectedSignature = sign(encodedPayload);
+
+  if (
+    signature.length !== expectedSignature.length ||
+    !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
+  ) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(base64UrlDecode(encodedPayload));
+
+    if (!payload.gatePassId || !payload.verificationCode) {
+      return null;
     }
 
-    const parts = token.split(".");
-
-    if (parts.length !== 2) {
-        return null;
+    if (!payload.exp || Date.now() > Number(payload.exp)) {
+      return null;
     }
 
-    const [encodedPayload, signature] = parts;
-    const expectedSignature = sign(encodedPayload);
-
-    if (
-        signature.length !== expectedSignature.length ||
-        !crypto.timingSafeEqual(
-            Buffer.from(signature),
-            Buffer.from(expectedSignature)
-        )
-    ) {
-        return null;
-    }
-
-    try {
-        const payload = JSON.parse(
-            base64UrlDecode(encodedPayload)
-        );
-
-        if (!payload.gatePassId || !payload.verificationCode) {
-            return null;
-        }
-
-        if (!payload.exp || Date.now() > Number(payload.exp)) {
-            return null;
-        }
-
-        return payload;
-    } catch (error) {
-        return null;
-    }
+    return payload;
+  } catch (error) {
+    return null;
+  }
 };
 
 const createReturnEntryToken = ({
-    gatePassId,
-    studentId,
-    verificationCode,
-    exitTimestamp = null,
-    expiresInSeconds = 900
+  gatePassId,
+  studentId,
+  verificationCode,
+  exitTimestamp = null,
+  expiresInSeconds = 900,
 }) => {
-    const payload = {
-        scope: "RETURN_ONLY",
-        gatePassId: Number(gatePassId),
-        studentId: Number(studentId),
-        verificationCode: String(verificationCode || ""),
-        exitTimestamp: exitTimestamp || null,
-        exp: Date.now() + expiresInSeconds * 1000
-    };
+  const payload = {
+    scope: "RETURN_ONLY",
+    gatePassId: Number(gatePassId),
+    studentId: Number(studentId),
+    verificationCode: String(verificationCode || ""),
+    exitTimestamp: exitTimestamp || null,
+    exp: Date.now() + expiresInSeconds * 1000,
+  };
 
-    const encodedPayload = base64UrlEncode(JSON.stringify(payload));
-    const signature = sign(encodedPayload);
+  const encodedPayload = base64UrlEncode(JSON.stringify(payload));
+  const signature = sign(encodedPayload);
 
-    return `${encodedPayload}.${signature}`;
+  return `${encodedPayload}.${signature}`;
 };
 
 const verifyReturnEntryToken = (token) => {
-    if (!token || typeof token !== "string") {
-        return null;
-    }
+  if (!token || typeof token !== "string") {
+    return null;
+  }
 
-    const parts = token.split(".");
-    if (parts.length !== 2) {
-        return null;
-    }
+  const parts = token.split(".");
+  if (parts.length !== 2) {
+    return null;
+  }
 
-    const [encodedPayload, signature] = parts;
-    const expectedSignature = sign(encodedPayload);
+  const [encodedPayload, signature] = parts;
+  const expectedSignature = sign(encodedPayload);
 
+  if (
+    signature.length !== expectedSignature.length ||
+    !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expectedSignature))
+  ) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(base64UrlDecode(encodedPayload));
     if (
-        signature.length !== expectedSignature.length ||
-        !crypto.timingSafeEqual(
-            Buffer.from(signature),
-            Buffer.from(expectedSignature)
-        )
+      payload.scope !== "RETURN_ONLY" ||
+      !payload.gatePassId ||
+      !payload.studentId ||
+      !payload.verificationCode
     ) {
-        return null;
+      return null;
     }
-
-    try {
-        const payload = JSON.parse(base64UrlDecode(encodedPayload));
-        if (
-            payload.scope !== "RETURN_ONLY" ||
-            !payload.gatePassId ||
-            !payload.studentId ||
-            !payload.verificationCode
-        ) {
-            return null;
-        }
-        if (!payload.exp || Date.now() > Number(payload.exp)) {
-            return null;
-        }
-        return payload;
-    } catch {
-        return null;
+    if (!payload.exp || Date.now() > Number(payload.exp)) {
+      return null;
     }
+    return payload;
+  } catch {
+    return null;
+  }
 };
 
 module.exports = {
-    createGatePassToken,
-    verifyGatePassToken,
-    createReturnEntryToken,
-    verifyReturnEntryToken
+  createGatePassToken,
+  verifyGatePassToken,
+  createReturnEntryToken,
+  verifyReturnEntryToken,
 };

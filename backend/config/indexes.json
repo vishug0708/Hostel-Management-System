@@ -1,0 +1,21 @@
+{
+ "room_allocation":[{"student_id":1,"status":1,"id":-1}],
+ "fee_invoices":[{"student_id":1,"academic_year":1,"semester_number":1}],
+ "fee_invoice_items":[{"invoice_id":1}],
+ "fee_structure_charges":[{"fee_structure_id":1}],
+ "fee_payments":[{"invoice_id":1,"status":1},{"razorpay_order_id":1}],
+ "salary_notifications":[{"person_type":1,"person_id":1,"created_at":-1}],
+ "complaints":[{"student_id":1,"created_at":-1},{"assigned_staff_id":1,"status":1}],
+ "gate_pass":[{"student_id":1,"created_at":-1}],
+ "announcements":[{"status":1,"publish_at":1}],
+ "announcement_recipients":[{"recipient_role":1,"recipient_id":1,"is_read":1}],
+ "announcement_attachments":[{"announcement_id":1}],
+ "cricket_bookings":[{"ground_id":1,"booking_date":1},{"student_id":1}],
+ "cricket_booking_players":[{"booking_id":1}],
+ "cricket_payments":[{"booking_id":1}],
+ "cricket_booking_qr":[{"booking_id":1},{"qr_token_hash":1}],
+ "visitor_requests":[{"student_id":1,"visit_date":-1}],
+ "hostel_cancellation_requests":[{"student_id":1,"created_at":-1}],
+ "hostel_cancellation_activity_logs":[{"cancellation_id":1,"created_at":1}],
+ "notifications":[{"student_id":1,"status":1}]
+}

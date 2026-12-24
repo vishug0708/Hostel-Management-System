@@ -1,10 +1,11 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getVisitorBadgeClass } from "../../components/visitorPortalUtils";
 import "../../student/visitor/Visitor.css";
 import "./RectorVisitors.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const RECTOR_MENU = [
   { label: "Dashboard", icon: "📊", path: "/rector/dashboard" },

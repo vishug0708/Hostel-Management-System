@@ -1,45 +1,29 @@
 const express = require("express");
 
-const router =
-    express.Router();
+const router = express.Router();
 
 const {
-    getAvailableStudents,
-    getAvailableRooms,
-    allocateRoom
-} = require(
-    "../controllers/rectorRoomAllocationController"
-);
-
+  getAvailableStudents,
+  getAvailableRooms,
+  allocateRoom,
+} = require("../controllers/rectorRoomAllocationController");
 
 // =====================================================
 // GET STUDENTS
 // =====================================================
 
-router.get(
-    "/students",
-    getAvailableStudents
-);
-
+router.get("/students", getAvailableStudents);
 
 // =====================================================
 // GET ROOMS
 // =====================================================
 
-router.get(
-    "/rooms",
-    getAvailableRooms
-);
-
+router.get("/rooms", getAvailableRooms);
 
 // =====================================================
 // ALLOCATE ROOM
 // =====================================================
 
-router.post(
-    "/allocate",
-    allocateRoom
-);
-
+router.post("/allocate", allocateRoom);
 
 module.exports = router;

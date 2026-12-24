@@ -1,10 +1,11 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import { useToast } from "../../components/common/ToastContext";
 import "./ManageRector.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function getPhotoUrl(photo) {
     if (!photo) return "";

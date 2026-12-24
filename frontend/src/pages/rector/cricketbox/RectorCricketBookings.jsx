@@ -1,8 +1,9 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import "./RectorCricketBookings.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const getRector = () => {
   try {

@@ -1,15 +1,15 @@
 const express = require("express");
 const router = express.Router();
 const {
-    adminListLeaves,
-    adminGetLeaveDetails,
-    adminApproveLeave,
-    adminRejectLeave,
-    adminCancelApprovedLeave,
-    adminGetLeaveSettings,
-    adminUpdateLeavePolicy,
-    adminAddHoliday,
-    adminDeleteHoliday
+  adminListLeaves,
+  adminGetLeaveDetails,
+  adminApproveLeave,
+  adminRejectLeave,
+  adminCancelApprovedLeave,
+  adminGetLeaveSettings,
+  adminUpdateLeavePolicy,
+  adminAddHoliday,
+  adminDeleteHoliday,
 } = require("../controllers/employeeLeaveAttendanceController");
 
 router.get("/settings", adminGetLeaveSettings);

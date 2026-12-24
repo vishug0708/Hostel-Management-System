@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
@@ -5,7 +6,7 @@ import { useToast } from "../../components/common/ToastContext";
 import { formatStaffRoleDisplay } from "../../components/cricketPortalUtils";
 import "./SalaryManagement.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const TABS = [
     { key: "staff", label: "Staff Salary", path: "/admin/salary/staff", icon: "users" },

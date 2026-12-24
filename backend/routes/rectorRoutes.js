@@ -5,40 +5,32 @@ const multer = require("multer");
 
 const router = express.Router();
 
+const { getRectorDashboard, getRectorProfile } = require("../controllers/rectorController");
 const {
-    getRectorDashboard,
-    getRectorProfile
-} = require("../controllers/rectorController");
-const {
-    getMyLeaves,
-    applyLeave,
-    cancelMyLeave,
-    getMyAttendance,
-    checkInAttendance,
-    checkOutAttendance
+  getMyLeaves,
+  applyLeave,
+  cancelMyLeave,
+  getMyAttendance,
+  checkInAttendance,
+  checkOutAttendance,
 } = require("../controllers/employeeLeaveAttendanceController");
 
 const leaveDocsDir = path.join(__dirname, "../uploads/leave-docs");
 if (!fs.existsSync(leaveDocsDir)) {
-    fs.mkdirSync(leaveDocsDir, { recursive: true });
+  fs.mkdirSync(leaveDocsDir, { recursive: true });
 }
 const uploadLeaveDoc = multer({
-    storage: multer.diskStorage({
-        destination: (_req, _file, cb) => cb(null, leaveDocsDir),
-        filename: (_req, file, cb) => cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`)
-    }),
-    limits: { fileSize: 5 * 1024 * 1024 }
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, leaveDocsDir),
+    filename: (_req, file, cb) =>
+      cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
 });
 
-router.get(
-    "/dashboard",
-    getRectorDashboard
-);
+router.get("/dashboard", getRectorDashboard);
 
-router.get(
-    "/profile/:id",
-    getRectorProfile
-);
+router.get("/profile/:id", getRectorProfile);
 
 router.get("/leaves", getMyLeaves("rector"));
 router.post("/leaves", uploadLeaveDoc.single("document"), applyLeave("rector"));

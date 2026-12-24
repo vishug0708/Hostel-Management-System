@@ -6,24 +6,25 @@ const authMiddleware = require("../middleware/staffAuthMiddleware");
 const uploadStaffPhoto = require("../middleware/uploadStaffPhoto");
 const { getStaffProfile, updateStaffProfile, changeStaffPassword } = require("../controllers/staffController");
 const {
-    getMyLeaves,
-    applyLeave,
-    cancelMyLeave,
-    getMyAttendance,
-    checkInAttendance,
-    checkOutAttendance
+  getMyLeaves,
+  applyLeave,
+  cancelMyLeave,
+  getMyAttendance,
+  checkInAttendance,
+  checkOutAttendance,
 } = require("../controllers/employeeLeaveAttendanceController");
 
 const leaveDocsDir = path.join(__dirname, "../uploads/leave-docs");
 if (!fs.existsSync(leaveDocsDir)) {
-    fs.mkdirSync(leaveDocsDir, { recursive: true });
+  fs.mkdirSync(leaveDocsDir, { recursive: true });
 }
 const uploadLeaveDoc = multer({
-    storage: multer.diskStorage({
-        destination: (_req, _file, cb) => cb(null, leaveDocsDir),
-        filename: (_req, file, cb) => cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`)
-    }),
-    limits: { fileSize: 5 * 1024 * 1024 }
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, leaveDocsDir),
+    filename: (_req, file, cb) =>
+      cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
 });
 
 const router = express.Router();

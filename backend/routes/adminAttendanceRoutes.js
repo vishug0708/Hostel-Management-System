@@ -1,9 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const {
-    adminGetAttendance,
-    adminVerifyOrCorrectAttendance,
-    adminUpsertSchedule
+  adminGetAttendance,
+  adminVerifyOrCorrectAttendance,
+  adminUpsertSchedule,
 } = require("../controllers/employeeLeaveAttendanceController");
 
 router.get("/", adminGetAttendance);

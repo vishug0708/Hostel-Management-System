@@ -1,3 +1,4 @@
+import { API_ORIGIN } from "../../services/environment.js"
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { isCricketBoxStaffRole } from "../components/cricketPortalUtils";
@@ -5,7 +6,7 @@ import PasswordInput from "../components/common/PasswordInput";
 import { FieldError, useToast } from "../components/common/ToastContext";
 import "./StaffLogin.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 function StaffLogin() {
     const navigate = useNavigate();

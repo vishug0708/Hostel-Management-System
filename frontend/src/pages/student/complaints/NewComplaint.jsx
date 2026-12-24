@@ -1,10 +1,11 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import StudentSidebar from "../../components/student/StudentSidebar";
 import StudentMobileHeader from "../../components/student/StudentMobileHeader";
 import "./NewComplaint.css";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 const VALID_CATEGORIES = [
     "Electrical",

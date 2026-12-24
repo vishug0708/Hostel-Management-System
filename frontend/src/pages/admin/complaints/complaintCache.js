@@ -1,6 +1,7 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 const CACHE_TTL_MS = 30 * 1000;
 const SESSION_KEY = "hms_admin_complaints_cache_v1";
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 export function resolveComplaintUploadUrl(value, defaultFolder) {
     if (!value) return "";

@@ -1,10 +1,11 @@
+import { API_ORIGIN } from "../../../services/environment.js"
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import "./Reports.css";
 
 const API_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5000";
+    API_ORIGIN;
 
 const DEFAULT_FILTERS = {
     from_date: "",
