@@ -591,7 +591,7 @@ const MyProfile = () => {
                 <InfoField
                   icon="user"
                   label="Relationship"
-                  value={student?.guardian_relationship || "Parent / Guardian"}
+                  value={student?.guardian_relationship || "Not Provided"}
                 />
               </div>
             </section>

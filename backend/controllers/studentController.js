@@ -2,23 +2,29 @@ const operations = require("../operations/studentController");
 const fs = require("fs");
 const path = require("path");
 const db = require("../config/database");
+const records = require("../config/records");
+const {
+  assertSafeBodyStrings,
+  normalizeOptionalString,
+  validateDateOfBirth,
+  validateGender,
+  validateRelationship,
+  validateOptionalMobile,
+} = require("../utils/studentProfileValidation");
 const { getRecipientFeed, getRecipientUnreadCount } = require("../services/announcementService");
 const { evaluateBookingLifecycle } = require("../utils/cricketHelpers");
 
 const RESTRICTED_PROFILE_FIELDS = [
   "id",
+  "_id",
   "student_id",
-  "date_of_birth",
-  "dob",
-  "gender",
-  "permanent_address",
-  "address",
   "college",
   "course",
   "admission_year",
   "current_semester",
   "semester",
   "hostel",
+  "hostel_name",
   "hostel_fee",
   "room_no",
   "room_number",
@@ -26,16 +32,17 @@ const RESTRICTED_PROFILE_FIELDS = [
   "bed_no",
   "room_type",
   "allocation_date",
-  "parent_name",
-  "guardian_name",
-  "guardian_mobile",
-  "parent_mobile",
   "parent_email",
-  "relationship",
   "status",
+  "admission_status",
+  "portal_restricted",
+  "session_version",
+  "cancelled_at",
   "role",
   "password",
   "confirm_password",
+  "created_at",
+  "updated_at",
 ];
 
 const removeFileQuietly = async (filePath) => {
@@ -97,13 +104,32 @@ const fetchEnrichedStudentProfile = async (studentId) => {
   const totalBeds = Number(activeRoom?.total_beds || 0);
   const derivedRoomType = totalBeds === 1 ? "Single Seater" : totalBeds > 1 ? `${totalBeds}-Sharing` : null;
 
-  const currentSemester = latestInvoice?.semester_number
-    ? `Semester ${latestInvoice.semester_number}`
-    : latestInvoice?.semester || null;
+  const explicitSem =
+    base.current_semester !== null && base.current_semester !== undefined && String(base.current_semester).trim() !== ""
+      ? Number(String(base.current_semester).replace(/^semester\s+/i, "").trim())
+      : null;
+
+  const currentSemester =
+    Number.isInteger(explicitSem) && explicitSem >= 1 && explicitSem <= 12
+      ? `Semester ${explicitSem}`
+      : latestInvoice?.semester_number
+        ? `Semester ${latestInvoice.semester_number}`
+        : latestInvoice?.semester || null;
 
   return {
     ...base,
-    status: "Active",
+    date_of_birth: base.date_of_birth ?? null,
+    gender: base.gender ?? null,
+    permanent_address: base.address ?? null,
+    address: base.address ?? null,
+    admission_year: base.admission_year ?? null,
+    guardian_name: base.parent_name ?? null,
+    parent_name: base.parent_name ?? null,
+    guardian_mobile: base.parent_mobile ?? null,
+    parent_mobile: base.parent_mobile ?? null,
+    parent_email: base.parent_email ?? null,
+    guardian_relationship: base.guardian_relationship ?? null,
+    status: base.status || "Active",
     role: "student",
     room_no: activeRoom?.room_no || null,
     block: activeRoom?.block || null,
@@ -112,7 +138,12 @@ const fetchEnrichedStudentProfile = async (studentId) => {
     hostel: activeRoom?.room_hostel || base.hostel || null,
     room_type: derivedRoomType,
     current_semester: currentSemester,
-    academic_year: latestInvoice?.academic_year || null,
+    current_semester_number:
+      Number.isInteger(explicitSem) && explicitSem >= 1 && explicitSem <= 12
+        ? explicitSem
+        : latestInvoice?.semester_number
+          ? Number(latestInvoice.semester_number)
+          : null,
   };
 };
 
@@ -236,55 +267,140 @@ const updateStudentProfile = async (req, res) => {
     }
 
     const current = existingRows[0];
+    const safeErr = assertSafeBodyStrings(req.body, [
+      "name",
+      "email",
+      "mobile",
+      "date_of_birth",
+      "gender",
+      "permanent_address",
+      "address",
+      "guardian_name",
+      "parent_name",
+      "guardian_mobile",
+      "parent_mobile",
+      "guardian_relationship",
+    ]);
+    if (safeErr) {
+      await removeFileQuietly(uploadedPath);
+      return res.status(400).json({ success: false, message: safeErr });
+    }
+
     const isPhotoOnlyUpdate =
       Boolean(req.file) &&
       req.body?.name === undefined &&
       req.body?.email === undefined &&
-      req.body?.mobile === undefined;
+      req.body?.mobile === undefined &&
+      req.body?.date_of_birth === undefined &&
+      req.body?.gender === undefined &&
+      req.body?.permanent_address === undefined &&
+      req.body?.address === undefined &&
+      req.body?.guardian_name === undefined &&
+      req.body?.parent_name === undefined &&
+      req.body?.guardian_mobile === undefined &&
+      req.body?.parent_mobile === undefined &&
+      req.body?.guardian_relationship === undefined;
 
     let nextName = current.name;
     let nextEmail = current.email;
     let nextMobile = current.mobile;
+    let nextDob = current.date_of_birth ?? null;
+    let nextGender = current.gender ?? null;
+    let nextAddress = current.address ?? null;
+    let nextParentName = current.parent_name ?? null;
+    let nextParentMobile = current.parent_mobile ?? null;
+    let nextRelationship = current.guardian_relationship ?? null;
 
     if (!isPhotoOnlyUpdate) {
-      nextName = String(req.body?.name || "")
+      nextName = String(req.body?.name ?? current.name ?? "")
         .replace(/\s+/g, " ")
         .trim();
-      nextEmail = String(req.body?.email || "")
+      nextEmail = String(req.body?.email ?? current.email ?? "")
         .trim()
         .toLowerCase();
-      nextMobile = String(req.body?.mobile || "").trim();
+      nextMobile = String(req.body?.mobile ?? current.mobile ?? "").trim();
 
       if (!nextName) {
         await removeFileQuietly(uploadedPath);
-        return res.status(400).json({
-          success: false,
-          message: "Full name is required.",
-        });
+        return res.status(400).json({ success: false, message: "Full name is required." });
       }
-
-      if (nextName.length < 2 || nextName.length > 20) {
+      if (nextName.length < 2 || nextName.length > 100) {
         await removeFileQuietly(uploadedPath);
         return res.status(400).json({
           success: false,
-          message: "Full name must be between 2 and 20 characters.",
+          message: "Full name must be between 2 and 100 characters.",
         });
       }
-
       if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(nextEmail) || nextEmail.length > 150) {
         await removeFileQuietly(uploadedPath);
-        return res.status(400).json({
-          success: false,
-          message: "Please provide a valid email address.",
-        });
+        return res.status(400).json({ success: false, message: "Please provide a valid email address." });
       }
-
       if (!/^\d{10}$/.test(nextMobile)) {
         await removeFileQuietly(uploadedPath);
         return res.status(400).json({
           success: false,
           message: "Mobile number must be exactly 10 numeric digits.",
         });
+      }
+
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "date_of_birth")) {
+        const dobRes = validateDateOfBirth(req.body.date_of_birth);
+        if (dobRes.error) {
+          await removeFileQuietly(uploadedPath);
+          return res.status(400).json({ success: false, message: dobRes.error });
+        }
+        nextDob = dobRes.value;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "gender")) {
+        const gRes = validateGender(req.body.gender);
+        if (gRes.error) {
+          await removeFileQuietly(uploadedPath);
+          return res.status(400).json({ success: false, message: gRes.error });
+        }
+        nextGender = gRes.value;
+      }
+
+      if (
+        Object.prototype.hasOwnProperty.call(req.body || {}, "permanent_address") ||
+        Object.prototype.hasOwnProperty.call(req.body || {}, "address")
+      ) {
+        nextAddress = normalizeOptionalString(
+          req.body.permanent_address !== undefined ? req.body.permanent_address : req.body.address,
+        );
+      }
+
+      if (
+        Object.prototype.hasOwnProperty.call(req.body || {}, "guardian_name") ||
+        Object.prototype.hasOwnProperty.call(req.body || {}, "parent_name")
+      ) {
+        nextParentName = normalizeOptionalString(
+          req.body.guardian_name !== undefined ? req.body.guardian_name : req.body.parent_name,
+        );
+      }
+
+      if (
+        Object.prototype.hasOwnProperty.call(req.body || {}, "guardian_mobile") ||
+        Object.prototype.hasOwnProperty.call(req.body || {}, "parent_mobile")
+      ) {
+        const gmRes = validateOptionalMobile(
+          req.body.guardian_mobile !== undefined ? req.body.guardian_mobile : req.body.parent_mobile,
+          "Guardian mobile number",
+        );
+        if (gmRes.error) {
+          await removeFileQuietly(uploadedPath);
+          return res.status(400).json({ success: false, message: gmRes.error });
+        }
+        nextParentMobile = gmRes.value;
+      }
+
+      if (Object.prototype.hasOwnProperty.call(req.body || {}, "guardian_relationship")) {
+        const relRes = validateRelationship(req.body.guardian_relationship);
+        if (relRes.error) {
+          await removeFileQuietly(uploadedPath);
+          return res.status(400).json({ success: false, message: relRes.error });
+        }
+        nextRelationship = relRes.value;
       }
 
       const emailChanged =
@@ -330,7 +446,21 @@ const updateStudentProfile = async (req, res) => {
       nextPhoto = `uploads/students/${req.file.filename}`;
     }
 
-    await db.run(operations.updateStudents7, [nextName, nextEmail, nextMobile, nextPhoto, authStudentId]);
+    await records.write("students", {
+      id: authStudentId,
+      update: {
+        name: nextName,
+        email: nextEmail,
+        mobile: nextMobile,
+        photo: nextPhoto,
+        date_of_birth: nextDob,
+        gender: nextGender,
+        address: nextAddress,
+        parent_name: nextParentName,
+        parent_mobile: nextParentMobile,
+        guardian_relationship: nextRelationship,
+      },
+    });
 
     // Safely clean up replaced student photo file inside uploads/students
     if (req.file && current.photo && current.photo !== nextPhoto) {

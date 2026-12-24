@@ -1,7 +1,8 @@
-import { API_ORIGIN } from "../../../services/environment.js"
+import { API_ORIGIN } from "../../../services/environment.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
+import PasswordInput from "../../components/common/PasswordInput";
 import {
     fetchStudentByIdCached,
     getCachedStudentById,
@@ -11,6 +12,19 @@ import { StudentAvatar, StudentIcon } from "./studentUi";
 import "./StudentManagement.css";
 
 const API_URL = API_ORIGIN;
+const GENDER_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"];
+const RELATIONSHIP_OPTIONS = [
+    "Father",
+    "Mother",
+    "Brother",
+    "Sister",
+    "Uncle",
+    "Aunt",
+    "Grandfather",
+    "Grandmother",
+    "Guardian",
+    "Other"
+];
 
 function EditStudent() {
     const navigate = useNavigate();
@@ -18,16 +32,31 @@ function EditStudent() {
     const photoInputRef = useRef(null);
     const objectUrlRef = useRef("");
 
+    const admissionYears = useMemo(() => {
+        const currentYear = new Date().getFullYear();
+        return Array.from({ length: 11 }, (_, idx) => currentYear - idx);
+    }, []);
+
     const initial = useMemo(() => getCachedStudentById(id), [id]);
 
     const [formData, setFormData] = useState(() => ({
         name: initial.data?.name || "",
+        date_of_birth: initial.data?.date_of_birth || "",
+        gender: initial.data?.gender || "",
         email: initial.data?.email || "",
         mobile: initial.data?.mobile || "",
-        parent_email: initial.data?.parent_email || "",
+        address: initial.data?.address || initial.data?.permanent_address || "",
         college: initial.data?.college || "",
         course: initial.data?.course || "",
+        admission_year: initial.data?.admission_year ? String(initial.data.admission_year) : "",
+        current_semester: initial.data?.current_semester ? String(initial.data.current_semester) : "",
         hostel: initial.data?.hostel || "",
+        parent_name: initial.data?.parent_name || initial.data?.guardian_name || "",
+        parent_mobile: initial.data?.parent_mobile || initial.data?.guardian_mobile || "",
+        parent_email: initial.data?.parent_email || "",
+        guardian_relationship: initial.data?.guardian_relationship || "",
+        password: "",
+        confirm_password: "",
         photo: null
     }));
 
@@ -62,12 +91,22 @@ function EditStudent() {
                 });
                 setFormData((prev) => ({
                     name: student.name || "",
+                    date_of_birth: student.date_of_birth ? String(student.date_of_birth).slice(0, 10) : "",
+                    gender: student.gender || "",
                     email: student.email || "",
                     mobile: student.mobile || "",
-                    parent_email: student.parent_email || "",
+                    address: student.address ?? student.permanent_address ?? "",
                     college: student.college || "",
                     course: student.course || "",
+                    admission_year: student.admission_year ? String(student.admission_year) : "",
+                    current_semester: student.current_semester ? String(student.current_semester) : "",
                     hostel: student.hostel || "",
+                    parent_name: student.parent_name ?? student.guardian_name ?? "",
+                    parent_mobile: student.parent_mobile ?? student.guardian_mobile ?? "",
+                    parent_email: student.parent_email || "",
+                    guardian_relationship: student.guardian_relationship || "",
+                    password: prev.password || "",
+                    confirm_password: prev.confirm_password || "",
                     photo: prev.photo
                 }));
                 if (!objectUrlRef.current) {
@@ -165,16 +204,52 @@ function EditStudent() {
             return;
         }
 
+        if (formData.parent_mobile.trim() && !/^[0-9]{10}$/.test(formData.parent_mobile.trim())) {
+            setError("Guardian mobile number must contain exactly 10 digits.");
+            return;
+        }
+
+        if (formData.date_of_birth) {
+            const todayIso = new Date().toISOString().slice(0, 10);
+            if (formData.date_of_birth > todayIso) {
+                setError("Date of birth cannot be in the future.");
+                return;
+            }
+        }
+
+        if (formData.password) {
+            if (formData.password.length < 6) {
+                setError("New password must be at least 6 characters.");
+                return;
+            }
+            if (formData.password !== formData.confirm_password) {
+                setError("Password and confirm password do not match.");
+                return;
+            }
+        }
+
         try {
             setSaving(true);
             const body = new FormData();
             body.append("name", formData.name.trim());
-            body.append("email", formData.email.trim());
+            body.append("date_of_birth", formData.date_of_birth);
+            body.append("gender", formData.gender);
+            body.append("email", formData.email.trim().toLowerCase());
             body.append("mobile", formData.mobile.trim());
-            body.append("parent_email", formData.parent_email.trim());
+            body.append("address", formData.address.trim());
             body.append("college", formData.college.trim());
             body.append("course", formData.course.trim());
+            body.append("admission_year", formData.admission_year);
+            body.append("current_semester", formData.current_semester);
             body.append("hostel", formData.hostel.trim());
+            body.append("parent_name", formData.parent_name.trim());
+            body.append("parent_mobile", formData.parent_mobile.trim());
+            body.append("parent_email", formData.parent_email.trim().toLowerCase());
+            body.append("guardian_relationship", formData.guardian_relationship);
+            if (formData.password) {
+                body.append("password", formData.password);
+                body.append("confirm_password", formData.confirm_password);
+            }
             if (formData.photo) {
                 body.append("photo", formData.photo);
             }
@@ -211,7 +286,7 @@ function EditStudent() {
                     <div>
                         <span className="sm-eyebrow">STUDENT MANAGEMENT</span>
                         <h1>Edit Student</h1>
-                        <p>Update personal details, academic information, or profile photo.</p>
+                        <p>Update personal details, academic information, guardian details, or profile photo.</p>
                     </div>
 
                     <div className="sm-topbar-actions">
@@ -297,6 +372,39 @@ function EditStudent() {
                                         />
                                     </div>
                                     <div className="sm-field">
+                                        <label htmlFor="es-dob">Date of Birth</label>
+                                        <input
+                                            id="es-dob"
+                                            type="date"
+                                            name="date_of_birth"
+                                            max={new Date().toISOString().slice(0, 10)}
+                                            className="sm-input"
+                                            value={formData.date_of_birth}
+                                            onChange={handleChange}
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-gender">Gender</label>
+                                        <select
+                                            id="es-gender"
+                                            name="gender"
+                                            className="sm-input"
+                                            value={formData.gender}
+                                            onChange={handleChange}
+                                        >
+                                            <option value="">Select gender</option>
+                                            {GENDER_OPTIONS.map((g) => (
+                                                <option key={g} value={g}>{g}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Contact Information</h3>
+                                <div className="sm-form-grid">
+                                    <div className="sm-field">
                                         <label htmlFor="es-email">Email Address *</label>
                                         <input
                                             id="es-email"
@@ -323,17 +431,17 @@ function EditStudent() {
                                             required
                                         />
                                     </div>
-                                    <div className="sm-field">
-                                        <label htmlFor="es-parent-email">Parent Email *</label>
-                                        <input
-                                            id="es-parent-email"
-                                            type="email"
-                                            name="parent_email"
+                                    <div className="sm-field" style={{ gridColumn: "1 / -1" }}>
+                                        <label htmlFor="es-address">Permanent Address</label>
+                                        <textarea
+                                            id="es-address"
+                                            name="address"
+                                            rows={3}
                                             className="sm-input"
-                                            value={formData.parent_email}
+                                            style={{ height: "auto", paddingTop: 10, paddingBottom: 10 }}
+                                            value={formData.address}
                                             onChange={handleChange}
-                                            placeholder="Enter parent email"
-                                            required
+                                            placeholder="Enter permanent residential address"
                                         />
                                     </div>
                                 </div>
@@ -343,7 +451,7 @@ function EditStudent() {
                                 <h3 className="sm-section-title">Academic Information</h3>
                                 <div className="sm-form-grid">
                                     <div className="sm-field">
-                                        <label htmlFor="es-college">College *</label>
+                                        <label htmlFor="es-college">College Name *</label>
                                         <input
                                             id="es-college"
                                             type="text"
@@ -369,7 +477,43 @@ function EditStudent() {
                                         />
                                     </div>
                                     <div className="sm-field">
-                                        <label htmlFor="es-hostel">Hostel *</label>
+                                        <label htmlFor="es-adm-year">Admission Year</label>
+                                        <select
+                                            id="es-adm-year"
+                                            name="admission_year"
+                                            className="sm-input"
+                                            value={formData.admission_year}
+                                            onChange={handleChange}
+                                        >
+                                            <option value="">Select admission year</option>
+                                            {admissionYears.map((yr) => (
+                                                <option key={yr} value={yr}>{yr}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-semester">Current Semester</label>
+                                        <select
+                                            id="es-semester"
+                                            name="current_semester"
+                                            className="sm-input"
+                                            value={formData.current_semester}
+                                            onChange={handleChange}
+                                        >
+                                            <option value="">Select semester</option>
+                                            {Array.from({ length: 12 }, (_, idx) => idx + 1).map((sem) => (
+                                                <option key={sem} value={sem}>Semester {sem}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Hostel Information</h3>
+                                <div className="sm-form-grid">
+                                    <div className="sm-field">
+                                        <label htmlFor="es-hostel">Hostel Name *</label>
                                         <input
                                             id="es-hostel"
                                             type="text"
@@ -379,6 +523,95 @@ function EditStudent() {
                                             onChange={handleChange}
                                             placeholder="Enter hostel name"
                                             required
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Parent / Guardian Information</h3>
+                                <div className="sm-form-grid">
+                                    <div className="sm-field">
+                                        <label htmlFor="es-parent-name">Parent / Guardian Full Name</label>
+                                        <input
+                                            id="es-parent-name"
+                                            type="text"
+                                            name="parent_name"
+                                            className="sm-input"
+                                            value={formData.parent_name}
+                                            onChange={handleChange}
+                                            placeholder="Enter parent / guardian name"
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-parent-mobile">Guardian Mobile Number</label>
+                                        <input
+                                            id="es-parent-mobile"
+                                            type="text"
+                                            name="parent_mobile"
+                                            className="sm-input"
+                                            value={formData.parent_mobile}
+                                            onChange={handleChange}
+                                            placeholder="10-digit guardian mobile"
+                                            maxLength={10}
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-parent-email">Guardian Email Address *</label>
+                                        <input
+                                            id="es-parent-email"
+                                            type="email"
+                                            name="parent_email"
+                                            className="sm-input"
+                                            value={formData.parent_email}
+                                            onChange={handleChange}
+                                            placeholder="Enter parent email"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-relationship">Relationship</label>
+                                        <select
+                                            id="es-relationship"
+                                            name="guardian_relationship"
+                                            className="sm-input"
+                                            value={formData.guardian_relationship}
+                                            onChange={handleChange}
+                                        >
+                                            <option value="">Select relationship</option>
+                                            {RELATIONSHIP_OPTIONS.map((rel) => (
+                                                <option key={rel} value={rel}>{rel}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Account Information (Optional Password Reset)</h3>
+                                <div className="sm-form-grid">
+                                    <div className="sm-field">
+                                        <label htmlFor="es-password">New Password</label>
+                                        <PasswordInput
+                                            id="es-password"
+                                            name="password"
+                                            className="sm-input"
+                                            value={formData.password}
+                                            onChange={handleChange}
+                                            placeholder="Leave blank to keep existing password"
+                                            autoComplete="new-password"
+                                        />
+                                    </div>
+                                    <div className="sm-field">
+                                        <label htmlFor="es-confirm">Confirm New Password</label>
+                                        <PasswordInput
+                                            id="es-confirm"
+                                            name="confirm_password"
+                                            className="sm-input"
+                                            value={formData.confirm_password}
+                                            onChange={handleChange}
+                                            placeholder="Confirm new password"
+                                            autoComplete="new-password"
                                         />
                                     </div>
                                 </div>
@@ -415,7 +648,6 @@ function EditStudent() {
                         </div>
                     </form>
                 )}
-
             </main>
         </div>
     );

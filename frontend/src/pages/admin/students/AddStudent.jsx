@@ -1,5 +1,5 @@
-import { API_ORIGIN } from "../../../services/environment.js"
-import { useEffect, useRef, useState } from "react";
+import { API_ORIGIN } from "../../../services/environment.js";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import PasswordInput from "../../components/common/PasswordInput";
@@ -8,22 +8,48 @@ import { StudentAvatar, StudentIcon } from "./studentUi";
 import "./StudentManagement.css";
 
 const API_URL = API_ORIGIN;
+const GENDER_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"];
+const RELATIONSHIP_OPTIONS = [
+    "Father",
+    "Mother",
+    "Brother",
+    "Sister",
+    "Uncle",
+    "Aunt",
+    "Grandfather",
+    "Grandmother",
+    "Guardian",
+    "Other"
+];
 
 function AddStudent() {
     const navigate = useNavigate();
     const photoInputRef = useRef(null);
     const objectUrlRef = useRef("");
 
+    const admissionYears = useMemo(() => {
+        const currentYear = new Date().getFullYear();
+        return Array.from({ length: 11 }, (_, idx) => currentYear - idx);
+    }, []);
+
     const [formData, setFormData] = useState({
         name: "",
+        date_of_birth: "",
+        gender: "",
         email: "",
         mobile: "",
-        password: "",
-        confirm_password: "",
-        parent_email: "",
+        address: "",
         college: "",
         course: "",
+        admission_year: "",
+        current_semester: "",
         hostel: "",
+        parent_name: "",
+        parent_mobile: "",
+        parent_email: "",
+        guardian_relationship: "",
+        password: "",
+        confirm_password: "",
         photo: null
     });
 
@@ -111,6 +137,19 @@ function AddStudent() {
             return;
         }
 
+        if (formData.parent_mobile.trim() && !/^[0-9]{10}$/.test(formData.parent_mobile.trim())) {
+            setError("Guardian mobile number must contain exactly 10 digits.");
+            return;
+        }
+
+        if (formData.date_of_birth) {
+            const todayIso = new Date().toISOString().slice(0, 10);
+            if (formData.date_of_birth > todayIso) {
+                setError("Date of birth cannot be in the future.");
+                return;
+            }
+        }
+
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(formData.email.trim()) || !emailRegex.test(formData.parent_email.trim())) {
             setError("Please enter valid email addresses.");
@@ -127,14 +166,22 @@ function AddStudent() {
             setSubmitting(true);
             const body = new FormData();
             body.append("name", formData.name.trim());
-            body.append("email", formData.email.trim());
+            body.append("date_of_birth", formData.date_of_birth);
+            body.append("gender", formData.gender);
+            body.append("email", formData.email.trim().toLowerCase());
             body.append("mobile", formData.mobile.trim());
-            body.append("password", formData.password);
-            body.append("confirm_password", formData.confirm_password);
-            body.append("parent_email", formData.parent_email.trim());
+            body.append("address", formData.address.trim());
             body.append("college", formData.college.trim());
             body.append("course", formData.course.trim());
+            body.append("admission_year", formData.admission_year);
+            body.append("current_semester", formData.current_semester);
             body.append("hostel", formData.hostel.trim());
+            body.append("parent_name", formData.parent_name.trim());
+            body.append("parent_mobile", formData.parent_mobile.trim());
+            body.append("parent_email", formData.parent_email.trim().toLowerCase());
+            body.append("guardian_relationship", formData.guardian_relationship);
+            body.append("password", formData.password);
+            body.append("confirm_password", formData.confirm_password);
             if (formData.photo) {
                 body.append("photo", formData.photo);
             }
@@ -171,7 +218,7 @@ function AddStudent() {
                     <div>
                         <span className="sm-eyebrow">STUDENT REGISTRATION</span>
                         <h1>Add Student</h1>
-                        <p>Register a new hostel student with profile photo and portal credentials.</p>
+                        <p>Register a new hostel student with complete profile and portal credentials.</p>
                     </div>
 
                     <div className="sm-topbar-actions">
@@ -243,6 +290,39 @@ function AddStudent() {
                                     />
                                 </div>
                                 <div className="sm-field">
+                                    <label htmlFor="as-dob">Date of Birth</label>
+                                    <input
+                                        id="as-dob"
+                                        type="date"
+                                        name="date_of_birth"
+                                        max={new Date().toISOString().slice(0, 10)}
+                                        className="sm-input"
+                                        value={formData.date_of_birth}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+                                <div className="sm-field">
+                                    <label htmlFor="as-gender">Gender</label>
+                                    <select
+                                        id="as-gender"
+                                        name="gender"
+                                        className="sm-input"
+                                        value={formData.gender}
+                                        onChange={handleChange}
+                                    >
+                                        <option value="">Select gender</option>
+                                        {GENDER_OPTIONS.map((g) => (
+                                            <option key={g} value={g}>{g}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 className="sm-section-title">Contact Information</h3>
+                            <div className="sm-form-grid">
+                                <div className="sm-field">
                                     <label htmlFor="as-email">Email Address *</label>
                                     <input
                                         id="as-email"
@@ -269,17 +349,17 @@ function AddStudent() {
                                         required
                                     />
                                 </div>
-                                <div className="sm-field">
-                                    <label htmlFor="as-parent-email">Parent Email *</label>
-                                    <input
-                                        id="as-parent-email"
-                                        type="email"
-                                        name="parent_email"
+                                <div className="sm-field" style={{ gridColumn: "1 / -1" }}>
+                                    <label htmlFor="as-address">Permanent Address</label>
+                                    <textarea
+                                        id="as-address"
+                                        name="address"
+                                        rows={3}
                                         className="sm-input"
-                                        value={formData.parent_email}
+                                        style={{ height: "auto", paddingTop: 10, paddingBottom: 10 }}
+                                        value={formData.address}
                                         onChange={handleChange}
-                                        placeholder="Enter parent email"
-                                        required
+                                        placeholder="Enter permanent residential address"
                                     />
                                 </div>
                             </div>
@@ -289,7 +369,7 @@ function AddStudent() {
                             <h3 className="sm-section-title">Academic Information</h3>
                             <div className="sm-form-grid">
                                 <div className="sm-field">
-                                    <label htmlFor="as-college">College *</label>
+                                    <label htmlFor="as-college">College Name *</label>
                                     <input
                                         id="as-college"
                                         type="text"
@@ -315,7 +395,43 @@ function AddStudent() {
                                     />
                                 </div>
                                 <div className="sm-field">
-                                    <label htmlFor="as-hostel">Hostel *</label>
+                                    <label htmlFor="as-adm-year">Admission Year</label>
+                                    <select
+                                        id="as-adm-year"
+                                        name="admission_year"
+                                        className="sm-input"
+                                        value={formData.admission_year}
+                                        onChange={handleChange}
+                                    >
+                                        <option value="">Select admission year</option>
+                                        {admissionYears.map((yr) => (
+                                            <option key={yr} value={yr}>{yr}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="sm-field">
+                                    <label htmlFor="as-semester">Current Semester</label>
+                                    <select
+                                        id="as-semester"
+                                        name="current_semester"
+                                        className="sm-input"
+                                        value={formData.current_semester}
+                                        onChange={handleChange}
+                                    >
+                                        <option value="">Select semester</option>
+                                        {Array.from({ length: 12 }, (_, idx) => idx + 1).map((sem) => (
+                                            <option key={sem} value={sem}>Semester {sem}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 className="sm-section-title">Hostel Information</h3>
+                            <div className="sm-form-grid">
+                                <div className="sm-field">
+                                    <label htmlFor="as-hostel">Hostel Name *</label>
                                     <input
                                         id="as-hostel"
                                         type="text"
@@ -331,7 +447,66 @@ function AddStudent() {
                         </div>
 
                         <div>
-                            <h3 className="sm-section-title">Account Security</h3>
+                            <h3 className="sm-section-title">Parent / Guardian Information</h3>
+                            <div className="sm-form-grid">
+                                <div className="sm-field">
+                                    <label htmlFor="as-parent-name">Parent / Guardian Full Name</label>
+                                    <input
+                                        id="as-parent-name"
+                                        type="text"
+                                        name="parent_name"
+                                        className="sm-input"
+                                        value={formData.parent_name}
+                                        onChange={handleChange}
+                                        placeholder="Enter parent / guardian name"
+                                    />
+                                </div>
+                                <div className="sm-field">
+                                    <label htmlFor="as-parent-mobile">Guardian Mobile Number</label>
+                                    <input
+                                        id="as-parent-mobile"
+                                        type="text"
+                                        name="parent_mobile"
+                                        className="sm-input"
+                                        value={formData.parent_mobile}
+                                        onChange={handleChange}
+                                        placeholder="10-digit guardian mobile"
+                                        maxLength={10}
+                                    />
+                                </div>
+                                <div className="sm-field">
+                                    <label htmlFor="as-parent-email">Guardian Email Address *</label>
+                                    <input
+                                        id="as-parent-email"
+                                        type="email"
+                                        name="parent_email"
+                                        className="sm-input"
+                                        value={formData.parent_email}
+                                        onChange={handleChange}
+                                        placeholder="Enter parent email"
+                                        required
+                                    />
+                                </div>
+                                <div className="sm-field">
+                                    <label htmlFor="as-relationship">Relationship</label>
+                                    <select
+                                        id="as-relationship"
+                                        name="guardian_relationship"
+                                        className="sm-input"
+                                        value={formData.guardian_relationship}
+                                        onChange={handleChange}
+                                    >
+                                        <option value="">Select relationship</option>
+                                        {RELATIONSHIP_OPTIONS.map((rel) => (
+                                            <option key={rel} value={rel}>{rel}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 className="sm-section-title">Account Information</h3>
                             <div className="sm-form-grid">
                                 <div className="sm-field">
                                     <label htmlFor="as-password">Password *</label>
@@ -391,7 +566,6 @@ function AddStudent() {
                         </div>
                     </div>
                 </form>
-
             </main>
         </div>
     );

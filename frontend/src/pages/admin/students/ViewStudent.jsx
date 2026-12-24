@@ -154,37 +154,105 @@ function ViewStudent() {
                                 <div className="sm-kv-grid">
                                     <div className="sm-kv-item">
                                         <span>Full Name</span>
-                                        <strong>{student.name || "—"}</strong>
+                                        <strong>{student.name || "Not Provided"}</strong>
                                     </div>
                                     <div className="sm-kv-item">
-                                        <span>Email Address</span>
-                                        <strong>{student.email || "—"}</strong>
+                                        <span>Date of Birth</span>
+                                        <strong>{student.date_of_birth || "Not Provided"}</strong>
                                     </div>
                                     <div className="sm-kv-item">
-                                        <span>Mobile Number</span>
-                                        <strong>{student.mobile || "—"}</strong>
+                                        <span>Gender</span>
+                                        <strong>{student.gender || "Not Provided"}</strong>
                                     </div>
                                     <div className="sm-kv-item">
-                                        <span>Parent Email</span>
-                                        <strong>{student.parent_email || "—"}</strong>
+                                        <span>Student ID</span>
+                                        <strong>STU-{String(student.id).padStart(4, "0")}</strong>
                                     </div>
                                 </div>
                             </div>
 
                             <div>
-                                <h3 className="sm-section-title">Academic &amp; Hostel Information</h3>
+                                <h3 className="sm-section-title">Contact Information</h3>
                                 <div className="sm-kv-grid">
                                     <div className="sm-kv-item">
-                                        <span>College</span>
-                                        <strong>{student.college || "—"}</strong>
+                                        <span>Email Address</span>
+                                        <strong>{student.email || "Not Provided"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Mobile Number</span>
+                                        <strong>{student.mobile || "Not Provided"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item" style={{ gridColumn: "1 / -1" }}>
+                                        <span>Permanent Address</span>
+                                        <strong>{student.address || student.permanent_address || "Not Provided"}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Academic Information</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>College Name</span>
+                                        <strong>{student.college || "Not Provided"}</strong>
                                     </div>
                                     <div className="sm-kv-item">
                                         <span>Course</span>
-                                        <strong>{student.course || "—"}</strong>
+                                        <strong>{student.course || "Not Provided"}</strong>
                                     </div>
                                     <div className="sm-kv-item">
-                                        <span>Hostel</span>
-                                        <strong>{student.hostel || "—"}</strong>
+                                        <span>Admission Year</span>
+                                        <strong>{student.admission_year || "Not Provided"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Current Semester</span>
+                                        <strong>
+                                            {student.current_semester
+                                                ? `Semester ${student.current_semester}`
+                                                : "Not Assigned"}
+                                        </strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Hostel Information</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>Hostel Name</span>
+                                        <strong>{student.hostel || "Not Assigned"}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Parent / Guardian Information</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>Parent / Guardian Name</span>
+                                        <strong>{student.parent_name || student.guardian_name || "Not Provided"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Guardian Mobile Number</span>
+                                        <strong>{student.parent_mobile || student.guardian_mobile || "Not Provided"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Guardian Email Address</span>
+                                        <strong>{student.parent_email || "Not Provided"}</strong>
+                                    </div>
+                                    <div className="sm-kv-item">
+                                        <span>Relationship</span>
+                                        <strong>{student.guardian_relationship || "Not Provided"}</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="sm-section-title">Account Status</h3>
+                                <div className="sm-kv-grid">
+                                    <div className="sm-kv-item">
+                                        <span>Account Status</span>
+                                        <strong>{student.status || "Active"}</strong>
                                     </div>
                                     <div className="sm-kv-item">
                                         <span>Admission Status</span>

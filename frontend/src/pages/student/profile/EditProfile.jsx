@@ -15,6 +15,19 @@ import "./EditProfile.css";
 const API_URL = API_ORIGIN;
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const GENDER_OPTIONS = ["Male", "Female", "Other", "Prefer not to say"];
+const RELATIONSHIP_OPTIONS = [
+  "Father",
+  "Mother",
+  "Brother",
+  "Sister",
+  "Uncle",
+  "Aunt",
+  "Grandfather",
+  "Grandmother",
+  "Guardian",
+  "Other"
+];
 
 function EditIcon({ name }) {
   const props = {
@@ -93,6 +106,12 @@ const EditProfile = () => {
     name: "",
     email: "",
     mobile: "",
+    date_of_birth: "",
+    gender: "",
+    permanent_address: "",
+    guardian_name: "",
+    guardian_mobile: "",
+    guardian_relationship: "",
     photo: null
   });
   const [fieldErrors, setFieldErrors] = useState({});
@@ -175,6 +194,12 @@ const EditProfile = () => {
         name: loaded.name || "",
         email: loaded.email || "",
         mobile: loaded.mobile || "",
+        date_of_birth: loaded.date_of_birth ? String(loaded.date_of_birth).slice(0, 10) : "",
+        gender: loaded.gender || "",
+        permanent_address: loaded.permanent_address ?? loaded.address ?? "",
+        guardian_name: loaded.guardian_name ?? loaded.parent_name ?? "",
+        guardian_mobile: loaded.guardian_mobile ?? loaded.parent_mobile ?? "",
+        guardian_relationship: loaded.guardian_relationship || "",
         photo: null
       });
       localStorage.setItem("student", JSON.stringify(loaded));
@@ -261,8 +286,8 @@ const EditProfile = () => {
 
     if (!trimmedName) {
       errors.name = "Full name is required.";
-    } else if (trimmedName.length < 2 || trimmedName.length > 20) {
-      errors.name = "Full name must be between 2 and 20 characters.";
+    } else if (trimmedName.length < 2 || trimmedName.length > 100) {
+      errors.name = "Full name must be between 2 and 100 characters.";
     }
 
     if (!trimmedEmail) {
@@ -275,6 +300,17 @@ const EditProfile = () => {
       errors.mobile = "Mobile number is required.";
     } else if (!/^\d{10}$/.test(trimmedMobile)) {
       errors.mobile = "Mobile number must be exactly 10 numeric digits.";
+    }
+
+    if (formData.date_of_birth) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (formData.date_of_birth > todayIso) {
+        errors.date_of_birth = "Date of birth cannot be in the future.";
+      }
+    }
+
+    if (formData.guardian_mobile.trim() && !/^\d{10}$/.test(formData.guardian_mobile.trim())) {
+      errors.guardian_mobile = "Guardian mobile number must be exactly 10 digits.";
     }
 
     setFieldErrors(errors);
@@ -302,6 +338,12 @@ const EditProfile = () => {
       body.append("name", formData.name.replace(/\s+/g, " ").trim());
       body.append("email", formData.email.trim().toLowerCase());
       body.append("mobile", formData.mobile.trim());
+      body.append("date_of_birth", formData.date_of_birth);
+      body.append("gender", formData.gender);
+      body.append("permanent_address", formData.permanent_address.trim());
+      body.append("guardian_name", formData.guardian_name.trim());
+      body.append("guardian_mobile", formData.guardian_mobile.trim());
+      body.append("guardian_relationship", formData.guardian_relationship);
       if (formData.photo) {
         body.append("photo", formData.photo);
       }
@@ -579,7 +621,7 @@ const EditProfile = () => {
                     id="editprofile-name"
                     name="name"
                     type="text"
-                    maxLength={20}
+                    maxLength={100}
                     placeholder="Enter your full name"
                     value={formData.name}
                     onChange={handleFieldChange}
@@ -589,6 +631,48 @@ const EditProfile = () => {
                   {fieldErrors.name && (
                     <span className="editprofile-inline-error">{fieldErrors.name}</span>
                   )}
+                </div>
+
+                <div className="editprofile-field">
+                  <label htmlFor="editprofile-dob">Date of Birth</label>
+                  <input
+                    id="editprofile-dob"
+                    name="date_of_birth"
+                    type="date"
+                    max={new Date().toISOString().slice(0, 10)}
+                    value={formData.date_of_birth}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.date_of_birth)}
+                  />
+                  {fieldErrors.date_of_birth && (
+                    <span className="editprofile-inline-error">{fieldErrors.date_of_birth}</span>
+                  )}
+                </div>
+
+                <div className="editprofile-field">
+                  <label htmlFor="editprofile-gender">Gender</label>
+                  <select
+                    id="editprofile-gender"
+                    name="gender"
+                    value={formData.gender}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    style={{
+                      width: "100%",
+                      height: 44,
+                      padding: "0 12px",
+                      borderRadius: 10,
+                      border: "1px solid #cbd5e1",
+                      background: "#fff",
+                      fontSize: 14
+                    }}
+                  >
+                    <option value="">Select gender</option>
+                    {GENDER_OPTIONS.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="editprofile-field">
@@ -610,7 +694,7 @@ const EditProfile = () => {
                   )}
                 </div>
 
-                <div className="editprofile-field editprofile-field-full">
+                <div className="editprofile-field">
                   <label htmlFor="editprofile-mobile">
                     Mobile Number <span aria-hidden="true">*</span>
                   </label>
@@ -629,6 +713,133 @@ const EditProfile = () => {
                   {fieldErrors.mobile && (
                     <span className="editprofile-inline-error">{fieldErrors.mobile}</span>
                   )}
+                </div>
+
+                <div className="editprofile-field editprofile-field-full">
+                  <label htmlFor="editprofile-address">Permanent Address</label>
+                  <textarea
+                    id="editprofile-address"
+                    name="permanent_address"
+                    rows={3}
+                    placeholder="Enter your permanent address"
+                    value={formData.permanent_address}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    style={{
+                      width: "100%",
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      border: "1px solid #cbd5e1",
+                      fontFamily: "inherit",
+                      fontSize: 14,
+                      resize: "vertical"
+                    }}
+                  />
+                </div>
+
+                <div className="editprofile-field">
+                  <label htmlFor="editprofile-guardian-name">Parent / Guardian Name</label>
+                  <input
+                    id="editprofile-guardian-name"
+                    name="guardian_name"
+                    type="text"
+                    placeholder="Enter parent or guardian name"
+                    value={formData.guardian_name}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                  />
+                </div>
+
+                <div className="editprofile-field">
+                  <label htmlFor="editprofile-guardian-mobile">Guardian Mobile Number</label>
+                  <input
+                    id="editprofile-guardian-mobile"
+                    name="guardian_mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="10-digit guardian mobile"
+                    value={formData.guardian_mobile}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    aria-invalid={Boolean(fieldErrors.guardian_mobile)}
+                  />
+                  {fieldErrors.guardian_mobile && (
+                    <span className="editprofile-inline-error">{fieldErrors.guardian_mobile}</span>
+                  )}
+                </div>
+
+                <div className="editprofile-field editprofile-field-full">
+                  <label htmlFor="editprofile-relationship">Guardian Relationship</label>
+                  <select
+                    id="editprofile-relationship"
+                    name="guardian_relationship"
+                    value={formData.guardian_relationship}
+                    onChange={handleFieldChange}
+                    disabled={saving}
+                    style={{
+                      width: "100%",
+                      height: 44,
+                      padding: "0 12px",
+                      borderRadius: 10,
+                      border: "1px solid #cbd5e1",
+                      background: "#fff",
+                      fontSize: 14
+                    }}
+                  >
+                    <option value="">Select relationship</option>
+                    {RELATIONSHIP_OPTIONS.map((rel) => (
+                      <option key={rel} value={rel}>{rel}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  marginTop: 22,
+                  padding: "16px 18px",
+                  borderRadius: 12,
+                  background: "#F8FAFC",
+                  border: "1px solid #E2E8F0"
+                }}
+              >
+                <span className="editprofile-section-eyebrow">ACADEMIC &amp; HOSTEL (READ-ONLY)</span>
+                <div className="editprofile-inputs-grid" style={{ marginTop: 10 }}>
+                  <div className="editprofile-field">
+                    <label>Student ID</label>
+                    <input type="text" readOnly value={student?.id ? `STU-${student.id}` : "Not Assigned"} disabled />
+                  </div>
+                  <div className="editprofile-field">
+                    <label>College</label>
+                    <input type="text" readOnly value={student?.college || "Not Provided"} disabled />
+                  </div>
+                  <div className="editprofile-field">
+                    <label>Course</label>
+                    <input type="text" readOnly value={student?.course || "Not Provided"} disabled />
+                  </div>
+                  <div className="editprofile-field">
+                    <label>Admission Year / Semester</label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${student?.admission_year || "Not Provided"} · ${student?.current_semester || "Not Assigned"}`}
+                      disabled
+                    />
+                  </div>
+                  <div className="editprofile-field">
+                    <label>Hostel / Room / Bed</label>
+                    <input
+                      type="text"
+                      readOnly
+                      value={`${student?.hostel || "Not Assigned"}${student?.room_no ? ` · Room ${student.room_no}` : ""}${student?.bed_no ? ` · Bed ${student.bed_no}` : ""}`}
+                      disabled
+                    />
+                  </div>
+                  <div className="editprofile-field">
+                    <label>Guardian Email (Admin-Controlled)</label>
+                    <input type="text" readOnly value={student?.parent_email || "Not Provided"} disabled />
+                  </div>
                 </div>
               </div>
 

@@ -1151,14 +1151,18 @@
   "students": {
     "address": null,
     "admission_status": "Active",
+    "admission_year": null,
     "cancelled_at": null,
     "college": null,
     "course": null,
     "created_at": {
       "default": "utcNow"
     },
+    "current_semester": null,
+    "date_of_birth": null,
     "email": null,
-    "gender": "Male",
+    "gender": null,
+    "guardian_relationship": null,
     "hostel": null,
     "hostel_fee": null,
     "hostel_name": null,
